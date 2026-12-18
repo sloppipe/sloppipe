@@ -26,9 +26,10 @@ services:
       retries: 20
 
   # Migrates the database itself on start (scripts/start.mjs); no separate
-  # migrations container.
+  # migrations container. The image is the published release unless .env sets
+  # SLOPPIPE_IMAGE (a pinned release tag, or a locally built sloppipe:<short-sha>).
   sloppipe:
-    image: ${SLOPPIPE_IMAGE:?set SLOPPIPE_IMAGE in .env}
+    image: ${SLOPPIPE_IMAGE:-ghcr.io/sloppipe/sloppipe:latest}
     container_name: sloppipe
     restart: unless-stopped
     init: true

@@ -93,12 +93,26 @@ file, promote, page save, mood-board link and upload, milestone, agent flows, in
 Studio, a playable build in the play frame), then host-side checks that nothing outside
 `content/` changed and that the container cannot write `gametime`, `.gitattributes` or `.git`.
 
-1. On `main` in the repo: `docker build -t sloppipe:<short-sha> sloppipe/`.
-2. In `<stack-dir>/.env` set `SLOPPIPE_IMAGE=sloppipe:<short-sha>`; copy `deploy/compose.yaml`
-   over `<stack-dir>/compose.yaml` if it changed.
+Image: `deploy/compose.yaml` runs `${SLOPPIPE_IMAGE:-ghcr.io/sloppipe/sloppipe:latest}`. Empty
+`SLOPPIPE_IMAGE` means the latest release; set it to pin a release (`ghcr.io/sloppipe/sloppipe:<version>`)
+or to run an image built from a checkout (`sloppipe:<short-sha>`).
+
+1. Copy `deploy/compose.yaml` over `<stack-dir>/compose.yaml` if it changed.
+2. Released image: `cd <stack-dir> && docker compose pull`. Own build instead: on `main` in the repo
+   `docker build -t sloppipe:<short-sha> sloppipe/`, then `SLOPPIPE_IMAGE=sloppipe:<short-sha>` in
+   `<stack-dir>/.env`.
 3. `cd <stack-dir> && docker compose up -d`. The app applies its migrations on start; there is no
    migrations container.
 4. `curl -fsS -H 'Origin: http://<lan-host>:<port>' http://<lan-host>:<port>/api/health`.
+
+Releases: every snapshot pushed to the shared repository's `main` runs `.github/workflows/release.yml`
+there. It takes the date version from the snapshot's `.export.json` (`YYYY.MM.DD`, then `.1`, `.2`
+for more releases on one day; a commit that already has a release keeps it), builds the image,
+smoke-tests the linux/amd64 build against a throwaway PostgreSQL (`.github/scripts/smoke.sh`: the
+compose mounts and hardening, health check, two pages, migrations), and only then pushes linux/amd64
+and linux/arm64 as `ghcr.io/sloppipe/sloppipe:<version>` and `:latest`, tags `v<version>` and creates
+the GitHub Release. Pushes to `ci/**` branches build and smoke-test but publish nothing.
+
 
 Committer (once, then again whenever `deploy/sloppipe-committer`, `deploy/install-committer.sh` or
 `deploy/systemd/*` change):
@@ -142,8 +156,8 @@ the app and the committer change together):
 2. `install-committer.sh <stack-dir> <repo> [remote]` (adds `--state-dir`, `EnvironmentFile`, creates
    `committer/state/` and `committer/committer.env`, removes the old `run/committer.lock`), then
    `systemctl --user daemon-reload`.
-3. Build the image, set `SLOPPIPE_IMAGE`, copy `deploy/compose.yaml` over the stack's (new volume
-   lines and `GAMETIME_STATE_DIR`), `docker compose up -d`.
+3. Copy `deploy/compose.yaml` over the stack's (new volume lines and `GAMETIME_STATE_DIR`), pull
+   the image (or build one and set `SLOPPIPE_IMAGE`), `docker compose up -d`.
 4. `rm -rf <repo>/.sloppipe-tmp` if it is empty (the old temp dir; still gitignored if not).
 5. `systemctl --user start sloppipe-committer.service`, then check
    `<stack-dir>/run/committer-status.json` (`"result": "ok"`, `"cli": {"rootOverride": true}`) and

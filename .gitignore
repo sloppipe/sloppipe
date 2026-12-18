@@ -13,3 +13,7 @@ __pycache__/
 # temp dir's old place, kept ignored for checkouts that still have one.
 /content/.*/
 /.sloppipe-tmp/
+# Docs site: dependencies and VitePress build output
+/site/node_modules/
+/site/.vitepress/dist/
+/site/.vitepress/cache/

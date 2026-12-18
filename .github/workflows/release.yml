@@ -1,0 +1,154 @@
+# Every snapshot pushed to main becomes a release: a date version, the SlopPipe image for
+# linux/amd64 and linux/arm64 on GHCR (<version> and latest), tag v<version> and a GitHub Release.
+# Pushes to ci/** build and smoke-test the image the same way but publish nothing.
+name: Release
+
+on:
+  push:
+    branches: [main, "ci/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/sloppipe/sloppipe
+
+jobs:
+  build:
+    name: Build and smoke-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      released: ${{ steps.version.outputs.released }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Version
+        id: version
+        run: |
+          .github/scripts/version.sh | tee -a "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build linux/amd64 for the smoke test
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: sloppipe
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: sloppipe:smoke
+          labels: |
+            org.opencontainers.image.title=SlopPipe
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=LicenseRef-SlopPipe
+          cache-from: type=gha,scope=sloppipe
+          cache-to: type=gha,mode=max,scope=sloppipe
+
+      - name: Smoke test
+        run: .github/scripts/smoke.sh sloppipe:smoke
+
+  publish:
+    name: Publish image
+    needs: build
+    # Only main of this repository publishes, and only a commit without a release yet. Forks and
+    # ci/** branches stop after the smoke test.
+    if: >-
+      github.repository == 'sloppipe/sloppipe' && github.ref == 'refs/heads/main'
+      && needs.build.outputs.released == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The build stage runs on the runner's own platform, so linux/amd64 comes from the cache of
+      # the image that just passed the smoke test; linux/arm64 adds only its runtime layers.
+      - name: Build and push linux/amd64 + linux/arm64
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: sloppipe
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ env.VERSION }}
+            ${{ env.IMAGE }}:latest
+          labels: |
+            org.opencontainers.image.title=SlopPipe
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ env.VERSION }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=LicenseRef-SlopPipe
+          annotations: |
+            index:org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            index:org.opencontainers.image.version=${{ env.VERSION }}
+            index:org.opencontainers.image.revision=${{ github.sha }}
+            index:org.opencontainers.image.licenses=LicenseRef-SlopPipe
+          cache-from: type=gha,scope=sloppipe
+          cache-to: type=gha,mode=max,scope=sloppipe
+
+  release:
+    name: Tag and GitHub Release
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Create v${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "release $tag already exists; nothing to do"
+            exit 0
+          fi
+          body=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA" --jq .commit.message | tail -n +3)
+          fence='```'
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          $body
+
+          ## Image
+
+          ${fence}sh
+          docker pull $IMAGE:$VERSION
+          ${fence}
+
+          Also tagged \`latest\`. To stay on this release, set \`SLOPPIPE_IMAGE=$IMAGE:$VERSION\` in your stack's \`.env\`.
+
+          Before you update, read [docs/UPDATING.md]($GITHUB_SERVER_URL/$GH_REPO/blob/$tag/docs/UPDATING.md) for changes that need you to act.
+          EOF
+          gh release create "$tag" --target "$GITHUB_SHA" --title "SlopPipe $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --latest

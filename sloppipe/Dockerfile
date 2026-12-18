@@ -1,4 +1,6 @@
-FROM oven/bun:1.4.5 AS build
+# The build output is plain JavaScript (no native modules), so it is built once on the build
+# machine's own platform and shared by every target platform: no emulated Bun for arm64.
+FROM --platform=$BUILDPLATFORM oven/bun:1.4.5 AS build
 WORKDIR /app
 ENV NITRO_PRESET=node-server
 COPY package.json bun.lock ./

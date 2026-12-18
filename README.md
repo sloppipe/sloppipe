@@ -6,6 +6,7 @@ browser and desktop games. SlopPipe is the planning side: a phone-friendly web a
 ideas, game concepts, design pages, mood boards and goals as plain files in this repo, so you and your
 agents work from the same plan. Everything is files and git; the app is an optional view on top.
 
+- Walkthroughs for every flow, with screenshots: [the docs site](https://sloppipe.github.io/sloppipe/).
 - What changed and what you need to do after pulling: [`docs/UPDATING.md`](docs/UPDATING.md).
 - Fastest command list: [`QUICKSTART.md`](QUICKSTART.md).
 
@@ -29,7 +30,8 @@ agents work from the same plan. Everything is files and git; the app is an optio
 - Per kit: whatever `./gametime doctor` lists as missing. Typical: `gcc`, `g++`, `make`, `uv`, and
   Docker for the Genesis and Game Boy Advance kits. Kits install their SDKs and emulators themselves, into
   the gitignored `.cache/`, only when you run `setup`.
-- For the planning app: Docker with the Compose plugin. Bun only if you want to develop the app.
+- For the planning app: Docker with the Compose plugin, on x86_64 or 64-bit ARM (the ready-made
+  image covers both). Bun only if you want to develop the app.
 - Optional: a coding agent CLI (Claude Code or Codex). Nothing requires one.
 
 ## Quick start: make a game
@@ -58,6 +60,10 @@ The app runs in Docker next to a PostgreSQL database. It reads and writes the `c
 checkout of this repo on the same machine. A small host-side service (the commit service) turns your
 saves into git commits and pushes them. Full details: [`sloppipe/README.md`](sloppipe/README.md).
 
+You do not build anything: every update of the shared repository is also a release with a ready
+image, `ghcr.io/sloppipe/sloppipe`, tagged with its date version (for example `2026.12.18`) and
+`latest`. The [releases page](https://github.com/sloppipe/sloppipe/releases) lists them.
+
 Placeholders below: `<repo-dir>` is your clone (absolute path), `<stack-dir>` a folder for the
 running stack (for example `stacks/sloppipe` in your home folder), `<server-ip>` the address you open in the browser.
 
@@ -72,12 +78,14 @@ git -C <repo-dir> lfs pull           # fetch any LFS files
 
 The app's plans live in that checkout. Agents may work in the same checkout or in worktrees of it.
 
-### 2. Build the image
+### 2. Get the image
 
 ```sh
-cd <repo-dir>
-docker build -t sloppipe:$(git rev-parse --short HEAD) sloppipe/
+docker pull ghcr.io/sloppipe/sloppipe:latest   # `docker compose up` would also pull it on first start
 ```
+
+Changing the app itself? Build your own image instead, and put its tag in `SLOPPIPE_IMAGE` (step 3):
+`docker build -t sloppipe:$(git -C <repo-dir> rev-parse --short HEAD) <repo-dir>/sloppipe/`.
 
 ### 3. Create the stack folder
 
@@ -91,7 +99,7 @@ Fill in `.env`:
 
 | Key | Value |
 |---|---|
-| `SLOPPIPE_IMAGE` | the tag you just built, `sloppipe:<short-sha>` |
+| `SLOPPIPE_IMAGE` | leave empty to run the latest release. To stay on one release, set `ghcr.io/sloppipe/sloppipe:<version>`; for your own build, its tag |
 | `POSTGRES_PASSWORD` | a random secret: `openssl rand -hex 32` |
 | `BETTER_AUTH_SECRET` | a second random secret, at least 32 characters: `openssl rand -hex 32` |
 | `SLOPPIPE_LAN_ORIGINS` | every address you will type in the browser, exactly `scheme://host:port`, comma-separated, for example `http://<server-ip>:3230`. Requests for any other address are refused. |
@@ -125,7 +133,7 @@ The container sees the checkout read-only, except `content/`, which it may write
 
 ```sh
 cd <stack-dir>
-docker compose up -d                          # the app migrates its database on start
+docker compose up -d                          # pulls the image if needed; the app migrates its database on start
 docker compose ps                             # both containers "healthy" after ~20 s
 curl -fsS http://<server-ip>:3230/api/health  # {"status":"ok","checks":{"database":"ok"}}
 ```
@@ -206,16 +214,19 @@ refuses them outright.
 
 ### 9. Update
 
-After `git pull` (see [`docs/UPDATING.md`](docs/UPDATING.md) for anything extra a change needs):
+Read [`docs/UPDATING.md`](docs/UPDATING.md) first for anything extra a change needs. Then:
 
 ```sh
 cd <repo-dir>
 git pull --no-rebase upstream main
-docker build -t sloppipe:$(git rev-parse --short HEAD) sloppipe/
-# in <stack-dir>/.env: SLOPPIPE_IMAGE=sloppipe:<new short-sha>
 diff <repo-dir>/sloppipe/deploy/compose.yaml <stack-dir>/compose.yaml   # copy it over if it changed, keep your edits
-cd <stack-dir> && docker compose up -d
+cd <stack-dir>
+docker compose pull                           # the new release image
+docker compose up -d
 ```
+
+Pinned a release in `SLOPPIPE_IMAGE`? Change it to the new version first. Running your own build?
+Build again from the updated checkout and set its tag instead of pulling.
 
 If `sloppipe/deploy/sloppipe-committer`, `install-committer.sh` or `sloppipe/deploy/systemd/`
 changed, run
@@ -231,7 +242,7 @@ systemctl --user disable --now sloppipe-committer.path sloppipe-committer.timer
 systemctl --user disable sloppipe-committer.service
 docker compose down                              # remove containers and network, keep the database
 docker compose down -v                           # also delete the database (settings and index only)
-docker image rm sloppipe:<short-sha>
+docker image rm ghcr.io/sloppipe/sloppipe:latest   # or the tag in SLOPPIPE_IMAGE
 ```
 
 Your plans stay in `<repo-dir>/content/` and its git history in every case.
@@ -296,6 +307,7 @@ modes and locks above hold even when an agent forgets them. Let an agent start w
 |---|---|
 | Browser shows 403 | The address is not in `SLOPPIPE_LAN_ORIGINS` (scheme, host and port must match exactly). Edit `.env`, then `docker compose up -d`. |
 | Container not healthy | `docker compose logs sloppipe`. A missing `.env` value is named in the error. |
+| `docker compose pull` says "manifest unknown" or "not found" | The tag in `SLOPPIPE_IMAGE` does not exist. Use a version from the releases page, or leave it empty for `latest`. |
 | A save says validation failed | Run `./gametime validate` in `<repo-dir>`; it names the file and the rule. |
 | Saves are not committed | `journalctl --user -u sloppipe-committer.service -n 50`. The checkout must be on `main` with no merge in progress; a failed push is retried on the next run. |
 | "does not match its sha256" or tiny text files instead of images | Git LFS is missing: `git lfs install && git lfs pull`. |

@@ -12,7 +12,8 @@ platform toolchains and test tools are shared kits that every game on that platf
   How a kit plugs in: `docs/KIT-CONTRACT.md`. Recipes: `recipes/`. Playable examples: `examples/README.md`.
 - People who run their own copy start from the root `README.md`. When a change needs them to act
   (deploy files, `.env` keys, mounts, CLI changes), add a dated entry to `docs/UPDATING.md` in the
-  same change.
+  same change. A change to a flow (a command, a screen, a button, an install step) updates the
+  matching walkthrough page in `site/` in the same change.
 
 ## Requests
 A request maps to a skill in `.agents/skills/` (Claude Code loads them through `.claude/skills/`;
@@ -56,6 +57,7 @@ Agent types for delegated work are in `.claude/agents/`: `game-builder`, `playte
 | `sloppipe/` | The SlopPipe web app. |
 | `lib/` | Parts of the `./gametime` CLI loaded on demand (agent-session commands). |
 | `.agents/`, `.claude/`, `.codex/` | Skills, hooks and agent types for coding agents (see Requests). |
+| `site/` | The docs site (VitePress): one walkthrough page per flow, screenshots from a throwaway demo instance; `cd site && bun install --frozen-lockfile && bun run build`. Deployed to GitHub Pages by the docs workflow. |
 | `.cache/`, `.venv/` | Shared, gitignored: SDKs and cores (new kits under `.cache/kits/<kit>/`), tool venvs, scratch runs. Only `setup` installs. |
 
 ## Starting a new game
