@@ -303,6 +303,15 @@ modes and locks above hold even when an agent forgets them. Let an agent start w
 | A kit command exits 4 | A tool is missing: run the `./gametime setup --kit <kit>` it prints. |
 | Docker "address pools have been fully subnetted" | Give the network an explicit free subnet (step 4). |
 
+## License
+
+Use, change and share this for any purpose, including at work and in a business. Games you make with
+it are yours, and you may sell them. The one thing you may not do is charge other people for SlopPipe
+itself: no selling copies, and no paid hosting or paid service that is in substance this software.
+The terms are in [`LICENSE`](LICENSE): the MIT License with the Commons Clause condition and an
+exception for your games. Because of that one limit it is source-available, not "open source" in the
+strict sense.
+
 ## What changed
 
 [`docs/UPDATING.md`](docs/UPDATING.md) lists changes that need you to do something, newest first,

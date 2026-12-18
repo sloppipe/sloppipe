@@ -1,0 +1,81 @@
+SlopPipe License
+
+Copyright (c) 2026 The SlopPipe Authors
+
+"The Software" is this repository: the SlopPipe planning app, the `gametime` command, the platform
+kits, starters, recipes, agent skills and documentation.
+
+In short (this summary is not the license): use, change and share the Software for any purpose,
+including at work and in a business. Games you make with it are yours, and you may sell them. The one
+thing you may not do is charge other people for the Software itself.
+
+The Software is licensed under the MIT License (section 3), subject to the Commons Clause License
+Condition v1.0 (section 1), with the additional permission in the Games Exception (section 2).
+
+
+1. “Commons Clause” License Condition v1.0
+------------------------------------------
+
+The Software is provided to you by the Licensor under the License, as defined below, subject to the
+following condition.
+
+Without limiting other conditions in the License, the grant of rights under the License will not
+include, and the License does not grant to you, the right to Sell the Software.
+
+For purposes of the foregoing, “Sell” means practicing any or all of the rights granted to you under
+the License to provide to third parties, for a fee or other consideration (including without
+limitation fees for hosting or consulting/ support services related to the Software), a product or
+service whose value derives, entirely or substantially, from the functionality of the Software. Any
+license notice or attribution required by the License must also include this Commons Clause License
+Condition notice.
+
+Software: SlopPipe (this repository, as described above)
+
+License: MIT License
+
+Licensor: The SlopPipe Authors
+
+
+2. Games Exception
+------------------
+
+As an additional permission from the Licensor, the Commons Clause License Condition does not apply to
+a game or other creative work that you make with the Software ("Your Game"), or to any part of the
+Software that is copied into or built into Your Game (for example starter projects, templates and
+runtime code) when that part is distributed as part of Your Game. Those parts are licensed to you
+under the MIT License alone, and you may sell Your Game.
+
+This exception does not cover a product or service whose value to its users derives, entirely or
+substantially, from the Software's functionality as a tool for planning, building or testing games.
+
+
+3. MIT License
+--------------
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial
+portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+4. What this license does not cover
+-----------------------------------
+
+- Your own work: the plans you keep under `content/` and the games you keep under `games/` belong to
+  you (see the Games Exception for starter code inside a game).
+- `platforms/phaser/skills/` is third-party material under its own MIT license; see `LICENSE.md` and
+  `PROVENANCE.md` in that folder.
+- Patch files for third-party tools (`platforms/snes/harness/bsnes-wram-export.patch`,
+  `platforms/tic80/patches/`) are offered under the license of the project each one patches.
+- Toolchains, engines and emulators are not part of this repository. `./gametime setup` downloads
+  them, and each kit's `VERSIONS.md` lists their licenses.

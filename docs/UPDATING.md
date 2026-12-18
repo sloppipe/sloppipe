@@ -30,6 +30,11 @@ Kits: `./gametime doctor` tells you when a kit's pinned tools changed; run
 
 Newest first. Each entry says what changed, who is affected and what to do.
 
+### 2026-12-18: license added
+
+Nothing to do. The repository now has a [`LICENSE`](../LICENSE): free for any use, your games are
+yours to sell, and nobody may charge others for SlopPipe itself. Keep the file when you share a copy.
+
 ### 2026-12-17: first snapshot
 
 Nothing to do. Set up from the README.
