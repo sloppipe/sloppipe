@@ -1,0 +1,16 @@
+# Off the rail-less bridge into the lagoon -> automatic reset at the last gate; then a manual reset.
+40 tap Enter
+sync phase == racing within 240
+auto gate 1 within 1800
+0 expect next_cp == 2
+auto fall within 1500
+0 expect resets == 1
+0 expect falling == false
+0 expect next_cp == 2
+20 capture after_fall
+40 tap R
++2 expect resets == 2
++20 capture manual_reset
+auto gate 2 within 1200
+0 expect next_cp == 3
+10 end

@@ -1,0 +1,29 @@
+{
+  "name": "sprocket-isle",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Sprocket Isle: a tiny third-person 3D collectathon starter (gametime playcanvas kit).",
+  "scripts": {
+    "assets": "node tools/make-assets.ts",
+    "dev": "node tools/make-assets.ts && vite --host 127.0.0.1",
+    "build": "node tools/make-assets.ts && tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test:logic": "vitest run",
+    "test:e2e": "playwright test",
+    "serve": "node tools/serve.mjs --dir dist"
+  },
+  "dependencies": {
+    "playcanvas": "2.25.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/node": "24.19.5",
+    "typescript": "7.0.2",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

@@ -1,0 +1,12 @@
+# Do nothing until the clock runs out, check the fail screen, then retry.
+40 tap Enter
+sync phase == playing within 30
+sync phase == failed within 2800
+0 expect delivered == 0
+0 expect time_left == 0
+30 capture failed
+45 tap Enter
+sync phase == playing within 30
+0 expect time_left >= 2690
+0 expect attempts == 2
+10 end

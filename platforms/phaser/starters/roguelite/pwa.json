@@ -1,0 +1,22 @@
+{
+  "name": "Rootdeep",
+  "short_name": "Rootdeep",
+  "description": "Short top-down runs down the floors of a sick old tree.",
+  "theme_color": "#0d0907",
+  "background_color": "#0d0907",
+  "orientation": "any",
+  "icon": {
+    "background": ["#2b1d12", "#0d0907"],
+    "shapes": [
+      { "poly": [[40, 0], [60, 0], [57, 34], [52, 50], [48, 50], [43, 34]], "fill": "#5b3a22" },
+      { "poly": [[48, 44], [52, 44], [34, 80], [18, 92], [16, 88], [30, 76]], "fill": "#4a2f1b" },
+      { "poly": [[48, 44], [52, 44], [70, 76], [86, 90], [84, 94], [66, 80]], "fill": "#4a2f1b" },
+      { "poly": [[49, 46], [51, 46], [53, 96], [47, 96]], "fill": "#3d2716" },
+      { "poly": [[30, 60], [32, 58], [12, 58], [8, 64]], "fill": "#3d2716" },
+      { "glow": [50, 62, 22], "fill": "#ffb83aaa" },
+      { "poly": [[50, 50], [58, 62], [50, 74], [42, 62]], "fill": "#ffc24a" },
+      { "poly": [[50, 54], [54, 62], [50, 68], [46, 62]], "fill": "#fff0b8" }
+    ]
+  },
+  "probe": { "ready": "s.screen === 'title'", "start": { "click": "[data-act=\"start\"][data-mode=\"short\"]" }, "playing": "s.screen === 'none' && s.sim !== null" }
+}

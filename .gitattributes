@@ -1,0 +1,4 @@
+# SlopPipe reference files (binaries) are stored in Git LFS (docs/sloppipe/CONTENT.md section 3)
+content/**/files/** filter=lfs diff=lfs merge=lfs -text
+# Proposal decision logs are append-only JSON lines: a merge keeps both sides' lines
+content/games/*/proposals/decisions.jsonl merge=union

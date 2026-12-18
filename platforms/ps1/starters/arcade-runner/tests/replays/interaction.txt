@@ -1,0 +1,58 @@
+# Boot to title, start, lane changes, wall bump (invalid move), pause/resume, prism pickup,
+# barrier hit + recovery. Read-only checks on the GTPS1DBG block; synced on game events.
+until 180 scene == 1
+expect attempts == 0
+expect rows == 38
+wait 40
+shot title
+press START
+until 10 scene == 2
+expect lane == 2
+expect shields == 3
+expect attempts == 1
+press LEFT
+press LEFT
+expect lane == 0
+expect sfx_last == 1
+# a third LEFT at the edge is refused: lane stays 0 and the bump is counted
+press LEFT
+expect lane == 0
+expect bumps == 1
+press RIGHT
+press RIGHT
+expect lane == 2
+# pause freezes the run clock
+press START
+expect paused == 1
+wait 40
+expect paused == 1
+expect frames < 40
+expect resolved == 0
+shot paused
+press START
+expect paused == 0
+# row 0 has a prism in the middle lane
+until 200 resolved >= 1
+expect gems == 1
+expect score == 100
+expect sfx_last == 2
+wait 4
+shot pickup
+# row 2 (.#.#.) has a barrier in lane 1: steer into it
+press LEFT
+expect lane == 1
+until 120 resolved >= 3
+expect hits == 1
+expect shields == 2
+expect sfx_last == 3
+expect invuln > 0
+wait 6
+shot hit
+# recovery: invulnerability runs out and the run continues
+until 120 invuln == 0
+expect scene == 2
+expect shields == 2
+press RIGHT
+until 120 resolved >= 5
+expect hits == 1
+expect lag == 0

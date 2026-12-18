@@ -1,0 +1,46 @@
+# Fall into the pit, then lose the remaining lives on the thorns: game over, then back to the title.
+until 300 scene == 1
+wait 40
+press START
+until 60 scene == 2
+until 120 player_x >= 96 RIGHT+Y
+hold 20 RIGHT+Y+B
+until 60 on_ground == 1 RIGHT+Y
+until 120 player_x >= 222 RIGHT+Y
+hold 20 RIGHT+Y+B
+until 60 on_ground == 1 RIGHT+Y
+until 60 vx == 0
+until 400 beetle_dx <= 24
+hold 18 B
+until 60 stomps >= 1
+until 60 on_ground == 1
+until 120 player_x >= 340 RIGHT
+hold 24 RIGHT+B
+until 60 on_ground == 1 RIGHT
+# step off the stone into the pit: respawn on the last safe ground
+until 120 falls >= 1 RIGHT
+expect lives == 2
+until 60 on_ground == 1
+expect player_x < 400
+expect player_y == 176
+until 120 invuln == 0
+# twice more: walk up to the stone, hop onto it, run off into the pit
+until 120 player_x >= 387 RIGHT
+hold 24 RIGHT+B
+until 120 falls >= 2 RIGHT
+expect lives == 1
+until 60 on_ground == 1
+until 120 invuln == 0
+until 120 player_x >= 387 RIGHT
+hold 24 RIGHT+B
+until 120 falls >= 3 RIGHT
+expect lives == 0
+expect dying > 0
+until 120 scene == 4
+expect games_started == 1
+wait 4
+shot3x gameover
+wait 70
+press START
+until 30 scene == 1
+expect hiscore >= 250

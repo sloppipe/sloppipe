@@ -1,0 +1,171 @@
+@import 'tailwindcss';
+@import './theme.css';
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-amber: var(--amber);
+  --color-ok: var(--ok);
+  --color-bad: var(--bad);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-ring: var(--ring);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --radius-sm: 2px;
+  --radius-md: var(--radius);
+  --radius-lg: 5px;
+}
+
+* { border-color: var(--border); }
+html { color-scheme: light; -webkit-text-size-adjust: 100%; }
+html.dark { color-scheme: dark; }
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.4;
+}
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: 0.55; }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+/* Pixel icons: never smoothed. */
+.px { shape-rendering: crispEdges; image-rendering: pixelated; flex: none; }
+
+/* Hard-shadow "chunky" surface used sparingly for retro accents. */
+.chunky {
+  border: 1.5px solid var(--border-strong);
+  box-shadow: 2px 2px 0 var(--shadow-hard);
+}
+
+/* Kit badge: console-coloured chip. Colours come from inline custom props. */
+.kit-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 1.15rem;
+  padding: 0 0.35rem;
+  font: 600 0.62rem/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: var(--kit-bg);
+  color: var(--kit-fg);
+  border: 1px solid color-mix(in oklab, var(--kit-bg) 70%, black);
+  box-shadow: 1px 1px 0 var(--shadow-hard);
+  border-radius: 2px;
+  white-space: nowrap;
+}
+
+/* Cartridge card: notched top corners, ridged foot, a label window. */
+.cart {
+  position: relative;
+  background: var(--card);
+  border: 1.5px solid var(--border-strong);
+  box-shadow: 3px 3px 0 var(--shadow-hard);
+  clip-path: polygon(0 10px, 10px 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  padding: 0.55rem 0.6rem 0.9rem;
+}
+.cart::after {
+  content: "";
+  position: absolute;
+  left: 18%;
+  right: 18%;
+  bottom: 4px;
+  height: 4px;
+  background: repeating-linear-gradient(90deg, var(--border-strong) 0 3px, transparent 3px 6px);
+  opacity: 0.55;
+}
+.cart-label {
+  border: 1px solid var(--border);
+  background: linear-gradient(180deg, var(--kit-bg, var(--accent)) 0 5px, var(--muted) 5px);
+  padding: 0.55rem 0.5rem 0.45rem;
+}
+
+/* Tooltips instead of filler text: hover or focus. */
+[data-tip] { position: relative; }
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 50;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(18rem, 80vw);
+  padding: 0.3rem 0.45rem;
+  font: 500 0.7rem/1.35 var(--font-sans);
+  white-space: normal;
+  text-align: left;
+  color: var(--background);
+  background: var(--foreground);
+  border-radius: 2px;
+  pointer-events: none;
+}
+[data-tip-side="bottom"]:hover::after,
+[data-tip-side="bottom"]:focus-visible::after { bottom: auto; top: calc(100% + 6px); }
+[data-tip-side="left"]:hover::after,
+[data-tip-side="left"]:focus-visible::after { left: auto; right: 0; transform: none; }
+
+.scanlines {
+  background-image: repeating-linear-gradient(0deg, transparent 0 2px, color-mix(in oklab, var(--foreground) 4%, transparent) 2px 3px);
+}
+
+/* Markdown read view (ReadMarkdown wraps @formless63/viewer-markdown in .sp-md).
+   Tailwind's preflight flattens headings, lists and rules, so the scale is set
+   here, once, with the theme tokens. */
+.sp-md .fv-md { max-width: 72ch; margin: 0; font-size: 0.92rem; line-height: 1.6; }
+.sp-md .fv-md > :first-child { margin-top: 0; }
+.sp-md .fv-md > :last-child { margin-bottom: 0; }
+.sp-md .fv-md :is(p, ul, ol, blockquote, .fv-md-code, .fv-md-table, hr, img) { margin-block: 0.7rem; }
+.sp-md .fv-md :is(h1, h2, h3, h4, h5, h6) { color: var(--foreground); font-weight: 650; line-height: 1.25; margin: 1.5em 0 0.5em; }
+.sp-md .fv-md h1 { font-size: 1.45rem; font-weight: 700; letter-spacing: -0.01em; }
+.sp-md .fv-md h2 { font-size: 1.2rem; padding-bottom: 0.25rem; border-bottom: 1px solid var(--border); }
+.sp-md .fv-md h3 { font-size: 1.05rem; }
+.sp-md .fv-md h4 { font-size: 0.78rem; font-family: var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-foreground); }
+.sp-md .fv-md :is(h5, h6) { font-size: 0.92rem; }
+.sp-md .fv-md h1 + :is(h2, h3, h4), .sp-md .fv-md h2 + :is(h3, h4), .sp-md .fv-md h3 + h4 { margin-top: 0.75em; }
+.sp-md .fv-md :is(ul, ol) { padding-left: 1.4rem; }
+.sp-md .fv-md ul { list-style: disc; }
+.sp-md .fv-md ol { list-style: decimal; }
+.sp-md .fv-md li { margin-block: 0.2rem; padding-left: 0.1rem; }
+.sp-md .fv-md li::marker { color: var(--muted-foreground); }
+.sp-md .fv-md li > :is(ul, ol) { margin-block: 0.2rem; }
+.sp-md .fv-md ul ul { list-style: circle; }
+.sp-md .fv-md .contains-task-list { list-style: none; padding-left: 0.2rem; }
+.sp-md .fv-md .task-list-item input { margin-right: 0.45rem; accent-color: var(--primary); }
+.sp-md .fv-md :is(strong, b) { font-weight: 650; }
+.sp-md .fv-md a { color: var(--primary); text-decoration: underline; text-decoration-color: color-mix(in oklab, var(--primary) 45%, transparent); text-underline-offset: 0.18em; }
+.sp-md .fv-md a:hover { text-decoration-color: currentColor; }
+.sp-md .fv-md blockquote { padding: 0.1rem 0 0.1rem 0.85rem; border-left: 3px solid var(--primary); color: var(--muted-foreground); }
+.sp-md .fv-md blockquote > :is(p, ul, ol) { margin-block: 0.35rem; }
+.sp-md .fv-md hr { margin-block: 1.4rem; border: 0; border-top: 1px solid var(--border); height: 0; }
+.sp-md .fv-md img { display: block; height: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--muted); }
+.sp-md .fv-md :not(pre) > code { font-family: var(--font-mono); font-size: 0.82em; border: 1px solid var(--border); background: var(--muted); }
+.sp-md .fv-md .fv-md-code { background: var(--background); }
+.sp-md .fv-md .fv-md-code pre { font-family: var(--font-mono); background: transparent; }
+.sp-md .fv-md table { font-size: 0.86rem; }
+.sp-md .fv-md th { font-weight: 650; color: var(--muted-foreground); font-size: 0.74rem; letter-spacing: 0.04em; text-transform: uppercase; border-bottom: 1px solid var(--border-strong); white-space: nowrap; }
+.sp-md .fv-md :is(th, td) { padding: 0.35rem 0.85rem 0.35rem 0.1rem; vertical-align: top; overflow-wrap: normal; }
+.sp-md .fv-md tbody tr:last-child td { border-bottom: 0; }
+.sp-md .fv-md :is(h1, h2, h3, h4) { scroll-margin-top: 3.5rem; }
+@media (max-width: 640px) {
+  .sp-md .fv-md { font-size: 0.9rem; }
+  .sp-md .fv-md h1 { font-size: 1.3rem; }
+  .sp-md .fv-md h2 { font-size: 1.12rem; }
+  .sp-md .fv-md :is(ul, ol) { padding-left: 1.25rem; }
+}

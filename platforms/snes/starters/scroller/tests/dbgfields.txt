@@ -1,0 +1,36 @@
+# Debug-block fields in the order of enum gt_field (include/gt_debug.h). u16 each, little-endian.
+# vx/vy are two's complement (65535 = -1): compare them with care. lag = lag frames since the run
+# started; cpu_lines/cpu_peak = scanlines of CPU work in the last frame / peak this run (budget ~225);
+# beetle_dx = pixels to the nearest walking beetle on either side (65535 = none).
+magic GTSNESDB
+scene
+frame
+cam_x
+player_x
+player_y
+on_ground
+facing
+vx
+vy
+lives
+score
+seeds
+seeds_total
+hits_taken
+falls
+invuln
+knock
+jumps
+stomps
+beetles_alive
+clears
+games_started
+hiscore
+dying
+sfx_count
+last_sfx
+lag
+bg2_x
+cpu_lines
+cpu_peak
+beetle_dx

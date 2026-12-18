@@ -1,0 +1,966 @@
+#!/usr/bin/env bash
+# SlopPipe host-side committer. Commits ONLY the SlopPipe content paths in the
+# main checkout and pushes the branch. The app container never runs a git write
+# and never holds a key; this script runs on the host as the repo owner, so the
+# commit uses the repo's own identity and signing configuration.
+#
+#   sloppipe-committer --repo DIR --request-dir DIR [--state-dir DIR]
+#                      [--lock FILE] [--remote NAME] [--branch NAME]
+#                      [--pathspecs FILE] [--no-push]
+#
+# One run makes up to two commits, then one push:
+#   1. owner commit: the dirty content paths named in the app's commit
+#      request(s); ends with the trailer "SlopPipe-Saved: owner", which only
+#      this script writes (the change feed trusts nothing else);
+#   2. outside commit: every other dirty content path; body starts
+#      "Changed in the checkout, not saved from SlopPipe.", no trailer.
+# The request (REQUEST_DIR/commit-request) is claimed first by renaming it to
+# commit-request.claimed.<time>.<pid>; claimed files left by a failed run are
+# merged into the next one and deleted only once the owner commit is made (or
+# there is nothing of the owner's to commit). A request written during a run
+# makes the same run go round again.
+#
+# Trust: the app container can write REQUEST_DIR and the checkout's content/
+# and nothing else. So this script never runs or trusts a file from there:
+#   - the CLI it runs is the COMMITTED one (`git show HEAD:gametime`, copied
+#     to a private temp file, `python3 -I -B`, GAMETIME_ROOT=REPO);
+#   - the pathspec list comes from HEAD (sloppipe/deploy/content-pathspecs);
+#   - it refuses to commit while any .gitattributes that governs content/
+#     differs from HEAD, and git reads attributes from HEAD (--attr-source);
+#   - it never follows a symlink in REQUEST_DIR (requests, status file) and
+#     keeps its lock in $XDG_RUNTIME_DIR and its own state in --state-dir.
+#
+# After the commits it runs `validate` and `plancheck --json` (committed CLI)
+# and writes REQUEST_DIR/committer-status.json for the app (last run, result,
+# commits, push, validate, plan-check violations per game, pending proposals,
+# branch). A run that skips (checkout not on the branch, merge in progress)
+# records that too. When SLOPPIPE_NOTIFY_CMD is set (the committer's env
+# file), it is called once per NEW condition: failed push, failed validate,
+# a new plan-check violation, a new pending proposal, checkout off the branch.
+#   SLOPPIPE_NOTIFY_CMD='notify-tool -T SlopPipe'  ->  notify-tool -T SlopPipe "<message>"
+#
+# Rules (docs/sloppipe/CONTENT.md section 11):
+#   - every path is under a line of the content pathspec list, and never in a
+#     dot-directory directly under content/ (app temp files);
+#   - per-file lists go through literal pathspec files; commits use --only
+#     semantics, so other staged or dirty paths in the shared checkout are
+#     left exactly as they were; never `git add -A` without a pathspec, never
+#     stash/reset/checkout;
+#   - wait and retry while another process holds .git/index.lock;
+#   - validate first and refuse to commit a failing tree;
+#   - commit only on the expected branch, never during a merge or rebase;
+#   - push with a plain `git push` (never force); LFS objects first.
+#
+# Exit: 0 committed/pushed, nothing to do or skipped; 1 refused or failed; 2 usage.
+set -euo pipefail
+umask 022
+# systemd --user sets HOME; fall back to the passwd entry if something did not.
+if [ -z "${HOME:-}" ]; then
+	HOME="$(getent passwd "$(id -u)" | cut -d: -f6)"
+fi
+export HOME
+# git-lfs is installed in user space (~/.local/bin) on the host.
+export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
+export LC_ALL=C.UTF-8 GIT_TERMINAL_PROMPT=0
+
+ORIG_ARGS=("$@")
+SELF="$(readlink -f "$0")"
+REPO="${SLOPPIPE_REPO:-}"
+REMOTE="${SLOPPIPE_REMOTE:-origin}"
+BRANCH="${SLOPPIPE_BRANCH:-main}"
+PATHSPEC_FILE="${SLOPPIPE_PATHSPECS:-}"
+REQUEST_DIR="${SLOPPIPE_REQUEST_DIR:-}"
+STATE_DIR="${SLOPPIPE_STATE_DIR:-}"
+LOCK_FILE="${SLOPPIPE_LOCK:-}"
+NOTIFY_CMD="${SLOPPIPE_NOTIFY_CMD:-}"
+PUSH=1
+LOCK_TRIES="${SLOPPIPE_LOCK_TRIES:-60}"
+MAX_PASSES=10
+MAX_REEXEC=3
+CLI_TIMEOUT=900
+
+OWNER_MARKER="Saved from SlopPipe."
+OWNER_TRAILER="SlopPipe-Saved: owner"
+OUTSIDE_MARKER="Changed in the checkout, not saved from SlopPipe."
+OUTSIDE_SUBJECT="docs(content): record changes made outside SlopPipe"
+STATUS_NAME="committer-status.json"
+
+while [ $# -gt 0 ]; do
+	case "$1" in
+	--repo) REPO="$2"; shift 2 ;;
+	--remote) REMOTE="$2"; shift 2 ;;
+	--branch) BRANCH="$2"; shift 2 ;;
+	--pathspecs) PATHSPEC_FILE="$2"; shift 2 ;;
+	--request-dir) REQUEST_DIR="$2"; shift 2 ;;
+	--state-dir) STATE_DIR="$2"; shift 2 ;;
+	--lock) LOCK_FILE="$2"; shift 2 ;;
+	--no-push) PUSH=0; shift ;;
+	-h | --help) sed -n '2,58p' "$0"; exit 0 ;;
+	*) echo "unknown argument: $1" >&2; exit 2 ;;
+	esac
+done
+
+log() { printf '%s sloppipe-committer: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >&2; }
+# Is $1 (a resolved path) equal to or below $2?
+inside() { case "$1/" in "$2"/*) return 0 ;; *) return 1 ;; esac; }
+
+[ -n "$REPO" ] || { echo "--repo is required" >&2; exit 2; }
+[ -n "$REQUEST_DIR" ] || { echo "--request-dir is required" >&2; exit 2; }
+REPO="$(cd "$REPO" && pwd -P)"
+mkdir -p "$REQUEST_DIR"
+REQUEST_DIR="$(cd "$REQUEST_DIR" && pwd -P)"
+REQUEST="$REQUEST_DIR/commit-request"
+CLAIM_PREFIX="$REQUEST_DIR/commit-request.claimed."
+STATUS_FILE="$REQUEST_DIR/$STATUS_NAME"
+[ -n "$STATE_DIR" ] || STATE_DIR="$(dirname "$SELF")/state"
+mkdir -p -m 700 "$STATE_DIR"
+STATE_DIR="$(cd "$STATE_DIR" && pwd -P)"
+for dir in "$REQUEST_DIR" "$REPO/content"; do
+	if inside "$STATE_DIR" "$dir"; then log "refusing a state dir the app can write: $STATE_DIR"; exit 2; fi
+done
+
+# One committer at a time; a second trigger while one runs is dropped. The
+# lock lives in the user's private runtime dir, never where the app writes
+# (review B2: a symlinked lock there would let `exec 9>` empty its target).
+if [ -z "$LOCK_FILE" ]; then
+	rt="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+	[ -d "$rt" ] || { log "no private runtime dir ($rt): set XDG_RUNTIME_DIR or --lock"; exit 2; }
+	LOCK_FILE="$rt/sloppipe-committer.lock"
+fi
+lock_dir="$(cd "$(dirname "$LOCK_FILE")" && pwd -P)"
+for dir in "$REQUEST_DIR" "$REPO"; do
+	if inside "$lock_dir" "$dir"; then log "refusing a lock the app can reach: $LOCK_FILE"; exit 2; fi
+done
+LOCK_FILE="$lock_dir/$(basename "$LOCK_FILE")"
+if [ -L "$LOCK_FILE" ] || { [ -e "$LOCK_FILE" ] && [ ! -f "$LOCK_FILE" ]; }; then
+	log "lock $LOCK_FILE is a symlink or not a regular file; refusing to run"
+	exit 1
+fi
+exec 9<>"$LOCK_FILE"
+if ! flock -n 9; then
+	log "another committer run holds the lock; nothing to do"
+	exit 0
+fi
+
+# Scratch files (path lists, the committed CLI) live in a private temp dir,
+# outside REQUEST_DIR, which the .path unit watches.
+TMPD="$(mktemp -d "${TMPDIR:-/tmp}/sloppipe-committer.XXXXXX")"
+STATUS_STARTED=0
+STATUS_WRITTEN=0
+on_exit() {
+	local code=$?
+	if [ "$STATUS_STARTED" = 1 ] && [ "$STATUS_WRITTEN" = 0 ]; then
+		RESULT=failed REASON=error DETAIL="the committer stopped unexpectedly (exit $code); see the journal"
+		write_status || true
+	fi
+	rm -rf "$TMPD"
+}
+trap on_exit EXIT
+
+# Git LFS filters passed per command, so the committer works without
+# `git lfs install` having touched any config. Reference files under
+# content/**/files/** go to LFS through .gitattributes, read from HEAD.
+LFS_ARGS=()
+if command -v git-lfs >/dev/null 2>&1; then
+	LFS_ARGS=(-c 'filter.lfs.clean=git-lfs clean -- %f' -c 'filter.lfs.smudge=git-lfs smudge -- %f'
+		-c 'filter.lfs.process=git-lfs filter-process' -c 'filter.lfs.required=true')
+else
+	log "git-lfs not on PATH ($PATH); LFS files would be committed as plain blobs"
+fi
+g() { git -C "$REPO" "${LFS_ARGS[@]}" "$@"; }
+# Attributes from HEAD, never the working tree (the app can write content/).
+ga() { git --attr-source=HEAD -C "$REPO" "${LFS_ARGS[@]}" "$@"; }
+# Per-file path lists: every pathspec is literal (names may hold * ? [ or spaces).
+gl() { GIT_LITERAL_PATHSPECS=1 git --attr-source=HEAD -C "$REPO" "${LFS_ARGS[@]}" "$@"; }
+
+GIT_DIR_ABS="$(g rev-parse --absolute-git-dir)"
+
+# ---------------------------------------------------------------- helpers in Python
+# shellcheck disable=SC2016
+PY='
+import json, os, re, stat, sys, tempfile
+
+SUBJECT = re.compile(r"(feat|fix|docs|chore|refactor|style|test)(\([a-z0-9-]+\))?!?: .{1,90}")
+MAX_REQUEST = 4 * 1024 * 1024
+
+def warn(msg):
+    print("sloppipe-committer: " + msg, file=sys.stderr)
+
+def internal(path, specs):
+    """A dot-directory directly under a pathspec dir (content/.sloppipe-tmp/)."""
+    for s in specs:
+        if s.endswith("/") and path.startswith(s):
+            rest = path[len(s):]
+            if rest.startswith(".") and "/" in rest:
+                return True
+    return False
+
+def under(path, specs):
+    if internal(path, specs):
+        return False
+    for s in specs:
+        if s.endswith("/"):
+            if path.startswith(s) and len(path) > len(s):
+                return True
+        elif path == s or path.startswith(s + "/"):
+            return True
+    return False
+
+def clean(p):
+    if not isinstance(p, str) or not p or any(ord(c) < 32 or ord(c) == 127 for c in p):
+        return None
+    while p.startswith("./"):
+        p = p[2:]
+    if not p or p.startswith("/") or ".." in p.rstrip("/").split("/"):
+        return None
+    return p
+
+def read_nofollow(f, cap):
+    """Bytes of a regular file, never through a symlink, never blocking on a FIFO."""
+    fd = os.open(f, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise OSError("not a regular file")
+        if st.st_size > cap:
+            raise OSError("too large")
+        chunks, left = [], cap + 1
+        while left > 0:
+            b = os.read(fd, min(left, 1 << 20))
+            if not b:
+                break
+            chunks.append(b)
+            left -= len(b)
+        data = b"".join(chunks)
+        if len(data) > cap:
+            raise OSError("too large")
+        return data
+    finally:
+        os.close(fd)
+
+def read(f):
+    try:
+        d = json.loads(read_nofollow(f, MAX_REQUEST).decode("utf-8"))
+    except FileNotFoundError:
+        return None
+    except Exception as e:
+        warn("unreadable request %s (%s): no owner paths taken from it" % (f, type(e).__name__))
+        return None
+    if not isinstance(d, dict):
+        warn("request %s is not an object: no owner paths taken from it" % f)
+        return None
+    return d
+
+def subject_ok(s, f):
+    """Review B7: control characters (a newline above all) are refused before any other check."""
+    if not isinstance(s, str):
+        return None
+    if any(ord(c) < 32 or ord(c) == 127 for c in s):
+        warn("request %s: refusing a subject with a newline or control character" % f)
+        return None
+    s = s.strip()
+    if not SUBJECT.fullmatch(s):
+        if s:
+            warn("request %s: subject is not one Conventional Commit line; a generated one is used" % f)
+        return None
+    return s
+
+def owner_paths(d, specs, f):
+    """None = legacy (every dirty path is the owner\x27s); else a list."""
+    if "paths" not in d:
+        return None
+    ps = d["paths"]
+    if not isinstance(ps, list):
+        warn("request %s: paths is not a list; ignored" % f)
+        return []
+    out = []
+    for p in ps:
+        c = clean(p)
+        # Under a pathspec, or a pathspec directory itself ("content/").
+        if c is None or not (under(c, specs) or under(c.rstrip("/") + "/x", specs)):
+            warn("request %s: refusing path outside the content pathspecs: %r" % (f, p))
+            continue
+        out.append(c)
+    return out
+
+def matcher(paths):
+    exact, prefixes = set(), []
+    for p in paths:
+        if p.endswith("/"):
+            prefixes.append(p)
+        else:
+            exact.add(p)
+            prefixes.append(p + "/")
+    return lambda d: d in exact or any(d.startswith(x) for x in prefixes)
+
+def write_list(path, items):
+    with open(path, "wb") as h:
+        for i in items:
+            h.write(os.fsencode(i) + b"\0")
+
+def read_list(path):
+    with open(path, "rb") as h:
+        return [os.fsdecode(x) for x in h.read().split(b"\0") if x]
+
+def load_json(path, default):
+    try:
+        with open(path, encoding="utf-8") as h:
+            return json.load(h)
+    except Exception:
+        return default
+
+def split(tmpd, n, rest):
+    specs, claimed = rest[:n], rest[n:]
+    legacy, mixed, unnamed, subjects, req = False, False, False, [], []
+    for f in claimed:
+        d = read(f)
+        if d is None:
+            continue
+        if d.get("mixed") is True:
+            mixed = True
+        raw = d["subjects"] if isinstance(d.get("subjects"), list) else [d.get("subject")]
+        own = [s for s in (subject_ok(x, f) for x in raw) if s]
+        if not own:
+            unnamed = True
+        for s in own:
+            if s not in subjects:
+                subjects.append(s)
+        ps = owner_paths(d, specs, f)
+        if ps is None:
+            legacy = True
+        else:
+            req += ps
+    # Review B8: once saves disagree the commit gets a generated subject and
+    # its body lists every subject.
+    if len(subjects) > 1 or (unnamed and subjects):
+        mixed = True
+    dirty = []
+    with open(os.path.join(tmpd, "status"), "rb") as h:
+        for rec in h.read().split(b"\0"):
+            if len(rec) < 4:
+                continue
+            path = os.fsdecode(rec[3:])
+            if not under(path, specs):
+                if not internal(path, specs):
+                    warn("git reported a path outside the pathspecs; skipped: %r" % path)
+                continue
+            if path not in dirty:
+                dirty.append(path)
+    m = matcher(req)
+    owner = list(dirty) if legacy else [d for d in dirty if m(d)]
+    owned = set(owner)
+    write_list(os.path.join(tmpd, "owner.nul"), owner)
+    write_list(os.path.join(tmpd, "outside.nul"), [d for d in dirty if d not in owned])
+    with open(os.path.join(tmpd, "subject"), "w", encoding="utf-8") as h:
+        h.write(subjects[0] if len(subjects) == 1 and not mixed else "")
+    with open(os.path.join(tmpd, "subjects"), "w", encoding="utf-8") as h:
+        for s in (subjects[:50] if mixed else []):
+            h.write(s + "\n")
+        if mixed and unnamed:
+            h.write("(saves without a subject)\n")
+    print("%d %d %d" % (len(owner), len(dirty) - len(owner), 1 if legacy else 0))
+
+def defer(lst, request, n, specs):
+    items = read_list(lst)
+    d = read(request) if os.path.lexists(request) else None
+    keep = items
+    if d is not None:
+        ps = owner_paths(d, specs, request)
+        if ps is None:
+            keep = []
+        else:
+            m = matcher(ps)
+            keep = [i for i in items if not m(i)]
+    write_list(lst, keep)
+    print(len(items) - len(keep))
+
+def summarize_validate(src, out):
+    """validate --json -> {result, errors, warnings, first}."""
+    rc = int(os.environ.get("CLI_RC", "2"))
+    d = load_json(src, None)
+    if rc not in (0, 1) or not isinstance(d, dict):
+        r = {"result": "error", "errors": None, "warnings": None, "first": []}
+    else:
+        errs = d.get("errors") if isinstance(d.get("errors"), list) else []
+        warns = d.get("warnings") if isinstance(d.get("warnings"), list) else []
+        r = {"result": "ok" if rc == 0 and d.get("ok") else "failed", "errors": len(errs),
+             "warnings": len(warns),
+             "first": [{"path": str(x.get("path", ""))[:300], "detail": str(x.get("detail", ""))[:300]}
+                       for x in errs[:5] if isinstance(x, dict)]}
+    with open(out, "w", encoding="utf-8") as h:
+        json.dump(r, h)
+    print("%s %s %s" % (r["result"], r["errors"], r["warnings"]))
+
+def summarize_plancheck(src, out):
+    rc = int(os.environ.get("CLI_RC", "2"))
+    d = load_json(src, None)
+    if rc not in (0, 1) or not isinstance(d, dict) or not isinstance(d.get("games"), list):
+        r = {"result": "error", "games": []}
+    else:
+        games = []
+        for gm in d["games"]:
+            if not isinstance(gm, dict) or gm.get("ok"):
+                continue
+            vs = gm.get("violations") if isinstance(gm.get("violations"), list) else []
+            games.append({"slug": str(gm.get("slug", ""))[:60], "mode": gm.get("mode") if isinstance(gm.get("mode"), str) else None,
+                          "violations": [{"path": str(v.get("path", ""))[:300], "rule": str(v.get("rule", ""))[:40],
+                                          "detail": str(v.get("detail", ""))[:300]}
+                                         for v in vs[:20] if isinstance(v, dict)]})
+        r = {"result": "ok" if rc == 0 and d.get("ok") else "failed", "games": games}
+    with open(out, "w", encoding="utf-8") as h:
+        json.dump(r, h)
+    print("%s %d" % (r["result"], len(r["games"])))
+
+PROPOSAL = re.compile(r"content/games/([a-z0-9][a-z0-9-]{1,40})/proposals/([^/]+)\.md")
+
+def proposals(src, out):
+    """Pending proposals in HEAD (ls-tree -z output): every proposals/<id>.md."""
+    with open(src, "rb") as h:
+        names = [os.fsdecode(x) for x in h.read().split(b"\0") if x]
+    per = {}
+    ids = []
+    for n in names:
+        m = PROPOSAL.fullmatch(n)
+        if m:
+            per[m.group(1)] = per.get(m.group(1), 0) + 1
+            ids.append("%s/%s" % (m.group(1), m.group(2)))
+    r = {"total": sum(per.values()), "games": [{"slug": s, "count": c} for s, c in sorted(per.items())], "ids": sorted(ids)[:500]}
+    with open(out, "w", encoding="utf-8") as h:
+        json.dump(r, h)
+    print(r["total"])
+
+def status(tmpd, path):
+    """Assemble the status file and replace it atomically (never through a symlink)."""
+    env = os.environ
+    commits = []
+    try:
+        with open(os.path.join(tmpd, "commits"), encoding="utf-8") as h:
+            for line in h:
+                parts = line.rstrip("\n").split("\t", 2)
+                if len(parts) == 3:
+                    commits.append({"sha": parts[0], "kind": parts[1], "subject": parts[2]})
+    except FileNotFoundError:
+        pass
+    notrun = {"result": "not-run"}
+    val = load_json(os.path.join(tmpd, "validate.out"), None) or dict(notrun)
+    plan = load_json(os.path.join(tmpd, "plancheck.out"), None) or dict(notrun, games=[])
+    prop = load_json(os.path.join(tmpd, "proposals.out"), None)
+    data = {
+        "version": 1,
+        "startedAt": env.get("STARTED_AT"),
+        "finishedAt": env.get("FINISHED_AT"),
+        "result": env.get("RESULT"),
+        "reason": env.get("REASON") or None,
+        "detail": (env.get("DETAIL") or None) and env["DETAIL"][:500],
+        "branch": env.get("CUR_BRANCH") or None,
+        "expectedBranch": env.get("BRANCH"),
+        "onBranch": env.get("CUR_BRANCH") == env.get("BRANCH"),
+        "head": env.get("HEAD_SHA") or None,
+        "commits": commits,
+        "push": {"result": env.get("PUSH_RESULT") or "not-run", "remote": env.get("REMOTE"),
+                 "ahead": int(env["PUSH_AHEAD"]) if env.get("PUSH_AHEAD", "").isdigit() else None},
+        "validate": val,
+        "planCheck": plan,
+        "pendingProposals": {"total": prop["total"], "games": prop["games"]} if isinstance(prop, dict) else None,
+        "cli": {"source": "HEAD", "rootOverride": env.get("CLI_MODE") == "env"} if env.get("CLI_MODE") else None,
+    }
+    d = os.path.dirname(path)
+    fd, tmp = tempfile.mkstemp(prefix=".committer-status.", dir=d)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as h:
+            json.dump(data, h, indent=1)
+            h.write("\n")
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+def conditions(tmpd):
+    """Current notification conditions, per kind; kinds not evaluated this run are absent."""
+    env = os.environ
+    out = {}
+    cur, want = env.get("CUR_BRANCH") or "detached", env.get("BRANCH")
+    out["branch"] = {} if cur == want else {"off-branch:" + cur: "The checkout is on %s, not %s: SlopPipe saves are not committed" % (cur, want)}
+    pr = env.get("PUSH_RESULT")
+    if pr in ("ok", "failed", "not-needed"):
+        out["push"] = {"push-failed": "Push to %s failed: commits wait in the checkout" % env.get("REMOTE")} if pr == "failed" else {}
+    val = load_json(os.path.join(tmpd, "validate.out"), None)
+    if isinstance(val, dict) and val.get("result") in ("ok", "failed", "error"):
+        if val["result"] == "ok":
+            out["validate"] = {}
+        else:
+            first = val.get("first") or []
+            what = ("%s: %s" % (first[0]["path"], first[0]["detail"])) if first else "see the journal"
+            out["validate"] = {"validate-failed": "Content validate %s (%s errors): %s" % (val["result"], val.get("errors"), what)}
+    plan = load_json(os.path.join(tmpd, "plancheck.out"), None)
+    if isinstance(plan, dict) and plan.get("result") in ("ok", "failed"):
+        out["plancheck"] = {}
+        for gm in plan.get("games") or []:
+            for v in gm.get("violations") or []:
+                if v.get("rule") == "invalid":
+                    continue  # an invalid file: the validate condition covers it
+                key = "plancheck:%s:%s:%s" % (gm["slug"], v["rule"], v["path"])
+                out["plancheck"][key] = "Plan check %s: %s %s (%s)" % (gm["slug"], v["rule"], v["path"], v["detail"])
+    prop = load_json(os.path.join(tmpd, "proposals.out"), None)
+    if isinstance(prop, dict):
+        out["proposals"] = {"proposal:" + i: "New proposal waiting in %s: %s" % tuple(i.split("/", 1)) for i in prop.get("ids") or []}
+    return out
+
+def notify_plan(tmpd, state_path):
+    """Print new conditions (key TAB message per line) and record the new state."""
+    prev = load_json(state_path, None)
+    first = not isinstance(prev, dict) or not isinstance(prev.get("keys"), dict)
+    prev_keys = {} if first else prev["keys"]
+    cur = conditions(tmpd)
+    keys = {}
+    for k, v in prev_keys.items():
+        kind = v.get("kind") if isinstance(v, dict) else None
+        if kind not in cur:
+            keys[k] = v
+    new = []
+    for kind, conds in cur.items():
+        for k, msg in conds.items():
+            keys[k] = {"kind": kind}
+            if k not in prev_keys:
+                new.append((k, msg))
+    fd, tmp = tempfile.mkstemp(prefix=".notify-state.", dir=os.path.dirname(state_path))
+    with os.fdopen(fd, "w", encoding="utf-8") as h:
+        json.dump({"version": 1, "keys": keys}, h, indent=1, sort_keys=True)
+    os.replace(tmp, state_path)
+    if first:
+        print("#first\t%d" % len(new))
+        return
+    for k, msg in new:
+        print("%s\t%s" % (k, " ".join(msg.split())))
+
+mode, args = sys.argv[1], sys.argv[2:]
+if mode == "split":
+    split(args[0], int(args[1]), args[2:])
+elif mode == "defer":
+    defer(args[0], args[1], int(args[2]), args[3:3 + int(args[2])])
+elif mode == "validate":
+    summarize_validate(args[0], args[1])
+elif mode == "plancheck":
+    summarize_plancheck(args[0], args[1])
+elif mode == "proposals":
+    proposals(args[0], args[1])
+elif mode == "status":
+    status(args[0], args[1])
+elif mode == "notify":
+    notify_plan(args[0], args[1])
+else:
+    sys.exit(2)
+'
+py() { python3 -I -B -c "$PY" "$@"; }
+
+# ---------------------------------------------------------------- committed CLI
+# Runs `git show HEAD:gametime` from a private temp file. GAMETIME_ROOT tells
+# the CLI where the checkout is; a committed CLI that predates that variable
+# runs through a shim that sets __file__ to REPO/gametime (same root, same
+# committed code).
+# shellcheck disable=SC2016
+PY_SHIM='
+import sys
+cli, repo = sys.argv[1], sys.argv[2]
+with open(cli, "rb") as h:
+    src = h.read()
+target = repo.rstrip("/") + "/gametime"
+sys.argv = [target] + sys.argv[3:]
+exec(compile(src, target, "exec"), {"__name__": "__main__", "__file__": target, "__builtins__": __builtins__})
+'
+CLI="$TMPD/gametime.py"
+CLI_MODE=""
+load_cli() {
+	if ! g show HEAD:gametime >"$CLI" 2>/dev/null || [ ! -s "$CLI" ]; then
+		log "HEAD has no gametime CLI; refusing to commit unvalidated content"
+		return 1
+	fi
+	chmod 600 "$CLI"
+	if grep -q 'GAMETIME_ROOT' "$CLI"; then
+		CLI_MODE=env
+	else
+		CLI_MODE=shim
+		log "the committed CLI does not read GAMETIME_ROOT yet; running it with __file__ set to the checkout"
+	fi
+}
+run_cli() {
+	local -a envs=(env -i "PATH=$PATH" "HOME=$HOME" "LANG=C.UTF-8" "LC_ALL=C.UTF-8"
+		"GAMETIME_ROOT=$REPO" "GIT_OPTIONAL_LOCKS=0" "GIT_TERMINAL_PROMPT=0")
+	if [ "$CLI_MODE" = env ]; then
+		(cd "$REPO" && "${envs[@]}" timeout "$CLI_TIMEOUT" python3 -I -B "$CLI" "$@")
+	else
+		(cd "$REPO" && "${envs[@]}" timeout "$CLI_TIMEOUT" python3 -I -B -c "$PY_SHIM" "$CLI" "$REPO" "$@")
+	fi
+}
+
+# validate --json into TMPD/validate.out; returns 0 only for a passing tree.
+VALIDATE_FRESH=0
+run_validate() {
+	local rc=0 summary
+	run_cli validate --json >"$TMPD/validate.json" 2>"$TMPD/validate.err" || rc=$?
+	summary="$(CLI_RC=$rc py validate "$TMPD/validate.json" "$TMPD/validate.out")"
+	VALIDATE_FRESH=1
+	case "$summary" in
+	ok\ *) log "validate: ok (${summary##* } warning(s))"; return 0 ;;
+	failed\ *)
+		log "validate: FAILED ($(echo "$summary" | cut -d' ' -f2) error(s))"
+		python3 -I -c 'import json,sys
+for x in json.load(open(sys.argv[1])).get("first", []): print("  ERROR %s: %s" % (x["path"], x["detail"]), file=sys.stderr)' "$TMPD/validate.out" || true
+		return 1 ;;
+	*)
+		log "validate: the CLI failed (exit $rc): $(head -c 400 "$TMPD/validate.err" | tr '\n' ' ')"
+		return 1 ;;
+	esac
+}
+
+# ---------------------------------------------------------------- pathspecs
+if [ -n "$PATHSPEC_FILE" ]; then
+	[ -f "$PATHSPEC_FILE" ] || { log "pathspec file missing: $PATHSPEC_FILE"; exit 2; }
+	cp -- "$PATHSPEC_FILE" "$TMPD/pathspecs"
+elif ! g show HEAD:sloppipe/deploy/content-pathspecs >"$TMPD/pathspecs" 2>/dev/null; then
+	log "HEAD has no sloppipe/deploy/content-pathspecs"; exit 2
+fi
+mapfile -t PATHSPECS < <(grep -vE '^\s*(#|$)' "$TMPD/pathspecs" | sed 's/[[:space:]]*$//')
+[ "${#PATHSPECS[@]}" -gt 0 ] || { log "no pathspecs"; exit 2; }
+for spec in "${PATHSPECS[@]}"; do
+	case "$spec" in
+	/* | *..* | -* | :* | *[*?[]* | .*) log "refusing unsafe pathspec: $spec"; exit 2 ;;
+	esac
+done
+# Git pathspecs: the list plus "not in a dot-directory directly below it".
+GIT_SPECS=("${PATHSPECS[@]}")
+for spec in "${PATHSPECS[@]}"; do
+	case "$spec" in */) GIT_SPECS+=(":(exclude,glob)${spec}.*/**") ;; esac
+done
+
+# ---------------------------------------------------------------- attributes
+# The LFS rule lives in .gitattributes. The app can write content/, so a
+# .gitattributes there (or a changed root one, from anyone) could send 50 MiB
+# binaries into plain git history for good. Refuse unless every .gitattributes
+# that governs a content path matches HEAD exactly.
+attributes_match_head() {
+	local f rel want got
+	# Every one HEAD has (root and below the pathspec dirs) is there, unchanged.
+	while IFS= read -r -d '' f; do
+		case "$f" in .gitattributes | */.gitattributes) ;; *) continue ;; esac
+		if [ -L "$REPO/$f" ] || [ ! -f "$REPO/$f" ]; then
+			ATTR_DETAIL="$f is missing or not a regular file"; return 1
+		fi
+		want="$(g rev-parse "HEAD:$f")"
+		got="$(git -C "$REPO" hash-object --no-filters -- "$REPO/$f")"
+		[ "$want" = "$got" ] || { ATTR_DETAIL="$f differs from HEAD"; return 1; }
+	done < <(g ls-tree -r -z --name-only HEAD -- .gitattributes "${PATHSPECS[@]}")
+	# No new one at the root or anywhere below the pathspec dirs.
+	if [ -e "$REPO/.gitattributes" ] || [ -L "$REPO/.gitattributes" ]; then
+		g cat-file -e HEAD:.gitattributes 2>/dev/null || { ATTR_DETAIL=".gitattributes is not in HEAD"; return 1; }
+	fi
+	for spec in "${PATHSPECS[@]}"; do
+		[ -d "$REPO/$spec" ] || continue
+		while IFS= read -r -d '' f; do
+			rel="${f#"$REPO"/}"
+			g cat-file -e "HEAD:$rel" 2>/dev/null || { ATTR_DETAIL="$rel is not in HEAD"; return 1; }
+		done < <(find "$REPO/$spec" -name .gitattributes -print0)
+	done
+	return 0
+}
+
+# ---------------------------------------------------------------- push
+PUSH_RESULT=""
+PUSH_AHEAD=""
+push_if_ahead() {
+	if [ "$PUSH" -ne 1 ]; then PUSH_RESULT=disabled; return 0; fi
+	local upstream="$REMOTE/$BRANCH" ahead
+	if g rev-parse --verify --quiet "refs/remotes/$upstream" >/dev/null; then
+		ahead="$(g rev-list --count "refs/remotes/$upstream..HEAD")"
+	else
+		ahead=1
+	fi
+	PUSH_AHEAD="$ahead"
+	if [ "$ahead" -eq 0 ]; then PUSH_RESULT=not-needed; return 0; fi
+	if [ "${#LFS_ARGS[@]}" -gt 0 ] && ! g lfs push "$REMOTE" "$BRANCH" >&2; then
+		log "git lfs push to $REMOTE failed; will retry on the next run"
+		PUSH_RESULT=failed
+		return 1
+	fi
+	# Plain push: if the remote moved on, this fails and a human or the
+	# orchestrator integrates; the committer never forces or rewrites.
+	if g push --quiet "$REMOTE" "refs/heads/$BRANCH:refs/heads/$BRANCH" >&2; then
+		log "pushed $BRANCH to $REMOTE ($ahead commit(s) ahead)"
+		PUSH_RESULT=ok
+	else
+		log "push to $REMOTE failed; will retry on the next run"
+		PUSH_RESULT=failed
+		return 1
+	fi
+}
+
+# ---------------------------------------------------------------- status and notify
+STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+CUR_BRANCH=""
+RESULT=""
+REASON=""
+DETAIL=""
+STATUS_STARTED=1
+: >"$TMPD/commits"
+
+write_status() {
+	STATUS_WRITTEN=1
+	local head
+	head="$(g rev-parse --quiet --verify HEAD 2>/dev/null || true)"
+	if ! FINISHED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)" HEAD_SHA="$head" STARTED_AT="$STARTED_AT" \
+		RESULT="$RESULT" REASON="$REASON" DETAIL="$DETAIL" CUR_BRANCH="$CUR_BRANCH" BRANCH="$BRANCH" \
+		REMOTE="$REMOTE" PUSH_RESULT="$PUSH_RESULT" PUSH_AHEAD="$PUSH_AHEAD" CLI_MODE="$CLI_MODE" \
+		py status "$TMPD" "$STATUS_FILE"; then
+		log "could not write $STATUS_FILE"
+		return 1
+	fi
+}
+
+notify_new() {
+	local plan key msg sent=0 more=0
+	plan="$(CUR_BRANCH="$CUR_BRANCH" BRANCH="$BRANCH" REMOTE="$REMOTE" PUSH_RESULT="$PUSH_RESULT" \
+		py notify "$TMPD" "$STATE_DIR/notify-state.json")" || { log "notify state not updated"; return 0; }
+	[ -n "$plan" ] || return 0
+	while IFS=$'\t' read -r key msg; do
+		if [ "$key" = "#first" ]; then
+			log "notify state initialised ($msg current condition(s) recorded, none sent)"
+			return 0
+		fi
+		if [ -z "$NOTIFY_CMD" ]; then
+			log "new condition (no SLOPPIPE_NOTIFY_CMD): $msg"
+			continue
+		fi
+		if [ "$sent" -ge 10 ]; then more=$((more + 1)); continue; fi
+		sent=$((sent + 1))
+		if SLOPPIPE_NOTIFY_KEY="$key" timeout 30 bash -c "$NOTIFY_CMD \"\$@\"" sloppipe-notify "$msg" </dev/null >&2; then
+			log "notified: $msg"
+		else
+			log "notify command failed for: $msg"
+		fi
+	done <<<"$plan"
+	if [ "$more" -gt 0 ]; then
+		SLOPPIPE_NOTIFY_KEY="more" timeout 30 bash -c "$NOTIFY_CMD \"\$@\"" sloppipe-notify \
+			"SlopPipe: $more more new condition(s); see Settings" </dev/null >&2 || log "notify command failed"
+	fi
+}
+
+# Post-run checks with the committed CLI: validate (unless this run already
+# validated the same tree), plan check, pending proposals in HEAD.
+post_checks() {
+	[ -n "$CLI_MODE" ] || load_cli || return 0
+	[ "$VALIDATE_FRESH" = 1 ] || run_validate || true
+	local rc=0 summary
+	run_cli plancheck --json >"$TMPD/plancheck.json" 2>"$TMPD/plancheck.err" || rc=$?
+	summary="$(CLI_RC=$rc py plancheck "$TMPD/plancheck.json" "$TMPD/plancheck.out")"
+	case "$summary" in
+	ok\ *) log "plan check: ok" ;;
+	failed\ *) log "plan check: violations in ${summary##* } game(s)" ;;
+	*) log "plan check: the CLI failed (exit $rc): $(head -c 400 "$TMPD/plancheck.err" | tr '\n' ' ')" ;;
+	esac
+	g ls-tree -r -z --name-only HEAD -- content/games >"$TMPD/tree" 2>/dev/null || : >"$TMPD/tree"
+	log "pending proposals: $(py proposals "$TMPD/tree" "$TMPD/proposals.out")"
+}
+
+# finish RESULT REASON DETAIL EXIT_CODE CHECKS(0|1)
+finish() {
+	RESULT="$1" REASON="$2" DETAIL="$3"
+	local code="$4" checks="$5"
+	if [ "$checks" = 1 ]; then post_checks || true; fi
+	write_status || true
+	notify_new || true
+	# Release, then look once more: a trigger that was dropped while we held
+	# the lock left its request behind, and nobody else will pick it up.
+	flock -u 9
+	if [ -e "$REQUEST" ] && [ "${SLOPPIPE_REEXEC:-0}" -lt "$MAX_REEXEC" ]; then
+		log "a request arrived after the last pass; running again"
+		rm -rf "$TMPD"
+		trap - EXIT
+		SLOPPIPE_REEXEC=$((${SLOPPIPE_REEXEC:-0} + 1)) exec "$SELF" "${ORIG_ARGS[@]}"
+	fi
+	exit "$code"
+}
+
+# ---------------------------------------------------------------- commits
+# Commit exactly the paths in a NUL list, with --only semantics.
+#   commit_list LIST SUBJECT_OR_EMPTY KIND
+commit_list() {
+	local list="$1" subject="$2" kind="$3" f body
+	[ -s "$list" ] || return 0
+	# Stage adds, edits and deletions of exactly these paths (untracked files
+	# must be in the index before `commit --only` can take them).
+	with_index_retry gl add --all --pathspec-from-file="$list" --pathspec-file-nul || return 1
+	# The files that really differ from HEAD (a path can be dirty in the stat
+	# sense only, or another process may have committed it meanwhile).
+	local -A want=()
+	local -a files=()
+	while IFS= read -r -d '' f; do want["$f"]=1; done <"$list"
+	while IFS= read -r -d '' f; do
+		[ -n "${want["$f"]+x}" ] && files+=("$f")
+	done < <(ga diff --cached --name-only -z --no-renames HEAD -- "${GIT_SPECS[@]}")
+	if [ "${#files[@]}" -eq 0 ]; then
+		log "$kind: nothing differs from HEAD; no commit"
+		return 0
+	fi
+	: >"$list.commit"
+	for f in "${files[@]}"; do printf '%s\0' "$f" >>"$list.commit"; done
+
+	if [ -z "$subject" ]; then
+		if [ "${#files[@]}" -eq 1 ]; then
+			subject="docs(content): update ${files[0]#content/}"
+		else
+			subject="docs(content): update ${#files[@]} SlopPipe content files"
+		fi
+		subject="${subject//[[:cntrl:]]/ }"
+		[ "${#subject}" -le 100 ] || subject="docs(content): update ${#files[@]} SlopPipe content file(s)"
+	fi
+	local -a trailer=()
+	if [ "$kind" = owner ]; then
+		body="$OWNER_MARKER"
+		if [ -s "$TMPD/subjects" ]; then
+			body="$body"$'\n\n'"Saves in this commit:"
+			while IFS= read -r f; do body="$body"$'\n'"- $f"; done <"$TMPD/subjects"
+		fi
+		trailer=(--trailer "$OWNER_TRAILER")
+	else
+		body="$OUTSIDE_MARKER"
+	fi
+	body="$body"$'\n'
+	for f in "${files[@]:0:50}"; do body="$body"$'\n'"- ${f//[[:cntrl:]]/?}"; done
+	[ "${#files[@]}" -le 50 ] || body="$body"$'\n'"- ... and $((${#files[@]} - 50)) more"
+
+	with_index_retry gl commit --quiet --only --pathspec-from-file="$list.commit" --pathspec-file-nul \
+		-m "$subject" -m "$body" "${trailer[@]}" || return 1
+	VALIDATE_FRESH=0
+	printf '%s\t%s\t%s\n' "$(g rev-parse HEAD)" "$kind" "$subject" >>"$TMPD/commits"
+	log "$kind commit $(g rev-parse --short HEAD): $subject (${#files[@]} file(s))"
+}
+
+# Run a git command that needs the index; while another process holds
+# index.lock, wait and retry (never delete someone else's lock).
+with_index_retry() {
+	local try=1 delay=1 out
+	while :; do
+		if out="$("$@" 2>&1)"; then
+			[ -n "$out" ] && printf '%s\n' "$out" >&2
+			return 0
+		fi
+		if printf '%s' "$out" | grep -q 'index.lock' && [ "$try" -lt "$LOCK_TRIES" ]; then
+			log "index.lock held by another process; retry $try/$LOCK_TRIES in ${delay}s"
+			sleep "$delay"
+			try=$((try + 1))
+			[ "$delay" -lt 5 ] && delay=$((delay + 1))
+			continue
+		fi
+		printf '%s\n' "$out" >&2
+		return 1
+	done
+}
+
+# Claim the pending request (rename in the same dir is atomic; rename never
+# follows a symlink). A symlink is never read: it is refused and removed.
+claim_requests() {
+	if [ -L "$REQUEST" ]; then
+		log "refusing $REQUEST: it is a symlink (removed, not read)"
+		rm -f -- "$REQUEST"
+	elif [ -e "$REQUEST" ]; then
+		mv -T -- "$REQUEST" "$CLAIM_PREFIX$(date -u +%Y%m%dT%H%M%S%N).$$" 2>/dev/null || true
+	fi
+	CLAIMED=()
+	local f
+	for f in "$CLAIM_PREFIX"*; do
+		if [ -L "$f" ]; then
+			log "refusing $f: it is a symlink (removed, not read)"
+			rm -f -- "$f"
+		elif [ -f "$f" ]; then
+			CLAIMED+=("$f")
+		fi
+	done
+	[ "${#CLAIMED[@]}" -le 1 ] || log "merging ${#CLAIMED[@]} claimed requests (earlier run(s) did not finish)"
+}
+
+# One pass: claim, list, validate, owner commit, outside commit. Ends the
+# run through finish on a skip or a refusal; returns 0 after a pass.
+run_pass() {
+	local marker
+	CUR_BRANCH="$(g symbolic-ref --quiet --short HEAD || true)"
+	if [ "$CUR_BRANCH" != "$BRANCH" ]; then
+		log "checkout is on '${CUR_BRANCH:-detached}', not '$BRANCH'; not committing"
+		finish skipped not-on-branch "checkout is on '${CUR_BRANCH:-detached}', not '$BRANCH'" 0 0
+	fi
+	for marker in MERGE_HEAD REBASE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply; do
+		if [ -e "$GIT_DIR_ABS/$marker" ]; then
+			log "a $marker is in progress; not committing"
+			finish skipped in-progress "a $marker is in progress" 0 0
+		fi
+	done
+
+	claim_requests
+
+	# What changed under the content paths (untracked included; ignored files never).
+	GIT_OPTIONAL_LOCKS=0 ga status --porcelain=v1 -z --no-renames --untracked-files=all \
+		-- "${GIT_SPECS[@]}" >"$TMPD/status"
+	if [ ! -s "$TMPD/status" ]; then
+		rm -f -- "${CLAIMED[@]}"
+		return 0
+	fi
+
+	ATTR_DETAIL=""
+	if ! attributes_match_head; then
+		log "refusing to commit: $ATTR_DETAIL (the LFS rule must come from HEAD; request kept)"
+		finish failed gitattributes "$ATTR_DETAIL" 1 1
+	fi
+
+	# Validate the content tree with the committed CLI before committing.
+	load_cli || finish failed no-cli "HEAD has no gametime CLI" 1 0
+	if ! run_validate; then
+		log "validate failed; not committing (request kept)"
+		finish failed validate "validate failed; nothing committed" 1 1
+	fi
+
+	local counts
+	counts="$(py split "$TMPD" "${#PATHSPECS[@]}" "${PATHSPECS[@]}" "${CLAIMED[@]}")"
+	log "dirty content paths: owner ${counts%% *}, outside $(echo "$counts" | cut -d' ' -f2)$([ "${counts##* }" = 1 ] && echo ' (legacy request: all owner)')"
+
+	# Test hook (proof script only): lets a test write a request mid-run.
+	if [ -n "${SLOPPIPE_TEST_HOOK_AFTER_SPLIT:-}" ]; then
+		local hook="$SLOPPIPE_TEST_HOOK_AFTER_SPLIT"
+		unset SLOPPIPE_TEST_HOOK_AFTER_SPLIT
+		case "$REPO" in */scratch/*) "$hook" "$REQUEST_DIR" ;; *) log "test hook ignored outside a scratch checkout" ;; esac
+	fi
+
+	# 1. The owner's commit. The claimed request is done once this succeeds
+	#    (or there was nothing of the owner's to commit).
+	commit_list "$TMPD/owner.nul" "$(cat "$TMPD/subject")" owner ||
+		finish failed commit "the owner commit failed (request kept)" 1 1
+	rm -f -- "${CLAIMED[@]}"
+	: >"$TMPD/subjects"
+
+	# 2. Everything else, minus anything a request written during this run
+	#    names: that is the owner's too and goes in the next pass.
+	local deferred
+	deferred="$(py defer "$TMPD/outside.nul" "$REQUEST" "${#PATHSPECS[@]}" "${PATHSPECS[@]}")"
+	[ "$deferred" = 0 ] || log "$deferred path(s) named by a newer request; left for the next pass"
+	commit_list "$TMPD/outside.nul" "$OUTSIDE_SUBJECT" outside ||
+		finish failed commit "the outside commit failed" 1 1
+}
+
+passes=0
+while :; do
+	passes=$((passes + 1))
+	run_pass
+	# A request written during the pass: go round again before pushing.
+	if [ -e "$REQUEST" ] && [ "$passes" -lt "$MAX_PASSES" ]; then
+		log "a new request arrived during the run; another pass"
+		continue
+	fi
+	break
+done
+if ! push_if_ahead; then
+	finish failed push "push to $REMOTE failed; commits wait in the checkout" 1 1
+fi
+[ "$passes" -lt "$MAX_PASSES" ] || log "still more requests after $passes passes; leaving them for the next trigger"
+finish ok "" "" 0 1

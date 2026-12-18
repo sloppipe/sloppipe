@@ -1,0 +1,16 @@
+# Dodge: wait until a dart is just ahead on the ship's line, barrel-roll (B) through it.
+until 120 scene == 1
+wait 30
+press START
+until 60 scene == 2
+until 600 near == 1
+expect hits_taken == 0
+press B
+expect rolling > 0
+until 40 dodges >= 1
+expect hits_taken == 0
+expect lives == 3
+wait 2
+shot3x roll
+until 40 rolling == 0
+expect hits_taken == 0

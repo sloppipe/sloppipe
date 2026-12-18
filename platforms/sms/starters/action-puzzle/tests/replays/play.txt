@@ -1,0 +1,129 @@
+# Lantern Lot core loop on the stock levels, for both targets (lines starting @sms / @gg run on
+# one target only). Interaction, an invalid push, getting caught, retry, a clear with the
+# lantern reward and the time bonus, then a button-2 restart on level 2.
+# Timing unit: game frames (60 per second). Waits sync on debug-block fields, read only.
+
+# --- title ---------------------------------------------------------------------------------
+until scene == 0 600
+wait 30
+@sms expect target == 1
+@gg expect target == 2
+@sms expect screen.w == 256
+@sms expect screen.h == 192
+@gg expect screen.w == 160
+@gg expect screen.h == 144
+# the 12-bit Game Gear palette is in use; the Master System shows only its 64 colours
+@gg expect offgrid >= 4
+@sms expect offgrid == 0
+shot3x title
+press 1
+until scene == 1 120
+wait 2
+expect level == 1
+expect level_hash == 0x6AAF
+expect time_left == 45
+expect orbs_left == 1
+expect last_sfx == 9
+# layout: SMS uses the whole 256x192 screen (title bar, framed field, side panel, help text)
+@sms expect rect:0,8,96,8.colors >= 2
+@sms expect rect:0,16,8,8.colors >= 3
+@sms expect rect:184,16,72,144.colors >= 6
+@sms expect rect:8,160,176,24.colors >= 2
+@sms expect rect:8,24,160,128.colors >= 8
+# layout: GG fits the same 10x8 field into 160x144 (HUD row, field edge to edge, status row);
+# the lantern in the far-right column and the bottom row of cells are on screen
+@gg expect rect:0,0,160,8.colors >= 4
+@gg expect rect:0,8,160,128.colors >= 8
+@gg expect rect:128,24,16,16.colors >= 4
+@gg expect rect:0,120,160,16.colors >= 3
+@gg expect rect:0,136,160,8.colors >= 2
+shot3x level1_start
+gif start level1 4
+
+# --- walk, then an invalid push: the orb at (4,1) has a wall above it ------------------------
+holdu DOWN py == 2 60
+until busy == 0 20
+holdu RIGHT px == 4 120
+until busy == 0 20
+expect steps == 4
+expect bumps == 0
+press UP
+expect bumps == 1
+expect last_sfx == 3
+expect py == 2
+expect pushes == 0
+shot3x bump
+until busy == 0 30
+
+# --- failure: walk into the moth's row and wait for it --------------------------------------
+holdu LEFT px == 1 120
+until busy == 0 20
+holdu DOWN py == 5 120
+until scene == 2 600
+expect fail_reason == 1
+expect fails == 1
+expect last_sfx == 6
+wait 10
+shot3x caught
+
+# --- recovery: retry restores the level --------------------------------------------------------
+wait 40
+expect scene == 2
+press 1
+until scene == 1 60
+expect retries == 1
+expect px == 1
+expect py == 1
+expect time_left == 45
+expect score == 0
+expect orbs_left == 1
+shot3x retry
+
+# --- success: push the orb four cells right into the lantern ---------------------------------
+holdu RIGHT px == 3 60
+until busy == 0 20
+audio mark
+holdu RIGHT pushes == 1 30
+wait 4
+shot3x pushed
+holdu RIGHT placed == 1 200
+expect pushes == 4
+expect scene == 3
+expect score == 100
+expect orbs_left == 0
+expect cleared == 1
+expect last_sfx == 8
+wait 20
+expect audio.peak > 500
+expect audio.clip == 0
+wait 40
+expect reward == 0
+expect pal_step != 0
+shot3x level1_clear
+gif stop
+until reward == 2 400
+expect bonus >= 300
+expect score >= 400
+shot3x level1_bonus
+
+# --- level 2, then restart it with button 2 ----------------------------------------------------
+press 1
+until level == 2 60
+until scene == 1 60
+expect level_hash == 0x1DD8
+expect time_left == 60
+expect orbs_left == 2
+shot3x level2_start
+holdu RIGHT px == 3 60
+until busy == 0 20
+expect px == 3
+press 2
+until restarts == 1 30
+until scene == 1 30
+expect restarts == 1
+expect px == 1
+expect py == 3
+expect scene == 1
+expect last_sfx == 11
+expect time_left == 60
+shot3x restarted

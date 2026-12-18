@@ -1,0 +1,15 @@
+# Car hit: carry a parcel into the traffic lane, get hit, lose the parcel, recover and deliver it.
+40 tap Enter
+sync phase == playing within 30
+auto pickup within 900
+auto cell 6 10 within 900
+0 capture lane
+sync hits >= 1 within 900
+0 expect carrying == -1
+6 capture hit
+auto pickup within 900
+0 expect carrying >= 1
+auto deliver within 900
+0 expect delivered == 1
+0 expect hits == 1
+10 end

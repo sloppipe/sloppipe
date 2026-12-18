@@ -1,0 +1,12 @@
+{
+  "contract": 1,
+  "kit": "gameboy",
+  "title": "Game Boy / Game Boy Color (GBDK-2020)",
+  "targets": [{"id": "dmg", "title": "Game Boy (DMG), 4 shades, .gb", "artifact": "rom"},
+              {"id": "gbc", "title": "Game Boy Color, CGB-compatible .gbc (colour on CGB, 4 shades on DMG)", "artifact": "rom"}],
+  "recipes": ["puzzle"],
+  "default_target": "gbc",
+  "default_recipe": "puzzle",
+  "capabilities": ["setup", "doctor", "new", "build", "play", "test", "preview", "release", "selftest"],
+  "play_note": "Open dist/<slug>-gbc.gbc (or dist/<slug>-dmg.gb) after release, or build/out/ after build, in any GB/GBC emulator (mGBA, SameBoy, Gambatte). No BIOS needed."
+}

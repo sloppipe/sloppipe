@@ -1,0 +1,884 @@
+#!/usr/bin/env python3
+"""PS1 kit entry point for ./gametime (contract v1, docs/KIT-CONTRACT.md).
+
+C games built with the prebuilt PSn00bSDK 0.24 (its bundled mipsel GCC 12.3) into a PS-X EXE, then
+tested headless on PCSX ReARMed (libretro, software GPU, interpreter) twice: with the core's HLE BIOS
+and with OpenBIOS built from source. No proprietary BIOS anywhere. Only `setup` downloads or installs
+anything, and only into .cache/kits/ps1/.
+Exit codes: 0 ok, 1 failed, 2 usage, 3 unsupported, 4 missing dependency.
+"""
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import urllib.request
+import zipfile
+import zlib
+
+KIT = os.path.dirname(os.path.realpath(__file__))
+ROOT = os.path.dirname(os.path.dirname(KIT))
+CACHE = os.path.join(ROOT, ".cache", "kits", "ps1")
+SCRATCH = os.path.join(ROOT, ".cache", "scratch")
+OK, FAILED, USAGE, UNSUPPORTED, MISSING = 0, 1, 2, 3, 4
+TARGETS = ["ps1"]
+RECIPES = {"arcade-runner": "starters/arcade-runner"}
+SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")
+SDK_VER = "0.24"
+SDK_URL = "https://github.com/Lameguy64/PSn00bSDK/releases/download/v0.24/PSn00bSDK-0.24-Linux.zip"
+SDK_SHA256 = "5ada7c9478d795b22bde96ee23d6869290c14a740bcde3d57c01c342a26ded35"   # first download, 2026-12-17 (no upstream digest)
+SDK_BYTES = 79398076   # GitHub release asset size
+VENV_PINS = ["Pillow==13.0.0"]
+HOST_TIMEOUT = 300     # seconds per replay run
+RUNTIMES = ("hle", "openbios")
+STARTER_IGNORE = shutil.ignore_patterns("build", "dist", "preview", "__pycache__")
+
+
+def die(code, msg):
+    print("ps1 kit: %s" % msg, file=sys.stderr)
+    sys.exit(code)
+
+
+def rel(path):
+    path = os.path.abspath(path)
+    r = os.path.relpath(path, ROOT)
+    return path if r == ".." or r.startswith(".." + os.sep) else r
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).astimezone().isoformat(timespec="seconds")
+
+
+def run(argv, log=None, env=None, timeout=None):
+    """Run argv from the repo root; combined output to `log` when given. Returns rc (124 on timeout)."""
+    sys.stdout.flush()
+    e = dict(os.environ, **(env or {}))
+    try:
+        if log:
+            os.makedirs(os.path.dirname(log), exist_ok=True)
+            with open(log, "w") as fh:
+                return subprocess.run(argv, cwd=ROOT, stdout=fh, stderr=subprocess.STDOUT,
+                                      stdin=subprocess.DEVNULL, env=e, timeout=timeout).returncode
+        return subprocess.run(argv, cwd=ROOT, stdin=subprocess.DEVNULL, env=e, timeout=timeout).returncode
+    except subprocess.TimeoutExpired:
+        if log:
+            with open(log, "a") as fh:
+                fh.write("\nkit: timed out after %ss\n" % timeout)
+        return 124
+
+
+def capture(argv):
+    try:
+        p = subprocess.run(argv, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        return p.returncode, (p.stdout + p.stderr).strip()
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return None, str(e)
+
+
+def tail(path, n=5):
+    try:
+        with open(path, errors="replace") as f:
+            return [l.rstrip("\n") for l in f.readlines()[-n:]]
+    except OSError:
+        return []
+
+
+def write_json(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(data, f, indent=2)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+# ------------------------------------------------------------------ pinned facts (read from the scripts)
+
+def script_value(rel_path, pattern):
+    with open(os.path.join(KIT, rel_path)) as f:
+        m = re.search(pattern, f.read(), re.M)
+    return m.group(1) if m else None
+
+
+def core_pin():
+    return (script_value("harness/build_core.sh", r"^PIN=([0-9a-f]{40})"),
+            script_value("harness/build_core.sh", r"^SHA=([0-9a-f]{64})"))
+
+
+def openbios_pin():
+    return (script_value("harness/build_openbios.sh", r"^PIN=([0-9a-f]{40})"),
+            script_value("harness/build_openbios.sh", r"^SHA=([0-9a-f]{64})"))
+
+
+def sdk_dir():
+    return os.path.join(CACHE, "sdk", "PSn00bSDK-%s-Linux" % SDK_VER)
+
+
+def sdk_stamp():
+    return os.path.join(CACHE, "sdk", ".verified-" + SDK_SHA256[:16])
+
+
+def core_paths():
+    pin, sha = core_pin()
+    d = os.path.join(CACHE, "pcsx_rearmed-%s" % pin)
+    return os.path.join(d, "pcsx_rearmed_libretro.so"), os.path.join(d, ".built-%s" % sha)
+
+
+def openbios_paths():
+    _, sha = openbios_pin()
+    d = os.path.join(CACHE, "harness", "sys-openbios")
+    return os.path.join(d, "openbios.bin"), os.path.join(d, ".built-%s" % sha)
+
+
+def venv_py():
+    return os.path.join(CACHE, "venv", "bin", "python")
+
+
+def tools_doc():
+    return {"psn00bsdk": SDK_VER, "mipsel-none-elf-gcc": "12.3.0 (bundled with PSn00bSDK)",
+            "pcsx_rearmed-libretro": core_pin()[0][:12], "openbios (pcsx-redux/nugget)": openbios_pin()[0][:12],
+            "pillow": VENV_PINS[0].split("==")[1]}
+
+
+def kit_rev():
+    paths = ["platforms/ps1/starters"]
+    rc, out = capture(["git", "-C", ROOT, "log", "-1", "--format=%H", "--"] + paths)
+    rev = out if rc == 0 and out else "unknown"
+    rc, st = capture(["git", "-C", ROOT, "status", "--porcelain", "--"] + paths)
+    return rev, (bool(st) if rc == 0 else None)
+
+
+def source_state():
+    rc, rev = capture(["git", "-C", ROOT, "rev-parse", "HEAD"])
+    rc2, st = capture(["git", "-C", ROOT, "status", "--porcelain", "--untracked-files=no"])
+    rc3, kit = capture(["git", "-C", ROOT, "status", "--porcelain", "--", "platforms/ps1"])
+    kit_new = [l for l in kit.splitlines() if l.startswith("??") and not l.endswith("status.json")]
+    dirty = (bool(st) or bool(kit_new)) if rc2 == 0 and rc3 == 0 else None
+    return {"rev": rev if rc == 0 else "unknown", "dirty": dirty}
+
+
+# ------------------------------------------------------------------ doctor
+
+def doctor_data():
+    tools, missing = [], []
+
+    def add(name, ok, version="", detail="", required=True):
+        tools.append({"name": name, "ok": bool(ok), "version": version, "detail": detail, "required": required})
+        if required and not ok:
+            missing.append(name)
+
+    for tool in ("make", "gcc", "python3", "git"):
+        trc, out = capture([tool, "--version"])
+        add(tool, trc == 0, out.splitlines()[0] if trc == 0 and out else "", "" if trc == 0 else "host prerequisite, not on PATH")
+    sd = sdk_dir()
+    gcc = os.path.join(sd, "bin", "mipsel-none-elf-gcc")
+    have_sdk = os.path.isfile(sdk_stamp()) and os.path.isfile(os.path.join(sd, "bin", "elf2x"))
+    add("psn00bsdk", have_sdk, SDK_VER, rel(sd) if have_sdk else "not downloaded")
+    rc, out = capture([gcc, "-dumpversion"]) if have_sdk else (None, "")
+    add("mipsel-none-elf-gcc", rc == 0, out if rc == 0 else "", "bundled with PSn00bSDK" if rc == 0 else "needs the SDK")
+    rc, out = capture([venv_py(), "-I", "-c", "import PIL;print(PIL.__version__)"]) if os.path.isfile(venv_py()) else (None, "")
+    want = VENV_PINS[0].split("==")[1]
+    add("pillow (kit venv)", rc == 0 and out == want, out if rc == 0 else "", "asset tools" if rc == 0 else "kit venv missing")
+    so, stamp = core_paths()
+    built = os.path.isfile(so) and os.path.isfile(stamp)
+    add("core-pcsx_rearmed", built, core_pin()[0][:12], rel(so) if built else "not built at the pinned source")
+    ob, ostamp = openbios_paths()
+    obok = os.path.isfile(ob) and os.path.isfile(ostamp)
+    add("openbios", obok, openbios_pin()[0][:12], rel(ob) if obok else "not built")
+    host = os.path.join(CACHE, "harness", "host")
+    add("harness-host", True, "", "compiled" if os.path.isfile(host) else "compiled on first run (gcc, offline)",
+        required=False)
+    return {"kit": "ps1", "ok": not missing, "tools": tools, "missing": missing}
+
+
+def cmd_doctor(a):
+    d = doctor_data()
+    if a.json:
+        print(json.dumps(d, indent=2))
+    else:
+        for t in d["tools"]:
+            print("%-4s %-24s %-28s %s" % ("ok" if t["ok"] else "--", t["name"], str(t["version"])[:28], t["detail"]))
+        if d["missing"]:
+            print("missing: %s -> ./gametime setup --kit ps1" % ", ".join(d["missing"]))
+    return OK if d["ok"] else MISSING
+
+
+def preflight(need_runtime=True):
+    d = doctor_data()
+    need = {"make", "python3", "psn00bsdk", "mipsel-none-elf-gcc", "pillow (kit venv)"}
+    if need_runtime:
+        need |= {"core-pcsx_rearmed", "openbios", "gcc"}
+    miss = [m for m in d["missing"] if m in need]
+    if miss:
+        die(MISSING, "missing %s; run ./gametime setup --kit ps1" % ", ".join(miss))
+
+
+# ------------------------------------------------------------------ setup
+
+def fetch(url, dest, want_sha, want_bytes=None):
+    if os.path.isfile(dest) and sha256(dest) == want_sha:
+        return True
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    print("downloading %s" % url)
+    tmp = dest + ".part"
+    try:
+        with urllib.request.urlopen(url, timeout=300) as r, open(tmp, "wb") as f:
+            shutil.copyfileobj(r, f)
+    except OSError as e:
+        print("FAIL download: %s" % e)
+        return False
+    got = sha256(tmp)
+    if got != want_sha or (want_bytes and os.path.getsize(tmp) != want_bytes):
+        os.remove(tmp)
+        print("FAIL checksum for %s: got %s want %s" % (url, got, want_sha))
+        return False
+    os.replace(tmp, dest)
+    return True
+
+
+def setup_sdk():
+    sd = sdk_dir()
+    if os.path.isfile(sdk_stamp()) and os.path.isfile(os.path.join(sd, "bin", "elf2x")):
+        print("ok   PSn00bSDK %s present (%s)" % (SDK_VER, rel(sd)))
+        return True
+    z = os.path.join(CACHE, "dl", "psn00bsdk-%s-linux.zip" % SDK_VER)
+    if not fetch(SDK_URL, z, SDK_SHA256, SDK_BYTES):
+        return False
+    tmp = os.path.join(CACHE, ".extract-sdk")
+    shutil.rmtree(tmp, ignore_errors=True)
+    os.makedirs(tmp)
+    with zipfile.ZipFile(z) as zf:
+        for info in zf.infolist():
+            name = os.path.normpath(info.filename)
+            if name.startswith("..") or os.path.isabs(name):
+                print("FAIL unsafe path in SDK zip: %s" % info.filename)
+                return False
+        zf.extractall(tmp)
+        for info in zf.infolist():   # zipfile drops the executable bits; restore them
+            mode = (info.external_attr >> 16) & 0o777
+            if mode:
+                os.chmod(os.path.join(tmp, info.filename), mode)
+    src = os.path.join(tmp, "PSn00bSDK-%s-Linux" % SDK_VER)
+    if not os.path.isfile(os.path.join(src, "bin", "elf2x")):
+        print("FAIL SDK zip layout unexpected")
+        return False
+    os.makedirs(os.path.dirname(sd), exist_ok=True)
+    shutil.rmtree(sd, ignore_errors=True)
+    os.replace(src, sd)
+    shutil.rmtree(tmp, ignore_errors=True)
+    for f in os.listdir(os.path.dirname(sd)):
+        if f.startswith(".verified-"):
+            os.remove(os.path.join(os.path.dirname(sd), f))
+    open(sdk_stamp(), "w").close()
+    print("ok   PSn00bSDK %s extracted and verified (sha256 %s)" % (SDK_VER, SDK_SHA256[:16]))
+    return True
+
+
+def setup_venv():
+    py = venv_py()
+    venv = os.path.dirname(os.path.dirname(py))
+    want = VENV_PINS[0].split("==")[1]
+    if os.path.isfile(py) and capture([py, "-I", "-c", "import PIL;print(PIL.__version__)"]) == (0, want):
+        print("ok   kit venv (%s)" % ", ".join(VENV_PINS))
+        return True
+    if shutil.which("uv"):
+        if not os.path.isfile(py) and run(["uv", "venv", "-q", venv]) != 0:
+            return False
+        rc = run(["uv", "pip", "install", "-q", "--python", py] + VENV_PINS)
+    else:
+        if not os.path.isfile(py) and run([sys.executable, "-m", "venv", venv]) != 0:
+            return False
+        rc = run([py, "-m", "pip", "install", "-q"] + VENV_PINS)
+    ok = rc == 0 and capture([py, "-I", "-c", "import PIL;print(PIL.__version__)"]) == (0, want)
+    if ok:
+        print("ok   kit venv installed (%s)" % ", ".join(VENV_PINS))
+    return ok
+
+
+def cmd_setup(a):
+    for tool in ("make", "gcc", "curl", "tar"):
+        if not shutil.which(tool):
+            die(MISSING, "%s is a host prerequisite; this kit does not install it" % tool)
+    if not setup_sdk():
+        die(FAILED, "PSn00bSDK download/verify failed")
+    if not setup_venv():
+        die(FAILED, "kit venv (Pillow) install failed")
+    so, stamp = core_paths()
+    if os.path.isfile(so) and os.path.isfile(stamp):
+        print("ok   PCSX ReARMed libretro core %s present (%s)" % (core_pin()[0][:12], rel(so)))
+    else:
+        print("building PCSX ReARMed libretro core from pinned source (about a minute)")
+        log = os.path.join(CACHE, "logs", "build_core.log")
+        if run([os.path.join(KIT, "harness", "build_core.sh")], log=log) != 0:
+            die(FAILED, "core build failed: %s" % " | ".join(tail(log, 3)))
+        print("ok   PCSX ReARMed libretro core %s (%s)" % (core_pin()[0][:12], rel(so)))
+    ob, ostamp = openbios_paths()
+    if os.path.isfile(ob) and os.path.isfile(ostamp):
+        print("ok   OpenBIOS %s present (%s)" % (openbios_pin()[0][:12], rel(ob)))
+    else:
+        print("building OpenBIOS from pinned source with the SDK GCC")
+        log = os.path.join(CACHE, "logs", "build_openbios.log")
+        if run([os.path.join(KIT, "harness", "build_openbios.sh")], log=log) != 0:
+            die(FAILED, "OpenBIOS build failed: %s" % " | ".join(tail(log, 3)))
+        print("ok   OpenBIOS %s sha256 %s (%s)" % (openbios_pin()[0][:12], sha256(ob)[:16], rel(ob)))
+    d = doctor_data()
+    if d["missing"]:
+        die(FAILED, "still missing after setup: %s" % ", ".join(d["missing"]))
+    print("ok   doctor clean. Verify end to end with: ./gametime selftest --kit ps1")
+    return OK
+
+
+# ------------------------------------------------------------------ new
+
+def screen_title(slug):
+    """The block font has A-Z 0-9 ! - and space."""
+    return re.sub(r"[^A-Z0-9 !-]", "", slug.upper().replace("-", " "))[:20].strip() or "GAMETIME"
+
+
+def write_game_json(dest, slug, target, recipe):
+    rev, dirty = kit_rev()
+    data = {"contract": 1, "slug": slug, "kit": "ps1", "target": target, "recipe": recipe,
+            "created": datetime.date.today().isoformat(),
+            "starter": {"kit": "ps1", "path": RECIPES[recipe], "version": rev, "dirty": dirty,
+                        "update": "diff platforms/ps1/%s against this game and port changes by hand; "
+                                  "the kit never rewrites an existing game" % RECIPES[recipe]}}
+    write_json(os.path.join(dest, "game.json"), data)
+
+
+def cmd_new(a):
+    if a.target not in TARGETS:
+        die(USAGE, "unknown target %r (targets: %s)" % (a.target, ", ".join(TARGETS)))
+    if a.recipe not in RECIPES:
+        die(USAGE, "unknown recipe %r (recipes: %s)" % (a.recipe, ", ".join(RECIPES)))
+    if not SLUG_RE.match(a.slug):
+        die(USAGE, "bad slug %r" % a.slug)
+    dest = os.path.abspath(a.dest)
+    if os.path.lexists(dest):
+        die(USAGE, "refusing to overwrite existing %s" % dest)
+    src = os.path.join(KIT, RECIPES[a.recipe])
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    shutil.copytree(src, dest, ignore=STARTER_IGNORE)
+    title = screen_title(a.slug)
+    with open(os.path.join(dest, "game.mk"), "w") as f:
+        f.write("# Written by `kit new`. Data only. TITLE: the title-screen logo (A-Z 0-9 ! - space).\n"
+                "SLUG := %s\nTITLE := %s\n" % (a.slug, title))
+    for name in ("PLAY-ME.md", "README.md"):
+        p = os.path.join(dest, name)
+        if os.path.isfile(p):
+            txt = open(p).read().replace("{{SLUG}}", a.slug).replace("{{TITLE}}", title)
+            open(p, "w").write(txt)
+    write_game_json(dest, a.slug, a.target, a.recipe)
+    print("artifact will be: %s/build/%s.exe (release: dist/%s.exe)" % (rel(dest), a.slug, a.slug))
+    return OK
+
+
+# ------------------------------------------------------------------ build / play / preview
+
+def game_dir(path):
+    g = os.path.abspath(path)
+    if not os.path.isfile(os.path.join(g, "Makefile")) or not os.path.isfile(os.path.join(g, "game.mk")) \
+            or not os.path.isfile(os.path.join(g, "src", "main.c")):
+        die(USAGE, "%s is not a PS1 kit game (needs Makefile, game.mk, src/main.c)" % g)
+    return g
+
+
+def game_slug(g):
+    with open(os.path.join(g, "game.mk")) as f:
+        m = re.search(r"^SLUG\s*:?=\s*(\S+)\s*$", f.read(), re.M)
+    if not m or not SLUG_RE.match(m.group(1)):
+        die(USAGE, "%s/game.mk has no valid SLUG" % rel(g))
+    return m.group(1)
+
+
+def check_target(t):
+    if t and t not in TARGETS:
+        die(USAGE, "unknown target %r (targets: %s)" % (t, ", ".join(TARGETS)))
+
+
+def do_build(g, log=None):
+    """make (SDK + kit Python), then check_exe.py. Returns (ok, artifact path); log gets everything."""
+    env = {"LC_ALL": "C", "SOURCE_DATE_EPOCH": "0"}
+    argv = ["make", "-C", g, "SDK=" + sdk_dir(), "PY=" + venv_py()]
+    art = os.path.join(g, "build", game_slug(g) + ".exe")
+    rc = run(argv, log=log, env=env)
+    if rc != 0 or not os.path.isfile(art):
+        return False, None
+    rc2 = run([sys.executable, "-I", os.path.join(KIT, "check_exe.py"), art],
+              log=(log + ".check") if log else None)
+    if log and os.path.isfile(log + ".check"):
+        with open(log, "a") as f, open(log + ".check") as c:
+            f.write(c.read())
+        os.remove(log + ".check")
+    return rc2 == 0, art
+
+
+def cmd_build(a):
+    check_target(a.target)
+    g = game_dir(a.game)
+    preflight(need_runtime=False)
+    ok, art = do_build(g)
+    if not ok:
+        return FAILED
+    print("artifact: %s  sha256 %s  (%d bytes)" % (rel(art), sha256(art), os.path.getsize(art)))
+    return OK
+
+
+def cmd_play(a):
+    check_target(a.target)
+    g = game_dir(a.game)
+    slug = game_slug(g)
+    exes = [p for p in (os.path.join(g, "dist", slug + ".exe"), os.path.join(g, "build", slug + ".exe"))
+            if os.path.isfile(p)]
+    if not exes:
+        print("No EXE yet. Build first: ./gametime build \"%s\"" % rel(g))
+        return FAILED
+    print("EXE: %s" % rel(exes[0]))
+    print("Play it in a PS1 emulator that boots a PS-EXE directly (no BIOS file needed):")
+    print("  RetroArch: core PCSX ReARMed, Options -> BIOS Selection = HLE, then Load Content -> the .exe")
+    print("  DuckStation: drag the .exe in (it fast-boots EXEs; it may still ask for a BIOS image)")
+    print("  Hardware: send it with a serial/USB loader (e.g. Unirom + nops); untested by this kit")
+    print("Controls: LEFT/RIGHT change lane, START or X start/retry, START pause, SELECT title. More: %s"
+          % rel(os.path.join(g, "PLAY-ME.md")))
+    print("(This host is headless; the kit never launches an emulator window. No CD image is built.)")
+    return OK
+
+
+def run_replay(exe, script, out, fields, bios="hle"):
+    log = out + ".log"
+    rc = run([os.path.join(KIT, "harness", "run.sh"), exe, script, out, "--fields", fields],
+             log=log, timeout=HOST_TIMEOUT, env={"BIOS": bios})
+    if rc == MISSING:
+        die(MISSING, "runtime missing (%s); run ./gametime setup --kit ps1" % bios)
+    return rc
+
+
+def cmd_preview(a):
+    check_target(a.target)
+    g = game_dir(a.game)
+    preflight()
+    script = os.path.join(g, "tests", "preview.txt")
+    if not os.path.isfile(script):
+        die(USAGE, "%s has no tests/preview.txt capture script" % rel(g))
+    base = os.path.join(SCRATCH, "runs", "ps1", game_slug(g) + "-preview")
+    ok, art = do_build(g, log=os.path.join(base, "build.log"))
+    if not ok:
+        return FAILED
+    out = os.path.join(base, "capture")
+    shutil.rmtree(out, ignore_errors=True)
+    rc = run_replay(art, script, out, os.path.join(g, "tests", "dbgfields.txt"))
+    shots = sorted(f for f in os.listdir(out) if f.endswith(".png")) if os.path.isdir(out) else []
+    if rc != 0 or not shots:
+        print("preview capture failed (rc %d): %s" % (rc, " | ".join(tail(os.path.join(out, "log.txt"), 3))))
+        return FAILED
+    dst = os.path.join(g, "preview")
+    os.makedirs(dst, exist_ok=True)
+    for f in shots:
+        shutil.copyfile(os.path.join(out, f), os.path.join(dst, f))
+        print("preview: %s" % rel(os.path.join(dst, f)))
+    return OK
+
+
+# ------------------------------------------------------------------ test / release
+
+AUDIO_RE = re.compile(r"audio: (\d+) full seconds, (\d+) silent \(peak<=2\), overall rms=([\d.]+) peak=(\d+) clipped=(\d+)")
+
+
+def png_distinct_bytes(path):
+    """Distinct pixel-byte values in an 8-bit PNG (stdlib only); <= 2 means a blank frame."""
+    with open(path, "rb") as f:
+        data = f.read()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        return 0
+    pos, idat, h = 8, b"", 0
+    while pos < len(data):
+        ln, typ = struct.unpack(">I4s", data[pos:pos + 8])
+        body = data[pos + 8:pos + 8 + ln]
+        if typ == b"IHDR":
+            h = struct.unpack(">II", body[:8])[1]
+        elif typ == b"IDAT":
+            idat += body
+        pos += 12 + ln
+    raw = zlib.decompress(idat)
+    stride = len(raw) // h if h else 0
+    seen = set()
+    for y in range(h):
+        seen.update(raw[y * stride + 1:(y + 1) * stride])
+        if len(seen) > 8:
+            break
+    return len(seen)
+
+
+def replays_of(g):
+    d = os.path.join(g, "tests", "replays")
+    return sorted(os.path.join(d, f) for f in os.listdir(d) if f.endswith(".txt")) if os.path.isdir(d) else []
+
+
+def run_gate(g, art, out):
+    """Every tests/replays/*.txt under both BIOS runtimes. Returns (scenarios, captures, audio, audio_ok)."""
+    fields = os.path.join(g, "tests", "dbgfields.txt")
+    scen, caps, audio, audio_ok = [], [], [], True
+    reps = replays_of(g)
+    if not reps:
+        scen.append({"name": "replays", "ok": False, "detail": "no tests/replays/*.txt"})
+    for bios, script in [(b, r) for b in RUNTIMES for r in reps]:
+        name = bios + "/" + os.path.splitext(os.path.basename(script))[0]
+        d = os.path.join(out, "replays", name)
+        shutil.rmtree(d, ignore_errors=True)
+        rc = run_replay(art, script, d, fields, bios)
+        log = os.path.join(d, "log.txt")
+        txt = open(log, errors="replace").read() if os.path.isfile(log) else ""
+        fails = re.findall(r"^FAIL.*$", txt, re.M)
+        oks = len(re.findall(r"^ok   (?:expect|until)", txt, re.M))
+        m = re.search(r"frames run: (\d+)", txt)
+        res = re.search(r"result: (\w+)", txt)
+        want_bios = "Using HLE BIOS" if bios == "hle" else "Loaded BIOS"
+        bios_ok = want_bios in txt
+        ok = rc == 0 and bool(res) and res.group(1) == "PASS" and not fails and bios_ok
+        shots = sorted(f for f in os.listdir(d) if f.endswith(".png")) if os.path.isdir(d) else []
+        caps += [rel(os.path.join(d, f)) for f in shots]
+        am = AUDIO_RE.search(txt)
+        if am:
+            secs, silent, rms, peak, clipped = am.groups()
+            audio.append("%s: %s s, %s silent, rms %s, peak %s, clipped %s" % (name, secs, silent, rms, peak, clipped))
+            if int(clipped) > 0 or (int(secs) > 0 and int(silent) >= int(secs)):
+                audio_ok = False
+        else:
+            audio_ok = False
+        scen.append({"name": name, "ok": ok,
+                     "detail": "%s frames, %d checks ok, %d failed%s%s" % (
+                         m.group(1) if m else "?", oks, len(fails),
+                         "" if bios_ok else "; core log lacks '%s'" % want_bios,
+                         ("; first: " + fails[0]) if fails else
+                         ("" if ok else "; rc %d: %s" % (rc, " | ".join(tail(d + ".log", 2))))),
+                     "last_good_frame": rel(os.path.join(d, shots[-1])) if shots else None,
+                     "log": rel(log)})
+    return scen, caps, audio, audio_ok
+
+
+SCOPE = ("Real PS-X EXE built with PSn00bSDK 0.24 (bundled GCC 12.3), header validated, booted headless on "
+         "PCSX ReARMed (libretro, interpreter, software GPU) twice: with its HLE BIOS and with OpenBIOS built "
+         "from source (core log proves which BIOS loaded); scripted digital-pad input through the BIOS pad "
+         "driver; checks read the game's debug block in main RAM (read-only). Both runs use one emulator, so "
+         "this is a BIOS cross-check, not an independent second emulator. Not tested: real hardware, Sony "
+         "BIOS, CD-ROM boot (no disc image is built), DuckStation/Mednafen.")
+
+
+def result_doc(g, scenarios, captures, audio, art, commands, blockers, recipe=None):
+    gj = {}
+    try:
+        gj = json.load(open(os.path.join(g, "game.json")))
+    except (OSError, ValueError):
+        pass
+    return {
+        "contract": 1, "kit": "ps1", "target": "ps1", "recipe": gj.get("recipe", recipe),
+        "game": rel(g), "paths": "relative to the repo root (absolute when outside it)",
+        "source": source_state(),
+        "tools": tools_doc(),
+        "commands": commands,
+        "artifact": ({"path": rel(art), "sha256": sha256(art), "bytes": os.path.getsize(art)}
+                     if art and os.path.isfile(art) else None),
+        "launch": "Load %s in RetroArch + PCSX ReARMed (BIOS: HLE) or another emulator that boots PS-EXE files; "
+                  "see %s" % (rel(art) if art else "the EXE", rel(os.path.join(g, "PLAY-ME.md"))),
+        "scenarios": scenarios,
+        "scope": SCOPE,
+        "captures": captures,
+        "audio": {"checked": bool(audio), "detail": "; ".join(audio) if audio else "no audio summary in logs"},
+        "blockers": blockers,
+        "timestamp": now(),
+    }
+
+
+def run_test(g, out):
+    os.makedirs(out, exist_ok=True)
+    build_log = os.path.join(out, "build.log")
+    ok, art = do_build(g, log=build_log)
+    commands = [["make", "-C", rel(g), "SDK=<.cache/kits/ps1/sdk>", "PY=<kit venv>"],
+                [rel(os.path.join(KIT, "check_exe.py")), rel(art) if art else "<exe>"]]
+    exechk = [l for l in tail(build_log, 10) if l.startswith("check_exe:")]
+    if not art:
+        scen = [{"name": "build", "ok": False, "detail": " | ".join(tail(build_log, 3))}]
+        return False, result_doc(g, scen, [], [], None, commands, ["build failed"])
+    scen = [{"name": "build", "ok": True, "detail": "%s sha256 %s" % (rel(art), sha256(art))},
+            {"name": "check_exe", "ok": ok and bool(exechk) and exechk[-1].startswith("check_exe: PASS"),
+             "detail": exechk[-1] if exechk else "no check_exe output"}]
+    if not ok:
+        return False, result_doc(g, scen, [], [], art, commands, ["EXE validation failed"])
+    commands.append(["BIOS=hle|openbios", rel(os.path.join(KIT, "harness", "run.sh")), rel(art),
+                     "<tests/replays/*.txt>", rel(os.path.join(out, "replays", "<bios>", "<name>"))])
+    s2, caps, audio, audio_ok = run_gate(g, art, out)
+    scen += s2
+    nonblank = [c for c in caps if png_distinct_bytes(os.path.join(ROOT, c) if not os.path.isabs(c) else c) > 2]
+    scen.append({"name": "captures not blank", "ok": bool(caps) and len(nonblank) == len(caps),
+                 "detail": "%d/%d frames have content" % (len(nonblank), len(caps))})
+    scen.append({"name": "audio", "ok": audio_ok, "detail": "every replay has sound and 0 clipped samples"
+                 if audio_ok else "silent run or clipping: " + "; ".join(audio)})
+    allok = all(s["ok"] for s in scen)
+    return allok, result_doc(g, scen, caps, audio, art, commands, [])
+
+
+def cmd_test(a):
+    check_target(a.target)
+    g = game_dir(a.game)
+    preflight()
+    out = os.path.abspath(a.out or os.path.join(SCRATCH, "runs", "ps1", game_slug(g)))
+    ok, doc = run_test(g, out)
+    write_json(os.path.join(out, "result.json"), doc)
+    for s in doc["scenarios"]:
+        print("%-4s %-24s %s" % ("ok" if s["ok"] else "FAIL", s["name"], s["detail"]))
+    print("result: %s  (%s)" % ("PASS" if ok else "FAIL", rel(os.path.join(out, "result.json"))))
+    return OK if ok else FAILED
+
+
+def cmd_release(a):
+    check_target(a.target)
+    g = game_dir(a.game)
+    preflight()
+    slug = game_slug(g)
+    dest = os.path.join(g, "dist", slug + ".exe")
+    out = os.path.join(SCRATCH, "runs", "ps1", slug + "-release")
+    ok, doc = run_test(g, out)
+    write_json(os.path.join(out, "result.json"), doc)
+    if not ok:
+        for s in doc["scenarios"]:
+            if not s["ok"]:
+                print("FAIL %s: %s" % (s["name"], s["detail"]))
+        die(FAILED, "gate failed; %s left unchanged (%s)" % (rel(dest), rel(os.path.join(out, "result.json"))))
+    art = os.path.join(g, "build", slug + ".exe")
+    new = sha256(art)
+    if os.path.isfile(dest) and sha256(dest) == new:
+        print("release unchanged: %s sha256 %s" % (rel(dest), new))
+        return OK
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    shutil.copyfile(art, dest + ".tmp")
+    os.replace(dest + ".tmp", dest)
+    print("released %s sha256 %s (gate PASS with HLE BIOS and OpenBIOS)" % (rel(dest), new))
+    return OK
+
+
+# ------------------------------------------------------------------ selftest
+
+def course_hash(path):
+    h = 0
+    for line in open(path):
+        line = line.rstrip()
+        if not line or line.startswith("#"):
+            continue
+        for c in line:
+            h = (h * 31 + ord(c)) & 0xFFFF
+    return h
+
+
+def cmd_selftest(a):
+    scratch = os.path.abspath(a.scratch or os.path.join(SCRATCH, "ps1-selftest"))
+    marker = os.path.join(scratch, ".ps1-selftest")
+    if os.path.isdir(scratch) and os.listdir(scratch) and not os.path.isfile(marker):
+        die(USAGE, "scratch %s exists and is not a previous selftest dir; pick an empty one" % scratch)
+    preflight()
+    shutil.rmtree(scratch, ignore_errors=True)
+    os.makedirs(scratch)
+    open(marker, "w").close()
+    me = os.path.realpath(__file__)
+    scen, commands, caps, audio = [], [], [], []
+
+    def step(name, ok, detail=""):
+        scen.append({"name": name, "ok": bool(ok), "detail": detail})
+        print("%-4s %-36s %s" % ("ok" if ok else "FAIL", name, detail))
+        return ok
+
+    def cmdline(argv):
+        commands.append([rel(x) if os.path.isabs(x) else x for x in argv])
+
+    d = doctor_data()
+    step("doctor clean", d["ok"], "%d tools ok" % sum(t["ok"] for t in d["tools"]))
+
+    # 1. fresh game from the starter, in a path with a space
+    game = os.path.join(scratch, "with space", "gt-runner")
+    argv = [me, "new", game, "--slug", "gt-runner", "--target", "ps1", "--recipe", "arcade-runner"]
+    cmdline(argv)
+    rc = run(argv, log=os.path.join(scratch, "new.log"))
+    gj = {}
+    try:
+        gj = json.load(open(os.path.join(game, "game.json")))
+    except (OSError, ValueError):
+        pass
+    if not step("new (path with a space)", rc == 0 and gj.get("kit") == "ps1", "game.json %s" % ("written" if gj else "missing")):
+        return finish_selftest(scen, commands, caps, audio, None, game)
+    rc = run(argv, log=os.path.join(scratch, "new-again.log"))
+    step("new refuses overwrite", rc == USAGE, "exit %d (want %d)" % (rc, USAGE))
+
+    # 2. build + EXE validation
+    blog = os.path.join(scratch, "build.log")
+    ok, art = do_build(game, log=blog)
+    chk = [l for l in tail(blog, 10) if l.startswith("check_exe:")]
+    step("build + check_exe", ok, chk[-1] if chk else "no EXE")
+    if not ok:
+        return finish_selftest(scen, commands, caps, audio, None, game)
+    first = sha256(art)
+
+    # 3. clean rebuild from a copy at another path, no build output: identical bytes
+    copy = os.path.join(scratch, "rebuild", "elsewhere", "gt-runner")
+    shutil.copytree(game, copy, ignore=STARTER_IGNORE)
+    ok2, art2 = do_build(copy, log=os.path.join(scratch, "rebuild.log"))
+    same = ok2 and sha256(art2) == first
+    step("clean rebuild identical", same, "sha256 %s" % ("match " + first[:16] if same else "MISMATCH or build failed"))
+
+    # 4. art edit -> regeneration: change one palette colour in art/sprites.txt
+    edit = os.path.join(scratch, "art-edit", "gt-runner")
+    shutil.copytree(game, edit)
+    sp = os.path.join(edit, "art", "sprites.txt")
+    txt = open(sp).read()
+    txt2 = txt.replace("\npal b 64 104 214\n", "\npal b 230 60 60\n", 1)
+    open(sp, "w").write(txt2)
+    hdr = os.path.join(edit, "build", "gen", "sprites.h")
+    before = sha256(hdr)
+    ok3, art3 = do_build(edit, log=os.path.join(scratch, "art-edit.log"))
+    changed = ok3 and txt2 != txt and sha256(hdr) != before and sha256(art3) != first
+    step("art edit regenerates", changed, "sprites.h and EXE changed after editing art/sprites.txt"
+         if changed else "edit did not propagate")
+
+    # 5. course edit -> the rebuilt EXE reports the new course hash (read from its debug block)
+    cedit = os.path.join(scratch, "course-edit", "gt-runner")
+    shutil.copytree(game, cedit, ignore=STARTER_IGNORE)
+    cp = os.path.join(cedit, "levels", "course.txt")
+    ctxt = open(cp).read()
+    open(cp, "w").write(ctxt.replace("\n..G..\n", "\n..X..\n", 1))   # row 0: prism -> barrier
+    old_h, new_h = course_hash(os.path.join(game, "levels", "course.txt")), course_hash(cp)
+    ok4, art4 = do_build(cedit, log=os.path.join(scratch, "course-edit.log"))
+    probe = os.path.join(scratch, "course-edit", "probe.txt")
+    with open(probe, "w") as f:
+        f.write("until 180 scene == 1\nexpect course_hash == %d\n" % new_h)
+    rc = run_replay(art4, probe, os.path.join(scratch, "course-edit", "run"),
+                    os.path.join(cedit, "tests", "dbgfields.txt")) if ok4 else 1
+    step("course edit -> EXE reports new hash", ok4 and old_h != new_h and rc == 0,
+         "course_hash 0x%04x -> 0x%04x read back from the running game" % (old_h, new_h))
+    stale = run_replay(art4, os.path.join(cedit, "tests", "replays", "clear.txt"),
+                       os.path.join(scratch, "course-edit", "stale"), os.path.join(cedit, "tests", "dbgfields.txt"))
+    step("stale clear replay fails after course edit", stale != 0, "exit %d (regenerate with tools/autoroute.py)" % stale)
+
+    # 6. the real test path: build, 3 replays x 2 BIOS runtimes, result.json
+    run_out = os.path.join(scratch, "run")
+    argv = [me, "test", game, "--target", "ps1", "--out", run_out]
+    cmdline(argv)
+    rc = run(argv, log=os.path.join(scratch, "test.log"))
+    res = {}
+    try:
+        res = json.load(open(os.path.join(run_out, "result.json")))
+    except (OSError, ValueError):
+        pass
+    sub = res.get("scenarios", [])
+    step("test (3 replays x 2 BIOS)", rc == 0 and sub and all(s["ok"] for s in sub),
+         "%d/%d scenarios" % (sum(1 for s in sub if s["ok"]), len(sub)))
+    for s in sub:
+        if s["name"].split("/")[0] in RUNTIMES or s["name"] in ("captures not blank", "audio", "check_exe"):
+            step("  " + s["name"], s["ok"], s["detail"])
+    caps = res.get("captures", [])
+    if res.get("audio", {}).get("checked"):
+        audio.append(res["audio"]["detail"])
+
+    # 7. determinism: the full-clear replay twice gives identical final frames
+    a1, a2 = (os.path.join(scratch, "determinism", n) for n in ("a", "b"))
+    for d_ in (a1, a2):
+        run_replay(art, os.path.join(game, "tests", "replays", "clear.txt"), d_, os.path.join(game, "tests", "dbgfields.txt"))
+    same_px = all(os.path.isfile(os.path.join(p, "clear.png")) for p in (a1, a2)) and \
+        sha256(os.path.join(a1, "clear.png")) == sha256(os.path.join(a2, "clear.png"))
+    step("replay deterministic (clear x2)", same_px, "final frames %s" % ("identical" if same_px else "differ or missing"))
+
+    # 8. negatives
+    bad = os.path.join(KIT, "selftest", "must_fail.txt")
+    neg_run = os.path.join(scratch, "negative", "run")
+    rc = run([os.path.join(KIT, "harness", "run.sh"), art, bad, neg_run, "--fields",
+              os.path.join(game, "tests", "dbgfields.txt")], log=os.path.join(scratch, "negative", "run.log"))
+    step("failing expect -> harness nonzero", rc != 0, "exit %d" % rc)
+    neg = os.path.join(scratch, "negative", "gt-runner-neg")
+    shutil.copytree(game, neg, ignore=STARTER_IGNORE)
+    shutil.copyfile(bad, os.path.join(neg, "tests", "replays", "zz_must_fail.txt"))
+    rc = run([me, "test", neg, "--target", "ps1", "--out", os.path.join(scratch, "negative", "test-run")],
+             log=os.path.join(scratch, "negative", "test.log"))
+    step("failing replay -> kit test exits 1", rc == FAILED, "exit %d" % rc)
+    badc = os.path.join(scratch, "negative", "gt-runner-badcourse")
+    shutil.copytree(game, badc, ignore=STARTER_IGNORE)
+    with open(os.path.join(badc, "levels", "course.txt"), "a") as f:
+        f.write("XXXXX\n")
+    okb, _ = do_build(badc, log=os.path.join(scratch, "negative", "bad-course.log"))
+    why = [l for l in tail(os.path.join(scratch, "negative", "bad-course.log"), 20) if l.startswith("course2h:")]
+    step("blocked course row -> build fails", not okb, why[-1] if why else "no converter message")
+    nogame = os.path.join(scratch, "negative", "not-a-game")
+    os.makedirs(nogame)
+    rc = run([me, "build", nogame, "--target", "ps1"], log=os.path.join(scratch, "negative", "bad-dir.log"))
+    step("bad game dir -> exit 2", rc == USAGE, "exit %d" % rc)
+    rc = run([me, "new", os.path.join(scratch, "negative", "x"), "--slug", "x-y", "--target", "n64",
+              "--recipe", "arcade-runner"], log=os.path.join(scratch, "negative", "bad-target.log"))
+    step("unknown target -> exit 2", rc == USAGE, "exit %d" % rc)
+
+    return finish_selftest(scen, commands, caps, audio, art, game)
+
+
+def finish_selftest(scen, commands, caps, audio, art, game):
+    top = [s for s in scen if not s["name"].startswith("  ")]
+    ok = bool(top) and all(s["ok"] for s in scen)
+    doc = result_doc(game, scen, caps, audio, art, commands,
+                     [] if ok else ["selftest failed: " + ", ".join(s["name"].strip() for s in scen if not s["ok"])],
+                     recipe="arcade-runner")
+    doc["scope"] = ("Fresh game from starters/arcade-runner in scratch (path with a space): PSn00bSDK build, EXE "
+                    "validated, clean rebuild compared byte-for-byte, art and course source edits regenerated (the "
+                    "course edit read back from the running EXE; the stale replay then fails), three replays "
+                    "(interaction: lanes, wall bump, pause, pickup, hit + recovery; game over + locked/unlocked "
+                    "retry; full clear + retry) under the HLE BIOS and OpenBIOS, full-clear frames deterministic, "
+                    "captures non-blank, audio non-silent without clipping, negative checks. " + SCOPE)
+    doc["targets"] = {"ps1": {"ok": ok, "scenarios": "%d/%d" % (sum(s["ok"] for s in scen), len(scen)),
+                              "runtimes": ["pcsx_rearmed+hle", "pcsx_rearmed+openbios"]}}
+    write_json(os.path.join(KIT, "status.json"), doc)
+    print("selftest: %s (status: %s)" % ("PASS" if ok else "FAIL", rel(os.path.join(KIT, "status.json"))))
+    return OK if ok else FAILED
+
+
+# ------------------------------------------------------------------ main
+
+def main():
+    p = argparse.ArgumentParser(prog="platforms/ps1/kit", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", metavar="COMMAND")
+    sub.required = True
+    sp = sub.add_parser("doctor", help="report tools; never installs")
+    sp.add_argument("--json", action="store_true")
+    sp.set_defaults(func=cmd_doctor)
+    sub.add_parser("setup", help="fetch PSn00bSDK, make the Pillow venv, build PCSX ReARMed and OpenBIOS").set_defaults(func=cmd_setup)
+    sp = sub.add_parser("new", help="new game from a starter")
+    sp.add_argument("dest")
+    sp.add_argument("--slug", required=True)
+    sp.add_argument("--target", default="ps1")
+    sp.add_argument("--recipe", default="arcade-runner")
+    sp.set_defaults(func=cmd_new)
+    for name, func in (("build", cmd_build), ("play", cmd_play), ("preview", cmd_preview),
+                       ("release", cmd_release), ("test", cmd_test)):
+        sp = sub.add_parser(name)
+        sp.add_argument("game")
+        sp.add_argument("--target")
+        if name == "test":
+            sp.add_argument("--out")
+        sp.set_defaults(func=func)
+    sp = sub.add_parser("selftest", help="fresh game in scratch: build, rebuild, edits, replays, negatives")
+    sp.add_argument("--scratch")
+    sp.set_defaults(func=cmd_selftest)
+    try:
+        a = p.parse_args()
+    except SystemExit as e:
+        return USAGE if e.code not in (0, None) else OK
+    return a.func(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

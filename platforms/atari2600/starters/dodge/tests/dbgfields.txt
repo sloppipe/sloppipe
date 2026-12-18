@@ -1,0 +1,26 @@
+# RAM the kit harness reads (read-only) by DASM symbol; see src/game.bas `dim` lines.
+# Addresses come from build/<slug>.sym at test time, so moving a `dim` needs no edit here.
+# Types: u8 (default), s8, u16, bcd3 (the 6-digit bB score, 3 BCD bytes).
+magic boot 0xA5        # game.bas sets boot = $A5 once its init ran
+state                  # 0 title, 1 playing, 2 hit flash, 3 game over
+hp                     # lives left
+hits                   # hits taken this game
+dodged                 # hail that reached the ground this game (caps at 255)
+level                  # 1..4: single stone, pair, wide pair, three in a row
+storm                  # 1..3, picked with SELECT on the title
+games                  # games started since power-on
+inv                    # invulnerability frames left after a hit
+timer                  # scene timer (hit flash countdown, game-over wait)
+lastsfx                # last sound started: 1 start, 2 hit, 3 game over, 11 tick, 13 level up, 14 select
+fc                     # frame counter (wraps at 256)
+cluster                # NUSIZ1 copies of the hail cluster (0, 2, 4, 6)
+score score bcd3       # the 6-digit score at the bottom of the screen
+px player0x            # gardener, left edge
+hx player1x            # hail cluster, first copy
+hy player1y
+bx ballx               # small hailstone (the ball)
+by bally
+player px 8 16 136     # width, walk range (game.bas xmin/xmax)
+hazard hx hy 8 cluster
+hazard bx by 2
+ground 78

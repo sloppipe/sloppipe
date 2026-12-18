@@ -1,0 +1,73 @@
+# Full run: stomp all three beetles, cross the pit, reach the flag; then restart from the title.
+until 300 scene == 1
+wait 40
+press START
+until 60 scene == 2
+until 120 player_x >= 96 RIGHT+Y
+hold 20 RIGHT+Y+B
+until 60 on_ground == 1 RIGHT+Y
+until 120 player_x >= 222 RIGHT+Y
+hold 20 RIGHT+Y+B
+until 60 on_ground == 1 RIGHT+Y
+until 60 vx == 0
+# wait for the first beetle to walk up, hop straight up and land on it
+until 400 beetle_dx <= 24
+hold 18 B
+until 60 stomps >= 1
+expect beetles_alive == 2
+expect hits_taken == 0
+until 60 on_ground == 1
+# onto the stone, then a dash jump over the pit
+until 120 player_x >= 340 RIGHT
+hold 24 RIGHT+B
+until 60 on_ground == 1 RIGHT
+expect player_y == 160
+until 60 player_x >= 402 RIGHT+Y
+hold 24 RIGHT+Y+B
+until 60 on_ground == 1 RIGHT+Y
+expect player_x > 464
+expect falls == 0
+# up the plateau, stomp the second beetle
+until 120 player_x >= 470 RIGHT
+hold 24 RIGHT+B
+until 60 on_ground == 1 RIGHT
+until 60 vx == 0
+until 400 beetle_dx <= 24
+hold 18 B
+until 60 stomps >= 2
+until 60 on_ground == 1
+# over the second thorns, up the steps and down onto the flag
+until 200 player_x >= 690 RIGHT+Y
+hold 24 RIGHT+Y+B
+until 60 on_ground == 1 RIGHT+Y
+until 200 player_x >= 800 RIGHT
+hold 24 RIGHT+B
+until 60 on_ground == 1 RIGHT
+hold 24 RIGHT+B
+until 120 scene == 3 RIGHT+Y
+expect clears == 1
+expect lag == 0
+expect hits_taken == 0
+expect lives == 3
+expect stomps == 3
+expect last_sfx == 5
+expect score >= 3000
+expect hiscore >= 3000
+wait 40
+shot3x clear
+# restart: back to the title, start again, everything reset
+wait 30
+press START
+until 30 scene == 1
+wait 40
+press START
+until 60 scene == 2
+expect games_started == 2
+expect lives == 3
+expect score == 0
+expect seeds == 0
+expect beetles_alive == 3
+expect player_x == 32
+expect hiscore >= 3000
+until 90 seeds >= 2 RIGHT
+expect score == 100

@@ -1,0 +1,19 @@
+# Boot to the title, start, move and shoot. Frame-timed input plus event waits (`until`).
+# Field names: ../dbgfields.txt. Commands: platforms/gba/README.md ("Replay scripts").
+until 120 scene == 1
+wait 60
+expect scene == 1
+expect games_started == 0
+shot3x title
+press START
+until 60 scene == 2
+expect lives == 3
+expect score == 0
+expect wave == 1
+expect player_x == 30
+hold 30 RIGHT+UP
+expect player_x > 70
+expect player_y < 60
+hold 40 A
+expect shots_fired >= 4
+shot3x play

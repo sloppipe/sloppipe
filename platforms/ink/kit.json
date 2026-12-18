@@ -1,0 +1,11 @@
+{
+  "contract": 1,
+  "kit": "ink",
+  "title": "Interactive fiction (ink script, static web player)",
+  "targets": [{"id": "web", "title": "Browser (static dist/, offline, phone first; also works from file://)", "artifact": "web-bundle"}],
+  "recipes": ["interactive-fiction"],
+  "default_target": "web",
+  "default_recipe": "interactive-fiction",
+  "capabilities": ["setup", "doctor", "new", "build", "play", "test", "preview", "release", "selftest"],
+  "play_note": "Open dist/index.html in any browser, or serve dist/ on 127.0.0.1 (`./gametime play <slug>` prints the command); tap/click choices or press 1-9 and Enter."
+}

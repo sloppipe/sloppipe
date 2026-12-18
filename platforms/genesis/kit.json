@@ -1,0 +1,11 @@
+{
+  "contract": 1,
+  "kit": "genesis",
+  "title": "Sega Genesis / Mega Drive (SGDK 2.11)",
+  "targets": [{"id": "md", "title": "Genesis / Mega Drive (NTSC, 3-button pad)", "artifact": "rom"}],
+  "recipes": ["blank"],
+  "default_target": "md",
+  "default_recipe": "blank",
+  "capabilities": ["setup", "doctor", "new", "build", "play", "test", "preview", "release", "selftest"],
+  "play_note": "Open dist/<slug>.bin (after release) or out/rom.bin in a Genesis emulator (Genesis Plus GX, BlastEm). No BIOS, NTSC, 3-button pad."
+}

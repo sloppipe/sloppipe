@@ -1,0 +1,23 @@
+[
+  { "id": "first-light", "need": { "tapGlow": 10 } },
+  { "id": "one-firefly", "need": { "own": ["firefly", 1] } },
+  { "id": "five-fireflies", "need": { "own": ["firefly", 5] } },
+  { "id": "one-glowworm", "need": { "own": ["glowworm", 1] } },
+  { "id": "rate-5", "need": { "rate": 5 } },
+  { "id": "first-upgrade", "need": { "upgrades": 1 } },
+  { "id": "one-moth", "need": { "own": ["moth", 1] } },
+  { "id": "earn-10k", "need": { "earned": 10000 } },
+  { "id": "ten-glowworms", "need": { "own": ["glowworm", 10] } },
+  { "id": "one-lily", "need": { "own": ["lily", 1] } },
+  { "id": "rate-500", "need": { "rate": 500 } },
+  { "id": "one-wisp", "need": { "own": ["wisp", 1] } },
+  { "id": "earn-10m", "need": { "earned": 10000000 } },
+  { "id": "release", "need": { "releases": 1 } },
+  { "id": "first-perk", "need": { "perks": 1 } },
+  { "id": "one-pond", "need": { "own": ["pond", 1] } },
+  { "id": "rate-100k", "need": { "rate": 100000 } },
+  { "id": "one-aurora", "need": { "own": ["aurora", 1] } },
+  { "id": "one-comet", "need": { "own": ["comet", 1] } },
+  { "id": "stars-25", "need": { "stars": 25 } },
+  { "id": "moonrise", "need": { "finale": true } }
+]

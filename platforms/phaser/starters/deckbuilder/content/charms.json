@@ -1,0 +1,31 @@
+{
+  "about": "Charms: passive items that last the whole run. when: pickup | battleStart | firstTurn | turnStart | turnEnd | battleEnd | passive. Ops: block, heal, maxHp, gold, draw, energy, apply (debuffs land on every foe, buffs on you); passive ops: energyPerTurn, drawPerTurn, goldMul (percent), brineBonus, rewardChoices. 'text' is what the player reads.",
+  "charms": [
+    { "id": "cork-float", "name": "Cork Float", "rarity": "starter", "text": "Start each battle with 6 Block.",
+      "hooks": [{ "when": "battleStart", "ops": [{ "op": "block", "n": 6 }] }] },
+    { "id": "tide-bell", "name": "Tide Bell", "rarity": "common", "text": "Gain 1 extra energy on your first turn of each battle.",
+      "hooks": [{ "when": "firstTurn", "ops": [{ "op": "energy", "n": 1 }] }] },
+    { "id": "compass-rose", "name": "Compass Rose", "rarity": "common", "text": "Draw 2 extra cards on your first turn of each battle.",
+      "hooks": [{ "when": "firstTurn", "ops": [{ "op": "draw", "n": 2 }] }] },
+    { "id": "whale-tooth", "name": "Whale Tooth", "rarity": "common", "text": "Start each battle with 1 Swell.",
+      "hooks": [{ "when": "battleStart", "ops": [{ "op": "apply", "status": "swell", "n": 1 }] }] },
+    { "id": "salt-lamp", "name": "Salt Lamp", "rarity": "common", "text": "At the start of each battle, every foe is Soaked for 1 turn.",
+      "hooks": [{ "when": "battleStart", "ops": [{ "op": "apply", "status": "soaked", "n": 1 }] }] },
+    { "id": "kelp-wrap", "name": "Kelp Wrap", "rarity": "common", "text": "Heal 6 HP after each battle.",
+      "hooks": [{ "when": "battleEnd", "ops": [{ "op": "heal", "n": 6 }] }] },
+    { "id": "iron-anchor", "name": "Iron Anchor", "rarity": "common", "text": "Raise your max HP by 10 (and heal 10).",
+      "hooks": [{ "when": "pickup", "ops": [{ "op": "maxHp", "n": 10 }] }] },
+    { "id": "barnacle-plate", "name": "Barnacle Plate", "rarity": "uncommon", "text": "At the end of each of your turns, gain 3 Block.",
+      "hooks": [{ "when": "turnEnd", "ops": [{ "op": "block", "n": 3 }] }] },
+    { "id": "storm-glass", "name": "Storm Glass", "rarity": "uncommon", "text": "Whenever you apply Brine, apply 2 more.",
+      "hooks": [{ "when": "passive", "ops": [{ "op": "brineBonus", "n": 2 }] }] },
+    { "id": "mermaid-purse", "name": "Mermaid's Purse", "rarity": "uncommon", "text": "Gold rewards are half again as large.",
+      "hooks": [{ "when": "passive", "ops": [{ "op": "goldMul", "n": 150 }] }] },
+    { "id": "lucky-shell", "name": "Lucky Shell", "rarity": "uncommon", "text": "Card rewards offer one more card to choose from.",
+      "hooks": [{ "when": "passive", "ops": [{ "op": "rewardChoices", "n": 1 }] }] },
+    { "id": "sea-lantern", "name": "Sea Lantern", "rarity": "rare", "text": "Gain 1 more energy every turn, but draw 1 fewer card.",
+      "hooks": [{ "when": "passive", "ops": [{ "op": "energyPerTurn", "n": 1 }, { "op": "drawPerTurn", "n": -1 }] }] },
+    { "id": "gull-feather", "name": "Gull Feather", "rarity": "rare", "text": "At the start of each of your turns, draw 1 extra card.",
+      "hooks": [{ "when": "turnStart", "ops": [{ "op": "draw", "n": 1 }] }] }
+  ]
+}

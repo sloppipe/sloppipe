@@ -1,0 +1,17 @@
+# Get hit (idle in a dart's path), check lives, invulnerability blink and recovery.
+until 120 scene == 1
+wait 30
+press START
+until 60 scene == 2
+until 600 hits_taken >= 1
+expect lives == 2
+expect invuln > 100
+wait 3
+shot3x hit
+until 130 invuln == 0
+expect lives == 2
+expect hits_taken == 1
+expect scene == 2
+hold 20 UP+A
+expect shots_fired >= 1
+expect dying == 0

@@ -1,0 +1,36 @@
+Export the SNES work RAM (128 KiB, $7E0000-$7FFFFF) through retro_get_memory_data so the kit's
+headless host can read the game's debug block; the libretro/bsnes fork returns nullptr there.
+Read-only use: the host only reads through this pointer; emulation is unchanged.
+--- a/bsnes/sfc/interface/interface.cpp
++++ b/bsnes/sfc/interface/interface.cpp
+@@ -341,4 +341,9 @@
+   system.runAhead = runAhead;
+ }
+ 
++//gametime kit: read-only export of work RAM ($7E0000-$7FFFFF) for the libretro memory API
++auto gametimeWorkRam() -> uint8_t* {
++  return cpu.wram;
++}
++
+ }
+--- a/bsnes/target-libretro/libretro.cpp
++++ b/bsnes/target-libretro/libretro.cpp
+@@ -785,12 +785,18 @@
+ 
+ // Currently, there is no safe/sensible way to use the memory interface without severe hackery.
+ // Rely on higan to load and save SRAM until there is really compelling reason not to.
++namespace SuperFamicom { uint8_t *gametimeWorkRam(); }
++
+ RETRO_API void *retro_get_memory_data(unsigned id)
+ {
++	if (id == RETRO_MEMORY_SYSTEM_RAM)
++		return SuperFamicom::gametimeWorkRam();
+ 	return nullptr;
+ }
+ 
+ RETRO_API size_t retro_get_memory_size(unsigned id)
+ {
++	if (id == RETRO_MEMORY_SYSTEM_RAM)
++		return 128 * 1024;
+ 	return 0;
+ }

@@ -1,0 +1,604 @@
+{
+  "contract": 1,
+  "kit": "ink",
+  "target": "web",
+  "recipe": "interactive-fiction",
+  "game": ".cache/scratch/ink-selftest/with space/tide-selftest",
+  "paths": "relative to the repo root (absolute when outside it)",
+  "source": {
+    "rev": "f25bdae96421f0f74e03ff102255bbcdc67cef55",
+    "dirty": false
+  },
+  "tools": {
+    "node": "24.21.0",
+    "inkjs": "2.4.0",
+    "playwright-core": "1.66.0",
+    "chromium": "160.0.8195.19 (chromium_headless_shell-1259)"
+  },
+  "commands": [
+    [
+      "platforms/ink/kit",
+      "new",
+      ".cache/scratch/ink-selftest/with space/tide-selftest",
+      "--slug",
+      "tide-selftest",
+      "--target",
+      "web",
+      "--recipe",
+      "interactive-fiction"
+    ],
+    [
+      "platforms/ink/kit",
+      "new",
+      ".cache/scratch/ink-selftest/with space/tide-selftest",
+      "--slug",
+      "tide-selftest",
+      "--target",
+      "web",
+      "--recipe",
+      "interactive-fiction"
+    ],
+    [
+      "platforms/ink/kit",
+      "new",
+      ".cache/scratch/ink-selftest/with space/x",
+      "--slug",
+      "Bad_Slug"
+    ],
+    [
+      "platforms/ink/kit",
+      "new",
+      ".cache/scratch/ink-selftest/with space/y",
+      "--slug",
+      "yy",
+      "--recipe",
+      "nope"
+    ],
+    [
+      "platforms/ink/kit",
+      "new",
+      ".cache/scratch/ink-selftest/with space/z",
+      "--slug",
+      "zz",
+      "--target",
+      "md"
+    ],
+    [
+      "platforms/ink/kit",
+      "test",
+      ".cache/scratch/ink-selftest/with space/tide-selftest",
+      "--target",
+      "web",
+      "--out",
+      ".cache/scratch/ink-selftest/run-a"
+    ],
+    [
+      "platforms/ink/kit",
+      "new",
+      ".cache/scratch/ink-selftest/copy-b/tide-selftest",
+      "--slug",
+      "tide-selftest",
+      "--target",
+      "web",
+      "--recipe",
+      "interactive-fiction"
+    ],
+    [
+      "platforms/ink/kit",
+      "test",
+      ".cache/scratch/ink-selftest/copy-b/tide-selftest",
+      "--target",
+      "web",
+      "--out",
+      ".cache/scratch/ink-selftest/run-b-story-edit"
+    ],
+    [
+      "platforms/ink/kit",
+      "test",
+      ".cache/scratch/ink-selftest/copy-b/tide-selftest",
+      "--target",
+      "web",
+      "--out",
+      ".cache/scratch/ink-selftest/run-negative-compile"
+    ],
+    [
+      "platforms/ink/kit",
+      "test",
+      ".cache/scratch/ink-selftest/copy-b/tide-selftest",
+      "--target",
+      "web",
+      "--out",
+      ".cache/scratch/ink-selftest/run-negative-dead-end"
+    ],
+    [
+      "platforms/ink/kit",
+      "test",
+      ".cache/scratch/ink-selftest/copy-b/tide-selftest",
+      "--target",
+      "web",
+      "--out",
+      ".cache/scratch/ink-selftest/run-negative-unreachable"
+    ],
+    [
+      "platforms/ink/kit",
+      "test",
+      ".cache/scratch/ink-selftest/copy-b/tide-selftest",
+      "--target",
+      "web",
+      "--out",
+      ".cache/scratch/ink-selftest/run-negative-wrong-path"
+    ],
+    [
+      "platforms/ink/kit",
+      "test",
+      ".cache/scratch/ink-selftest/copy-b/tide-selftest",
+      "--target",
+      "web",
+      "--out",
+      ".cache/scratch/ink-selftest/run-negative-console",
+      "--quick"
+    ]
+  ],
+  "artifact": {
+    "path": ".cache/scratch/ink-selftest/with space/tide-selftest/dist",
+    "sha256": "c42fce090d4b3746a0545209efcdaae17324cbd02fc3e7df43338464b0143066",
+    "bytes": 210705,
+    "hash_of": "sorted 'path sha256' manifest of dist/"
+  },
+  "launch": "platforms/ink/kit serve .cache/scratch/ink-selftest/with space/tide-selftest, then open http://127.0.0.1:4173/ (or open dist/index.html directly)",
+  "scenarios": [
+    {
+      "name": "new (path with a space)",
+      "ok": true,
+      "detail": "game.json written; docs/brief.md is the starter placeholder"
+    },
+    {
+      "name": "new refuses overwrite",
+      "ok": true,
+      "detail": "exit 2"
+    },
+    {
+      "name": "new rejects bad slug",
+      "ok": true,
+      "detail": "exit 2"
+    },
+    {
+      "name": "new rejects unknown recipe",
+      "ok": true,
+      "detail": "exit 2"
+    },
+    {
+      "name": "new rejects unknown target",
+      "ok": true,
+      "detail": "exit 2"
+    },
+    {
+      "name": "test: the full gate passes (story + browser)",
+      "ok": true,
+      "detail": "27/27 scenarios"
+    },
+    {
+      "name": "clean rebuild is byte-identical",
+      "ok": true,
+      "detail": "dist manifest c42fce090d4b vs c42fce090d4b"
+    },
+    {
+      "name": "fresh copy at another path builds the same bytes",
+      "ok": true,
+      "detail": "dist manifest c42fce090d4b vs c42fce090d4b"
+    },
+    {
+      "name": "story edit -> rebuild -> every scripted path shows the new line",
+      "ok": true,
+      "detail": "11/11 scenarios (story level)"
+    },
+    {
+      "name": "negative: a compile error fails the build and names file:line",
+      "ok": true,
+      "detail": "story/main.ink:84: Unresolved variable: undefined_thing"
+    },
+    {
+      "name": "negative: `kit build` exits 1 with story/main.ink:84: error",
+      "ok": true,
+      "detail": "rc=1"
+    },
+    {
+      "name": "negative: an end without an ending tag is caught as a dead end",
+      "ok": true,
+      "detail": "coverage: walk finished inside its bounds; coverage: no dead ends (every end carries an ending tag); coverage: every knot and stitch is reached"
+    },
+    {
+      "name": "negative: an unreachable ending and knot are reported",
+      "ok": true,
+      "detail": "coverage: every declared ending is reachable (5/6 reached; unreached: lost); coverage: every knot and stitch is reached (25/26; never reached: selftest_lost)"
+    },
+    {
+      "name": "negative: a path expecting the wrong ending fails (and only it)",
+      "ok": true,
+      "detail": "expected ending \"dry\", got \"bell\""
+    },
+    {
+      "name": "negative: a console error in the player fails `kit test` (exit 1)",
+      "ok": true,
+      "detail": "exit 1; failed: browser: no console errors or page errors"
+    },
+    {
+      "name": "negative: an absolute URL in web/ fails the bundle check",
+      "ok": true,
+      "detail": "rc=1"
+    },
+    {
+      "name": "compile (inkjs 2.4.0)",
+      "ok": true,
+      "detail": "3 ink file(s), ~4977 words, 5 ending(s)"
+    },
+    {
+      "name": "compile clean (no warnings, TODOs or stray .ink files)",
+      "ok": true,
+      "detail": "0 warnings, 0 TODOs"
+    },
+    {
+      "name": "bundle self-contained",
+      "ok": true,
+      "detail": "6 files, 210705 bytes; relative refs only, no absolute URLs, classic scripts (file:// and sandbox safe)"
+    },
+    {
+      "name": "deterministic rebuild (same bytes twice)",
+      "ok": true,
+      "detail": "dist manifest c42fce090d4b vs c42fce090d4b"
+    },
+    {
+      "name": "path: bell: ring the Tidebell with Pell",
+      "ok": true,
+      "detail": "19 choices, 2435 words (~13.4 min), ending bell"
+    },
+    {
+      "name": "path: flood: ring it with the sluice open",
+      "ok": true,
+      "detail": "16 choices, 1935 words (~10.7 min), ending flood"
+    },
+    {
+      "name": "path: below: follow the shell whistle",
+      "ok": true,
+      "detail": "13 choices, 1720 words (~9.5 min), ending below"
+    },
+    {
+      "name": "path: inland: take the road with Pell",
+      "ok": true,
+      "detail": "12 choices, 1396 words (~7.8 min), ending inland"
+    },
+    {
+      "name": "path: dry: Pell turns away and nobody rings",
+      "ok": true,
+      "detail": "12 choices, 1263 words (~7.1 min), ending dry"
+    },
+    {
+      "name": "path: no rope, no help: the clapper stays down",
+      "ok": true,
+      "detail": "9 choices, 1171 words (~6.5 min), ending -"
+    },
+    {
+      "name": "path: village rope: Marrit's rope and lantern ring the bell alone",
+      "ok": true,
+      "detail": "16 choices, 2124 words (~11.7 min), ending bell"
+    },
+    {
+      "name": "coverage: walk finished inside its bounds",
+      "ok": true,
+      "detail": "63030 states"
+    },
+    {
+      "name": "coverage: no dead ends (every end carries an ending tag)",
+      "ok": true,
+      "detail": "63030 states"
+    },
+    {
+      "name": "coverage: no runtime errors or warnings",
+      "ok": true,
+      "detail": "0 errors, 0 warnings"
+    },
+    {
+      "name": "coverage: every declared ending is reachable",
+      "ok": true,
+      "detail": "5/5 reached"
+    },
+    {
+      "name": "coverage: every knot and stitch is reached",
+      "ok": true,
+      "detail": "25/25"
+    },
+    {
+      "name": "coverage: no missing-content markers in reachable text",
+      "ok": true,
+      "detail": "none (TODO, TBD, FIXME, XXX, [[...]], {{...}})"
+    },
+    {
+      "name": "browser desktop 1280x800, keyboard: bell: ring the Tidebell with Pell",
+      "ok": true,
+      "detail": "19 choices by number keys (one by Enter + arrows), ending \"The Sea Comes Home\"",
+      "last_good_frame": "captures/desktop-ending.png"
+    },
+    {
+      "name": "browser: Play again starts over; Restart asks first",
+      "ok": true,
+      "detail": "confirm shown; cancel kept turn 1; confirm went back to turn 0",
+      "last_good_frame": "captures/desktop-confirm.png"
+    },
+    {
+      "name": "browser: reload mid-story and resume from storage",
+      "ok": true,
+      "detail": "reloaded at turn 8; Continue restored the text, choices and variables",
+      "last_good_frame": "captures/phone-resume-title-dark.png"
+    },
+    {
+      "name": "browser: light and dark themes",
+      "ok": true,
+      "detail": "light rgb(243, 238, 228), dark (device) rgb(19, 23, 27)",
+      "last_good_frame": "captures/phone-story-light.png"
+    },
+    {
+      "name": "browser phone 390x844, touch, dark: flood: ring it with the sluice open",
+      "ok": true,
+      "detail": "16 taps, ending \"The Hungry Sea\"",
+      "last_good_frame": "captures/phone-ending-dark.png"
+    },
+    {
+      "name": "browser: phone tap targets >= 44px and no sideways scroll",
+      "ok": true,
+      "detail": "smallest choice 53px tall; page fits the width",
+      "last_good_frame": "captures/phone-ending-dark.png"
+    },
+    {
+      "name": "browser: SlopPipe Studio sandbox (iframe sandbox + play CSP, storage blocked)",
+      "ok": true,
+      "detail": "4 choices played in memory (storage memory, saved false); settings work; indicator shown",
+      "last_good_frame": "captures/sandbox-frame.png"
+    },
+    {
+      "name": "browser: dist/index.html opens straight from file://",
+      "ok": true,
+      "detail": "title, Begin and 2 choices from a plain folder",
+      "last_good_frame": ""
+    },
+    {
+      "name": "browser: no console errors or page errors",
+      "ok": true,
+      "detail": "0 across all runs",
+      "last_good_frame": ""
+    },
+    {
+      "name": "browser: no requests outside dist/ and no failed loads",
+      "ok": true,
+      "detail": "every request went to the local dist/ server",
+      "last_good_frame": ""
+    }
+  ],
+  "scope": "Story: every scripted path and a bounded depth-first walk of every choice in Node with the shipped inkjs runtime (states deduplicated by variables, visited knots/stitches/labels and offered choices; fixed seed). Player: dist/ served on 127.0.0.1 and played in headless Chromium 160.0.8195.19 with real keyboard input (1280x800) and CDP touch taps (390x844, isMobile), including reload-and-resume and the SlopPipe Studio sandbox (iframe sandbox + CSP, no storage). No real phone was used; touch is emulated.",
+  "captures": [
+    ".cache/scratch/ink-selftest/run-a/captures/desktop-confirm.png",
+    ".cache/scratch/ink-selftest/run-a/captures/desktop-ending.png",
+    ".cache/scratch/ink-selftest/run-a/captures/desktop-story.png",
+    ".cache/scratch/ink-selftest/run-a/captures/desktop-title.png",
+    ".cache/scratch/ink-selftest/run-a/captures/phone-ending-dark.png",
+    ".cache/scratch/ink-selftest/run-a/captures/phone-menu-dark.png",
+    ".cache/scratch/ink-selftest/run-a/captures/phone-resume-title-dark.png",
+    ".cache/scratch/ink-selftest/run-a/captures/phone-story-dark.png",
+    ".cache/scratch/ink-selftest/run-a/captures/phone-story-light.png",
+    ".cache/scratch/ink-selftest/run-a/captures/phone-title-dark.png",
+    ".cache/scratch/ink-selftest/run-a/captures/sandbox-frame.png"
+  ],
+  "audio": {
+    "checked": false,
+    "detail": "the starter has no sound (text and typography only)"
+  },
+  "story": {
+    "words": 4977,
+    "endings": [
+      "bell",
+      "flood",
+      "below",
+      "inland",
+      "dry"
+    ],
+    "paths": [
+      {
+        "name": "bell: ring the Tidebell with Pell",
+        "ok": true,
+        "ending": "bell",
+        "choices": 19,
+        "words": 2435,
+        "minutes": 13.4
+      },
+      {
+        "name": "flood: ring it with the sluice open",
+        "ok": true,
+        "ending": "flood",
+        "choices": 16,
+        "words": 1935,
+        "minutes": 10.7
+      },
+      {
+        "name": "below: follow the shell whistle",
+        "ok": true,
+        "ending": "below",
+        "choices": 13,
+        "words": 1720,
+        "minutes": 9.5
+      },
+      {
+        "name": "inland: take the road with Pell",
+        "ok": true,
+        "ending": "inland",
+        "choices": 12,
+        "words": 1396,
+        "minutes": 7.8
+      },
+      {
+        "name": "dry: Pell turns away and nobody rings",
+        "ok": true,
+        "ending": "dry",
+        "choices": 12,
+        "words": 1263,
+        "minutes": 7.1
+      },
+      {
+        "name": "no rope, no help: the clapper stays down",
+        "ok": true,
+        "ending": null,
+        "choices": 9,
+        "words": 1171,
+        "minutes": 6.5
+      },
+      {
+        "name": "village rope: Marrit's rope and lantern ring the bell alone",
+        "ok": true,
+        "ending": "bell",
+        "choices": 16,
+        "words": 2124,
+        "minutes": 11.7
+      }
+    ],
+    "walk": {
+      "states": 63030,
+      "complete": true,
+      "reached": [
+        "bell",
+        "below",
+        "dry",
+        "flood",
+        "inland"
+      ],
+      "unreached": [],
+      "reachableWords": 4927
+    },
+    "knots": 25,
+    "endings_reached": 5,
+    "browser": {
+      "title": "The Tide That Stayed Out",
+      "chromium": "160.0.8195.19",
+      "desktop": {
+        "path": "bell: ring the Tidebell with Pell",
+        "ending": "bell",
+        "turns": 19,
+        "title": "The Sea Comes Home"
+      },
+      "phone": {
+        "path": "flood: ring it with the sluice open",
+        "ending": "flood",
+        "turns": 16,
+        "smallestChoice": 53
+      }
+    }
+  },
+  "blockers": [],
+  "timestamp": "2026-12-18T03:08:59-05:00",
+  "targets": {
+    "web": {
+      "ok": true,
+      "scenarios": "43/43",
+      "clean_rebuild_identical": true,
+      "path_independent_build": true,
+      "story_edit_proof": true
+    }
+  },
+  "starters": {
+    "interactive-fiction": {
+      "ok": true,
+      "game": ".cache/scratch/ink-selftest/with space/tide-selftest",
+      "words": 4977,
+      "endings": [
+        "bell",
+        "flood",
+        "below",
+        "inland",
+        "dry"
+      ],
+      "endings_reached": 5,
+      "knots": 25,
+      "walk": {
+        "states": 63030,
+        "complete": true,
+        "reached": [
+          "bell",
+          "below",
+          "dry",
+          "flood",
+          "inland"
+        ],
+        "unreached": [],
+        "reachableWords": 4927
+      },
+      "paths": [
+        {
+          "name": "bell: ring the Tidebell with Pell",
+          "ok": true,
+          "ending": "bell",
+          "choices": 19,
+          "words": 2435,
+          "minutes": 13.4
+        },
+        {
+          "name": "flood: ring it with the sluice open",
+          "ok": true,
+          "ending": "flood",
+          "choices": 16,
+          "words": 1935,
+          "minutes": 10.7
+        },
+        {
+          "name": "below: follow the shell whistle",
+          "ok": true,
+          "ending": "below",
+          "choices": 13,
+          "words": 1720,
+          "minutes": 9.5
+        },
+        {
+          "name": "inland: take the road with Pell",
+          "ok": true,
+          "ending": "inland",
+          "choices": 12,
+          "words": 1396,
+          "minutes": 7.8
+        },
+        {
+          "name": "dry: Pell turns away and nobody rings",
+          "ok": true,
+          "ending": "dry",
+          "choices": 12,
+          "words": 1263,
+          "minutes": 7.1
+        },
+        {
+          "name": "no rope, no help: the clapper stays down",
+          "ok": true,
+          "ending": null,
+          "choices": 9,
+          "words": 1171,
+          "minutes": 6.5
+        },
+        {
+          "name": "village rope: Marrit's rope and lantern ring the bell alone",
+          "ok": true,
+          "ending": "bell",
+          "choices": 16,
+          "words": 2124,
+          "minutes": 11.7
+        }
+      ],
+      "captures": [
+        ".cache/scratch/ink-selftest/run-a/captures/desktop-confirm.png",
+        ".cache/scratch/ink-selftest/run-a/captures/desktop-ending.png",
+        ".cache/scratch/ink-selftest/run-a/captures/desktop-story.png",
+        ".cache/scratch/ink-selftest/run-a/captures/desktop-title.png",
+        ".cache/scratch/ink-selftest/run-a/captures/phone-ending-dark.png",
+        ".cache/scratch/ink-selftest/run-a/captures/phone-menu-dark.png",
+        ".cache/scratch/ink-selftest/run-a/captures/phone-resume-title-dark.png",
+        ".cache/scratch/ink-selftest/run-a/captures/phone-story-dark.png",
+        ".cache/scratch/ink-selftest/run-a/captures/phone-story-light.png",
+        ".cache/scratch/ink-selftest/run-a/captures/phone-title-dark.png",
+        ".cache/scratch/ink-selftest/run-a/captures/sandbox-frame.png"
+      ]
+    }
+  }
+}

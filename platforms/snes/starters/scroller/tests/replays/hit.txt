@@ -1,0 +1,24 @@
+# Walk into the thorns: lose a life, get knocked back and blink, then recover and jump them.
+until 300 scene == 1
+wait 40
+press START
+until 60 scene == 2
+until 120 hits_taken >= 1 RIGHT
+expect lives == 2
+expect knock > 0
+expect invuln > 80
+expect last_sfx == 2
+wait 10
+expect player_x < 120
+until 60 on_ground == 1
+until 120 invuln == 0
+expect lives == 2
+expect hits_taken == 1
+expect scene == 2
+expect dying == 0
+shot3x recovered
+until 120 player_x >= 106 RIGHT
+hold 20 RIGHT+B
+until 60 on_ground == 1 RIGHT
+expect player_x > 160
+expect hits_taken == 1

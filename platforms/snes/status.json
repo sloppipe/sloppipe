@@ -1,0 +1,229 @@
+{
+  "contract": 1,
+  "kit": "snes",
+  "target": "snes",
+  "recipe": "scroller",
+  "game": ".cache/scratch/snes-selftest/with space/gt-scroller",
+  "paths": "relative to the repo root (absolute when outside it)",
+  "source": {
+    "rev": "6641b202e3e80831af26438d0c927ade91794721",
+    "dirty": false
+  },
+  "tools": {
+    "pvsneslib": "4.8.0 (pvsneslib_480_64b_linux_release.zip sha256 2ff760177c05fb1c)",
+    "bsnes-libretro": "libretro/bsnes@63ee22f7af8f + kit WRAM export patch",
+    "snes9x-libretro": "snes9xgit/snes9x@e466fef5b122",
+    "python (assets)": "pillow==13.0.0"
+  },
+  "commands": [
+    [
+      "platforms/snes/kit",
+      "new",
+      ".cache/scratch/snes-selftest/with space/gt-scroller",
+      "--slug",
+      "gt-scroller",
+      "--target",
+      "snes",
+      "--recipe",
+      "scroller"
+    ],
+    [
+      "platforms/snes/kit",
+      "test",
+      ".cache/scratch/snes-selftest/with space/gt-scroller",
+      "--target",
+      "snes",
+      "--out",
+      ".cache/scratch/snes-selftest/run"
+    ]
+  ],
+  "artifact": {
+    "path": ".cache/scratch/snes-selftest/with space/gt-scroller/build/gt-scroller.sfc",
+    "sha256": "c5fa5f0607d7d48056037623b802c4c25524fa71759f7b0138d30524b36a02f6",
+    "bytes": 262144
+  },
+  "launch": "Open .cache/scratch/snes-selftest/with space/gt-scroller/build/gt-scroller.sfc in a SNES emulator (bsnes, Snes9x, Mesen, RetroArch); no BIOS file needed; see .cache/scratch/snes-selftest/with space/gt-scroller/PLAY-ME.md",
+  "scenarios": [
+    {
+      "name": "doctor",
+      "ok": true,
+      "detail": "all required tools present"
+    },
+    {
+      "name": "new (path with a space)",
+      "ok": true,
+      "detail": "game.json written"
+    },
+    {
+      "name": "new refuses overwrite",
+      "ok": true,
+      "detail": "exit 2 (want 2)"
+    },
+    {
+      "name": "build + check_rom",
+      "ok": true,
+      "detail": ".cache/scratch/snes-selftest/with space/gt-scroller/build/gt-scroller.sfc sha256 c5fa5f0607d7d480"
+    },
+    {
+      "name": "title from slug in header",
+      "ok": true,
+      "detail": "check_rom saw title 'GT SCROLLER' (game.mk ROMTITLE)"
+    },
+    {
+      "name": "budget check (VRAM/CGRAM/OAM/SPC)",
+      "ok": true,
+      "detail": ".cache/scratch/snes-selftest/with space/gt-scroller/res/budget.txt"
+    },
+    {
+      "name": "clean rebuild identical",
+      "ok": true,
+      "detail": "sha256 match c5fa5f0607d7d480"
+    },
+    {
+      "name": "asset edit regenerates",
+      "ok": true,
+      "detail": "sprites.png, sprites.pal and ROM changed after editing assets/sprites.txt"
+    },
+    {
+      "name": "test (5 replays x 2 cores)",
+      "ok": true,
+      "detail": "15/15 scenarios"
+    },
+    {
+      "name": "  check_rom",
+      "ok": true,
+      "detail": "PASS: 262144 bytes, LoROM FastROM, header $7FC0, title 'GT SCROLLER', size byte $08 (256 KiB), checksum $BA35 complement $45CA ok, RESET $8304 NMI $81AF, sha256 c5fa5f0607d7d48056037623b802c4c25524fa71759f7b0138d30524b36a02f6"
+    },
+    {
+      "name": "  budget",
+      "ok": true,
+      "detail": "VRAM, CGRAM, OAM, sprites per line, SPC RAM, debug fields (res/budget.txt)"
+    },
+    {
+      "name": "  bsnes/clear",
+      "ok": true,
+      "detail": "1078 frames, 49 checks ok, 0 failed"
+    },
+    {
+      "name": "  bsnes/gameover",
+      "ok": true,
+      "detail": "803 frames, 31 checks ok, 0 failed"
+    },
+    {
+      "name": "  bsnes/hit",
+      "ok": true,
+      "detail": "280 frames, 18 checks ok, 0 failed"
+    },
+    {
+      "name": "  bsnes/pickup",
+      "ok": true,
+      "detail": "201 frames, 18 checks ok, 0 failed"
+    },
+    {
+      "name": "  bsnes/smoke",
+      "ok": true,
+      "detail": "231 frames, 25 checks ok, 0 failed"
+    },
+    {
+      "name": "  snes9x/clear",
+      "ok": true,
+      "detail": "1077 frames, 49 checks ok, 0 failed"
+    },
+    {
+      "name": "  snes9x/gameover",
+      "ok": true,
+      "detail": "802 frames, 31 checks ok, 0 failed"
+    },
+    {
+      "name": "  snes9x/hit",
+      "ok": true,
+      "detail": "279 frames, 18 checks ok, 0 failed"
+    },
+    {
+      "name": "  snes9x/pickup",
+      "ok": true,
+      "detail": "200 frames, 18 checks ok, 0 failed"
+    },
+    {
+      "name": "  snes9x/smoke",
+      "ok": true,
+      "detail": "230 frames, 25 checks ok, 0 failed"
+    },
+    {
+      "name": "  captures not blank",
+      "ok": true,
+      "detail": "12/12 frames have content"
+    },
+    {
+      "name": "  audio",
+      "ok": true,
+      "detail": "every replay has sound and 0 clipped samples"
+    },
+    {
+      "name": "determinism bsnes (clear x2)",
+      "ok": true,
+      "detail": "log + captures identical 5415b446ee6d"
+    },
+    {
+      "name": "determinism snes9x (clear x2)",
+      "ok": true,
+      "detail": "log + captures identical 3bac0a0526e6"
+    },
+    {
+      "name": "failing expect -> harness nonzero",
+      "ok": true,
+      "detail": "exit 2"
+    },
+    {
+      "name": "failing replay -> kit test exits 1",
+      "ok": true,
+      "detail": "exit 1"
+    },
+    {
+      "name": "bad game dir -> exit 2",
+      "ok": true,
+      "detail": "exit 2"
+    },
+    {
+      "name": "unknown target -> exit 2",
+      "ok": true,
+      "detail": "exit 2"
+    },
+    {
+      "name": "corrupted ROM -> check_rom fails",
+      "ok": true,
+      "detail": "exit 1 (checksum)"
+    }
+  ],
+  "scope": "Fresh game from starters/scroller in scratch (path with a space), built with PVSnesLib on the host, header validated, build-time budgets checked, clean rebuild compared byte-for-byte, an asset-source edit regenerated, five replays (run + jump, pickups, hazard hit + recovery, full level clear with stomps + restart, pit falls + game over) on bsnes (accuracy profile) and Snes9x, the clear replay rerun for determinism on both, captures non-blank, audio non-silent without clipping, negative replay, usage and corrupted-ROM checks. Not tested: real hardware, PAL timing.",
+  "captures": [
+    ".cache/scratch/snes-selftest/run/replays/bsnes/clear/clear_3x.png",
+    ".cache/scratch/snes-selftest/run/replays/bsnes/gameover/gameover_3x.png",
+    ".cache/scratch/snes-selftest/run/replays/bsnes/hit/recovered_3x.png",
+    ".cache/scratch/snes-selftest/run/replays/bsnes/pickup/pickup_3x.png",
+    ".cache/scratch/snes-selftest/run/replays/bsnes/smoke/play_3x.png",
+    ".cache/scratch/snes-selftest/run/replays/bsnes/smoke/title_3x.png",
+    ".cache/scratch/snes-selftest/run/replays/snes9x/clear/clear_3x.png",
+    ".cache/scratch/snes-selftest/run/replays/snes9x/gameover/gameover_3x.png",
+    ".cache/scratch/snes-selftest/run/replays/snes9x/hit/recovered_3x.png",
+    ".cache/scratch/snes-selftest/run/replays/snes9x/pickup/pickup_3x.png",
+    ".cache/scratch/snes-selftest/run/replays/snes9x/smoke/play_3x.png",
+    ".cache/scratch/snes-selftest/run/replays/snes9x/smoke/title_3x.png"
+  ],
+  "audio": {
+    "checked": true,
+    "detail": "bsnes/clear: 17 s, 6 silent, rms 1071.1, peak 5303, clipped 0; bsnes/gameover: 13 s, 3 silent, rms 1074.2, peak 5501, clipped 0; bsnes/hit: 4 s, 2 silent, rms 1303.6, peak 5496, clipped 0; bsnes/pickup: 3 s, 1 silent, rms 1547.5, peak 5297, clipped 0; bsnes/smoke: 3 s, 1 silent, rms 1218.4, peak 5297, clipped 0; snes9x/clear: 17 s, 6 silent, rms 1068.4, peak 5287, clipped 0; snes9x/gameover: 13 s, 3 silent, rms 1071.5, peak 5495, clipped 0; snes9x/hit: 4 s, 2 silent, rms 1299.0, peak 5495, clipped 0; snes9x/pickup: 3 s, 1 silent, rms 1542.5, peak 5287, clipped 0; snes9x/smoke: 3 s, 1 silent, rms 1213.0, peak 5287, clipped 0"
+  },
+  "blockers": [],
+  "timestamp": "2026-12-17T22:34:19-05:00",
+  "targets": {
+    "snes": {
+      "ok": true,
+      "scenarios": "30/30",
+      "cores": [
+        "bsnes",
+        "snes9x"
+      ]
+    }
+  }
+}

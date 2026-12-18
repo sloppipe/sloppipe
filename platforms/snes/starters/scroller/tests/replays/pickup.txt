@@ -1,0 +1,25 @@
+# Collect the two seeds by the start, the two over the thorns (jumping them), then the three over the
+# first planks (jump up onto them).
+until 300 scene == 1
+wait 40
+press START
+until 60 scene == 2
+until 90 seeds >= 1 RIGHT
+expect score == 50
+expect last_sfx == 1
+until 30 seeds >= 2 RIGHT
+expect score == 100
+expect sfx_count >= 3
+until 120 player_x >= 106 RIGHT
+hold 20 RIGHT+B
+until 60 on_ground == 1 RIGHT
+expect seeds == 4
+expect score == 200
+until 60 player_x >= 186 RIGHT
+hold 24 RIGHT+B
+until 60 on_ground == 1 RIGHT
+expect player_y == 128
+until 90 seeds >= 7 RIGHT
+expect score == 350
+shot3x pickup
+expect hits_taken == 0

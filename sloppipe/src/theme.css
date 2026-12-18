@@ -1,0 +1,57 @@
+/* SlopPipe palette: warm paper and ink by day, CRT night by night.
+   One accent hue (phosphor teal) plus amber for "new" markers. */
+:root {
+  --background: oklch(0.968 0.008 85);
+  --foreground: oklch(0.23 0.02 265);
+  --card: oklch(0.988 0.005 85);
+  --card-foreground: oklch(0.23 0.02 265);
+  --muted: oklch(0.93 0.012 85);
+  --muted-foreground: oklch(0.5 0.018 265);
+  --primary: oklch(0.52 0.1 195);
+  --primary-foreground: oklch(0.98 0.005 85);
+  --accent: oklch(0.91 0.03 195);
+  --accent-foreground: oklch(0.25 0.04 220);
+  --amber: oklch(0.72 0.15 65);
+  --ok: oklch(0.55 0.14 150);
+  --bad: oklch(0.56 0.19 27);
+  --destructive: oklch(0.56 0.19 27);
+  --border: oklch(0.85 0.015 85);
+  --border-strong: oklch(0.3 0.02 265);
+  --ring: oklch(0.52 0.1 195);
+  --shadow-hard: oklch(0.3 0.02 265 / 0.85);
+  --radius: 3px;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "JetBrains Mono", "SFMono-Regular", Menlo, monospace;
+
+  /* viewer packages */
+  --fv-bg: var(--card);
+  --fv-fg: var(--foreground);
+  --fv-muted: var(--muted);
+  --fv-muted-fg: var(--muted-foreground);
+  --fv-border: var(--border);
+  --fv-accent: var(--primary);
+  --fv-ring: var(--ring);
+  --fv-danger: var(--bad);
+  --fv-radius: var(--radius);
+}
+
+.dark {
+  --background: oklch(0.165 0.018 262);
+  --foreground: oklch(0.92 0.012 85);
+  --card: oklch(0.205 0.02 262);
+  --card-foreground: oklch(0.92 0.012 85);
+  --muted: oklch(0.25 0.02 262);
+  --muted-foreground: oklch(0.68 0.02 262);
+  --primary: oklch(0.8 0.11 190);
+  --primary-foreground: oklch(0.17 0.02 262);
+  --accent: oklch(0.3 0.04 205);
+  --accent-foreground: oklch(0.92 0.03 190);
+  --amber: oklch(0.8 0.14 70);
+  --ok: oklch(0.74 0.15 150);
+  --bad: oklch(0.7 0.17 25);
+  --destructive: oklch(0.7 0.17 25);
+  --border: oklch(0.32 0.02 262);
+  --border-strong: oklch(0.55 0.03 262);
+  --ring: oklch(0.8 0.11 190);
+  --shadow-hard: oklch(0.05 0.01 262 / 0.9);
+}

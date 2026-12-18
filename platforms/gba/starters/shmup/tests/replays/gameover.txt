@@ -1,0 +1,24 @@
+# Lose every life, see GAME OVER with the final score, restart through the title.
+until 120 scene == 1
+wait 30
+press START
+until 60 scene == 2
+until 3000 lives == 0
+expect hits_taken == 3
+until 120 scene == 3
+wait 70
+expect lives == 0
+shot3x gameover
+press START
+until 60 scene == 1
+expect games_started == 1
+wait 30
+press START
+until 60 scene == 2
+expect games_started == 2
+expect lives == 3
+expect score == 0
+expect wave == 1
+expect hits_taken == 0
+wait 30
+shot3x restart

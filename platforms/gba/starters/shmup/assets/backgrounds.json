@@ -1,0 +1,8 @@
+{
+  "_doc": "Procedural backgrounds drawn by tools/make_assets.py (256x256, 16 colours, shared bg palette). Change a seed or a number and rebuild. Colour 0 is transparent; the backdrop colour is set in src/main.cpp.",
+  "palette": [[255, 0, 255], [232, 240, 255], [160, 184, 240], [96, 112, 200], [56, 64, 136], [40, 40, 96],
+              [120, 72, 160], [176, 104, 184], [232, 168, 120], [184, 112, 88], [32, 24, 56], [64, 48, 96],
+              [104, 80, 136], [152, 120, 176], [24, 16, 40], [248, 216, 120]],
+  "stars": {"seed": 7, "count": 150, "bright_fraction": 0.15, "nebula_blobs": 6, "planet": [196, 64, 22]},
+  "ridge": {"seed": 3, "base": 216, "height": 34, "rocks": 9}
+}

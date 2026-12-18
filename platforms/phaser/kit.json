@@ -1,0 +1,11 @@
+{
+  "contract": 1,
+  "kit": "phaser",
+  "title": "Web 2D (Phaser 4, TypeScript, Vite)",
+  "targets": [{"id": "web", "title": "Browser (static bundle, desktop + touch)", "artifact": "web-bundle"}],
+  "recipes": ["platformer", "rhythm", "management", "roguelite", "deckbuilder", "idle"],
+  "default_target": "web",
+  "default_recipe": "platformer",
+  "capabilities": ["setup", "doctor", "new", "build", "play", "test", "preview", "release", "selftest"],
+  "play_note": "Serve dist/ on 127.0.0.1 (`./gametime play <slug>` prints the exact command and URL) and open it in a browser; keyboard or touch. Over HTTPS (or localhost) it also installs as an offline app."
+}

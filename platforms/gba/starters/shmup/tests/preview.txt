@@ -1,0 +1,17 @@
+# Capture script for `./gametime preview`: title, gameplay, wave banner, game over (3x PNGs).
+until 120 scene == 1
+wait 70
+shot3x 1-title
+press START
+until 60 scene == 2
+hold 40 UP+A
+hold 30 A
+hold 20 DOWN+A
+shot3x 2-gameplay
+hold 40 DOWN+A
+until 900 wave_clears >= 1 A
+wait 6
+shot3x 3-wave-clear
+until 3000 scene == 3
+wait 70
+shot3x 4-game-over

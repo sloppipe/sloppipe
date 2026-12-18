@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f3eee4">
+<title>Story</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app" id="app" data-screen="title">
+  <header class="bar" id="bar">
+    <button type="button" class="bar-title" id="home" title="Title screen"></button>
+    <span class="storage-note" id="storage-note" hidden title="Progress is kept only while this page stays open" aria-label="Progress is not saved">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 0 1 12-4.9M19 12a7 7 0 0 1-12 4.9" /><path d="M4 4l16 16" /></svg>
+    </span>
+    <button type="button" class="icon-btn" id="menu-btn" title="Menu (Esc)" aria-label="Menu" aria-expanded="false" aria-controls="menu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+    </button>
+    <div class="stats" id="stats" aria-label="Status"></div>
+  </header>
+
+  <main class="page" id="page">
+    <section class="title-screen" id="title-screen" aria-labelledby="story-title">
+      <!-- The emblem is plain inline SVG in the theme colours: replace it with your own. -->
+      <svg class="emblem" viewBox="0 0 200 130" aria-hidden="true">
+        <circle class="moon" cx="146" cy="38" r="20" />
+        <!-- a hut on stilts -->
+        <path class="solid" d="M30 66 L44 54 L58 66 Z M32 66 H56 V82 H32 Z" />
+        <rect class="cut" x="41" y="71" width="6" height="11" />
+        <!-- the Tidebell tower -->
+        <path class="solid" d="M80 34 L94 18 L108 34 Z M84 34 H104 V82 H84 Z" />
+        <path class="cut" d="M89 50 C89 42 99 42 99 50 L100 53 H88 Z" />
+        <rect class="cut" x="92" y="62" width="4" height="10" />
+        <!-- a second hut -->
+        <path class="solid" d="M126 70 L139 60 L152 70 Z M128 70 H150 V82 H128 Z" />
+        <path class="line" d="M24 82 H160 M34 82 V108 M54 82 V108 M88 82 V110 M100 82 V110 M132 82 V108 M146 82 V108" />
+        <path class="mud" d="M10 112 H190 M40 120 H160" />
+      </svg>
+      <h1 id="story-title"></h1>
+      <p class="byline" id="byline"></p>
+      <div class="title-actions" id="title-actions"></div>
+      <div class="found" id="found-title"></div>
+    </section>
+
+    <article class="story" id="story" aria-live="polite"></article>
+    <div class="choices" id="choices" role="group" aria-label="Choices"></div>
+    <section class="ending-card" id="ending-card" hidden aria-live="polite">
+      <div class="ending-kicker">Ending</div>
+      <h2 class="ending-title" id="ending-title"></h2>
+      <div class="found" id="found-end"></div>
+      <div class="ending-actions">
+        <button type="button" class="btn primary" id="again">Play again</button>
+        <button type="button" class="btn" id="to-title">Title screen</button>
+      </div>
+    </section>
+  </main>
+
+  <div class="menu-scrim" id="menu-scrim" hidden></div>
+  <aside class="menu" id="menu" hidden aria-label="Settings">
+    <div class="menu-row">
+      <span class="menu-label">Theme</span>
+      <div class="seg" data-setting="theme">
+        <button type="button" data-value="auto" title="Follow the device">Auto</button>
+        <button type="button" data-value="light">Light</button>
+        <button type="button" data-value="dark">Dark</button>
+      </div>
+    </div>
+    <div class="menu-row">
+      <span class="menu-label">Text</span>
+      <div class="seg" data-setting="speed">
+        <button type="button" data-value="gentle" title="Paragraphs fade in one by one (tap to skip)">Gentle</button>
+        <button type="button" data-value="quick" title="A short fade">Quick</button>
+        <button type="button" data-value="instant" title="No animation">Instant</button>
+      </div>
+    </div>
+    <div class="menu-row">
+      <span class="menu-label">Size</span>
+      <div class="seg" data-setting="size">
+        <button type="button" data-value="s" title="Smaller text">A&#8722;</button>
+        <button type="button" data-value="m" title="Normal text">A</button>
+        <button type="button" data-value="l" title="Larger text">A+</button>
+      </div>
+    </div>
+    <div class="menu-row confirmable" id="restart-row">
+      <button type="button" class="btn wide" id="restart" title="Start the story again from the beginning">Restart</button>
+      <div class="confirm" hidden>
+        <span>Lose your place?</span>
+        <button type="button" class="btn danger" id="restart-yes">Restart</button>
+        <button type="button" class="btn" id="restart-no">Keep playing</button>
+      </div>
+    </div>
+    <div class="found menu-found" id="found-menu"></div>
+  </aside>
+</div>
+<script src="ink.js"></script>
+<script src="story.js"></script>
+<script src="player.js"></script>
+</body>
+</html>

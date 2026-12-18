@@ -1,0 +1,69 @@
+# The core loop on the built cart: title, start, move, score, chain, dash, gold spark, mine hit,
+# wrecked (all shields gone), new session best, retry. Timing unit: frames (60 per second).
+# Input is real d-pad/button presses; `chase` steers toward a point the game reports in its debug block.
+until scene == 0 60
+until gframe >= 40 60
+expect best == 0
+shot3x title
+audio mark
+press A
+until scene == 1 10
+expect rounds == 1
+expect round_len == 45
+expect shields == 3
+expect score == 0
+expect mines == 2
+expect last_sfx == 12
+# move: 30 frames right at 1.6 px/frame from the centre (120)
+hold 30 RIGHT
+expect px >= 160
+shot3x play_start
+# score: grab the nearest spark (`dodge` = chase, but steer away from mines closer than 20 px)
+dodge sx sy taken >= 1 600
+expect score >= 10
+expect last_sfx == 8
+# chain: keep grabbing; the multiplier climbs while the combo bar is alive
+dodge sx sy taken >= 6 1200
+expect combo_max >= 3
+expect score >= 100
+shot3x chain
+# dash: A with a direction held
+hold 2 LEFT
+press A+LEFT
+expect dashing == 1
+expect last_sfx == 11
+# gold spark (+3 s, x5 points) appears after 8 s
+dodge gx gy gold >= 1 900
+expect last_sfx == 9
+shot3x gold
+# fail: fly into a mine; one shield gone, chain reset
+expect hits == 0
+chase mx my hits >= 1 900
+expect shields == 2
+expect mult == 1
+expect last_sfx == 10
+wait 3
+shot3x hit
+# wrecked: two more hits (each followed by 90 frames of blinking invulnerability)
+chase mx my hits >= 3 2000
+until scene == 2 10
+expect reason == 2
+expect shields == 0
+expect newbest == 1
+expect best >= 100
+expect last_sfx == 15
+gif start game_over 3
+wait 60
+gif stop
+shot3x game_over
+# retry keeps the session best and starts a clean round
+press A
+until scene == 1 30
+expect rounds == 2
+expect score == 0
+expect shields == 3
+expect best >= 100
+expect newbest == 0
+shot3x retry
+expect audio.clip == 0
+expect audio.peak > 1000

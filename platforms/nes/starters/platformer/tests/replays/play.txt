@@ -1,0 +1,134 @@
+# Full playthrough with a failure and recoveries. Event-synchronised (`until`/`holdu` on
+# debug-block fields), so it does not depend on boot timing or on which core runs it.
+# Scenes: 0 title, 1 play, 2 dead, 3 clear, 4 end. Causes: 1 thorns, 2 beetle, 3 pit.
+# Sounds (last_sfx): 1 jump, 2 land, 3 die, 4 clear, 5 start, 6 spawn, 7 end.
+# Level 1 FIRST STEPS: start x=16 y=208; thorns at x 112-143 on the ground; stone ledge
+# x 96-143 (stand y=160); mound x 160-223 (stand y=144); lantern at x 176-191.
+until scene == 0 600
+wait 40
+expect screen.colors >= 6
+shot3x title
+press START
+until scene == 1 120
+wait 2
+expect level == 1
+expect px == 16
+expect py == 208
+expect ground == 1
+expect deaths == 0
+shot3x level1_start
+gif start level1 3
+
+log real interaction: walk right on the ground
+holdu RIGHT px >= 40 120
+expect py == 208
+expect vx > 0
+
+log failure: keep walking into the thorns
+audio mark
+holdu RIGHT scene == 2 120
+expect cause == 1
+expect deaths == 1
+expect last_sfx == 3
+wait 6
+shot3x thorns_death
+expect audio.peak > 1500
+expect audio.clip == 0
+
+log recovery: respawn at the start
+until scene == 1 90
+wait 1
+expect px == 16
+expect py == 208
+expect spawns == 1
+expect last_sfx == 6
+
+log interaction: a full running jump onto the stone ledge above the thorns
+holdu RIGHT px >= 56 120
+audio mark
+holdu RIGHT+A vy < 0 10
+holdu RIGHT+A vy >= 0 60
+expect jumps == 1
+expect audio.peak > 1000
+holdu RIGHT ground == 1 90
+expect py == 160
+expect last_sfx == 2
+wait 2
+shot3x on_ledge
+
+log success: hop onto the mound and touch the lantern
+holdu RIGHT+A vy < 0 10
+holdu RIGHT+A vy >= 0 60
+audio mark
+holdu RIGHT scene == 3 120
+expect cleared == 1
+expect last_sfx == 4
+wait 24
+shot3x level1_clear
+gif stop
+expect audio.peak > 1500
+expect oam.line <= 8
+until scene == 1 200
+wait 2
+expect level == 2
+expect deaths == 1
+shot3x level2_start
+
+# Level 2 BEETLE BRIDGE: beetle starts at x=80 walking left; step x 32-63 (stand y=176);
+# bridge x 80-159 (stand y=144); pit at x 128-143; thorns x 160-223; lantern platform
+# x 176-223 (stand y=112), lantern x 192-207.
+log restart: walk a little, then SELECT puts everything back
+hold 20 RIGHT
+expect px > 16
+press SELECT
+until restarts == 1 10
+expect px == 16
+expect py == 208
+expect bx >= 78
+expect bdir == 0
+
+log failure: walk into the beetle
+holdu RIGHT scene == 2 200
+expect cause == 2
+expect deaths == 2
+until scene == 1 90
+expect spawns == 2
+
+log up the step, over the beetle, across the bridge to the lantern
+holdu RIGHT+A vy < 0 10
+holdu RIGHT+A px >= 30 30
+holdu A vy >= 0 60
+until ground == 1 90
+expect py == 176
+holdu RIGHT+A vy < 0 10
+holdu RIGHT+A vy >= 0 60
+holdu RIGHT ground == 1 90
+expect py == 144
+holdu RIGHT px >= 136 90
+holdu RIGHT+A vy < 0 10
+holdu RIGHT+A vy >= 0 60
+holdu RIGHT scene == 3 120
+expect cleared == 2
+wait 20
+shot3x level2_clear
+expect oam.line <= 8
+
+log the end screen, then START restarts the game from the title
+until scene == 4 300
+wait 30
+shot3x end
+expect cleared == 2
+expect deaths == 2
+expect last_sfx == 7
+wait 20
+press START
+until scene == 0 60
+expect games == 1
+log (inputs held while a screen loads are not seen, so give the title a moment, as a player would)
+wait 10
+press START
+until scene == 1 120
+expect level == 1
+expect deaths == 0
+expect cleared == 0
+expect games == 2

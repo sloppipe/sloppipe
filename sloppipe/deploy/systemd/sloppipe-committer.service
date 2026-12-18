@@ -1,0 +1,12 @@
+[Unit]
+Description=SlopPipe committer: commit content/ in the shared checkout and push
+Documentation=file://@REPO@/sloppipe/README.md
+
+[Service]
+Type=oneshot
+# Install-level settings (SLOPPIPE_NOTIFY_CMD); never tracked in the repo.
+EnvironmentFile=-@STACK@/committer/committer.env
+# The lock goes in $XDG_RUNTIME_DIR (set by the user manager); state in committer/state.
+ExecStart=@STACK@/committer/sloppipe-committer --repo @REPO@ --request-dir @STACK@/run --state-dir @STACK@/committer/state --remote @REMOTE@ --branch main
+Nice=10
+TimeoutStartSec=15min

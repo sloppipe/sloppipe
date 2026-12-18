@@ -1,0 +1,459 @@
+{
+ "contract": 1,
+ "kit": "renpy",
+ "target": "linux+windows+mac",
+ "recipe": "visual-novel",
+ "game": ".cache/scratch/renpy-selftest/my games/static-tea",
+ "paths": "relative to the repo root (scratch lives in the ignored .cache/)",
+ "source": {
+  "rev": "62ecddeed6a6",
+  "dirty": false
+ },
+ "tools": {
+  "renpy": "8.6.2.26112614",
+  "xvfb": "2:21.1.22-1ubuntu1.3",
+  "mesa": "26.2.4-1ubuntu1~26.04.1",
+  "pillow": "13.0.0"
+ },
+ "commands": [
+  [
+   "platforms/renpy/kit",
+   "selftest"
+  ]
+ ],
+ "artifact": {
+  "path": "build/dist/static-tea-0.1-linux.tar.bz2",
+  "sha256": "9098fa430e7b5b9877a511bb150974a76a02bd65a0bcd11ff691c885ca8ba183",
+  "bytes": 28353478,
+  "files": 1598
+ },
+ "launch": "tar xjf static-tea-0.1-linux.tar.bz2 && ./static-tea-0.1-linux/static-tea.sh",
+ "scenarios": [
+  {
+   "name": "doctor",
+   "ok": true,
+   "detail": "exit 0, missing []"
+  },
+  {
+   "name": "setup-idempotent",
+   "ok": true,
+   "detail": "second setup: exit 0, 3/3 components reused (SDK, venv, render sysroot), no downloads"
+  },
+  {
+   "name": "refuse-bad-slug",
+   "ok": true,
+   "detail": "exit 2 (want 2)"
+  },
+  {
+   "name": "refuse-dotdot",
+   "ok": true,
+   "detail": "exit 2 (want 2)"
+  },
+  {
+   "name": "new",
+   "ok": true,
+   "detail": "exit 0 in 22 s, game.json ok, 92 generated assets, path has a space: True"
+  },
+  {
+   "name": "refuse-overwrite",
+   "ok": true,
+   "detail": "exit 2 (want 2)"
+  },
+  {
+   "name": "refuse-bad-metadata",
+   "ok": true,
+   "detail": "build with kit=godot in game.json: exit 2 (want 2)"
+  },
+  {
+   "name": "missing-dependency",
+   "ok": true,
+   "detail": "build exit 4, doctor exit 4 with an empty tool cache (want 4)"
+  },
+  {
+   "name": "build-all",
+   "ok": true,
+   "detail": "exit 0 in 21 s: lint, launcher distribute, layout checks -> static-tea-0.1-linux.tar.bz2, static-tea-0.1-win.zip, static-tea-0.1-mac.zip"
+  },
+  {
+   "name": "test-linux",
+   "ok": true,
+   "detail": "exit 0 in 73 s, 13/13 scenarios"
+  },
+  {
+   "name": "test-windows",
+   "ok": true,
+   "detail": "exit 0 in 10 s, 2/2 scenarios (package built and layout-checked; never booted here)"
+  },
+  {
+   "name": "test-mac",
+   "ok": true,
+   "detail": "exit 0 in 12 s, 2/2 scenarios (package built and layout-checked; never booted here)"
+  },
+  {
+   "name": "failing-assertion-exits-nonzero",
+   "ok": true,
+   "detail": "exit 1 (want 1); zz_selftest_must_fail failed with: 4.3 s; exit 1: AssertionError: assert eval (ending == \"lighthouse\") | raise RenpyTestAssertionError(f\"{status.value}: {assert_node}\") | renpy.test.types.RenpyTe; story.title still passed"
+  },
+  {
+   "name": "script-edit-rebuild-seen",
+   "ok": true,
+   "detail": "first line rewritten -> `kit test` rebuilt the package (sha256 0273f4c96520, was 9098fa430e7b); packaged script has the new line; testcase edit_check saw it on screen and not the old one: exit 0"
+  },
+  {
+   "name": "clean-rebuild",
+   "ok": true,
+   "detail": "copy without build output or generated assets, other path: regenerated 92 assets byte-identical; package file list identical: True; 1379/1456 packaged files byte-identical; differing: ['game/cache/build_info.json', 'game/cache/py3analysis.rpyb', 'game/cache/screens.rpyb', 'game/gui.rpyc', 'game/options.rpyc', 'game/screens.rpyc'] ...; archive sha256 identical: False; full suite passed again: exit 0 in 114 s"
+  },
+  {
+   "name": "home-untouched",
+   "ok": true,
+   "detail": "~/.renpy existed before the selftest: False, after: False"
+  }
+ ],
+ "scope": "Fresh project from the starter; lint; launcher distribute for linux, windows and mac; the Linux package extracted and every native testcase run in it (one process per case, fresh savedir/HOME, real GUI clicks and keysyms, read-only assertions) under Xvfb + Mesa llvmpipe with SDL disk-audio capture. Windows and macOS packages are layout-checked only, never booted. Not covered: GPU drivers, Wayland, audio devices, Android/web/iOS builds (need extra Ren'Py downloads).",
+ "captures": [
+  ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.title/shots/title.png",
+  ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.title/shots/preferences.png",
+  ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.ending_dead_air/shots/first_choice.png",
+  ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.ending_dead_air/shots/big_choice_locked.png",
+  ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.ending_dead_air/shots/ending_dead_air.png",
+  ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.ending_open_mic/shots/open_mic_scene.png",
+  ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.ending_open_mic/shots/ending_open_mic.png",
+  ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.ending_lighthouse/shots/big_choice_true.png",
+  ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.ending_lighthouse/shots/mast_climb.png",
+  ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.ending_lighthouse/shots/dawn.png",
+  ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.ending_lighthouse/shots/ending_lighthouse.png",
+  ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.save_load/shots/save_screen.png",
+  ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.save_load/shots/after_load.png",
+  ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.restart/shots/title_after_ending.png"
+ ],
+ "audio": {
+  "checked": true,
+  "ok": true,
+  "detail": "per-case SDL disk capture (F32LE)",
+  "per_case": {
+   "story.title": {
+    "ok": true,
+    "seconds": 4.8,
+    "peak": 0.141,
+    "clipped": 0,
+    "audible_seconds": 3.5,
+    "format": "F32LE 2ch 48000 Hz"
+   },
+   "story.ending_dead_air": {
+    "ok": true,
+    "seconds": 6.8,
+    "peak": 0.24,
+    "clipped": 0,
+    "audible_seconds": 5.0,
+    "format": "F32LE 2ch 48000 Hz"
+   },
+   "story.ending_open_mic": {
+    "ok": true,
+    "seconds": 6.5,
+    "peak": 0.262,
+    "clipped": 0,
+    "audible_seconds": 5.0,
+    "format": "F32LE 2ch 48000 Hz"
+   },
+   "story.ending_lighthouse": {
+    "ok": true,
+    "seconds": 9.6,
+    "peak": 0.252,
+    "clipped": 0,
+    "audible_seconds": 8.5,
+    "format": "F32LE 2ch 48000 Hz"
+   },
+   "story.save_load": {
+    "ok": true,
+    "seconds": 9.0,
+    "peak": 0.255,
+    "clipped": 0,
+    "audible_seconds": 8.0,
+    "format": "F32LE 2ch 48000 Hz"
+   },
+   "story.restart": {
+    "ok": true,
+    "seconds": 6.9,
+    "peak": 0.252,
+    "clipped": 0,
+    "audible_seconds": 4.5,
+    "format": "F32LE 2ch 48000 Hz"
+   }
+  }
+ },
+ "determinism": {
+  "generated_assets_identical": true,
+  "archive_identical": false,
+  "packaged_files_differing": [
+   "game/cache/build_info.json",
+   "game/cache/py3analysis.rpyb",
+   "game/cache/screens.rpyb",
+   "game/gui.rpyc",
+   "game/options.rpyc",
+   "game/screens.rpyc",
+   "game/script.rpyc",
+   "game/story_screens.rpyc",
+   "game/testcases.rpyc",
+   "renpy/common/000statements.rpyc",
+   "renpy/common/000window.rpyc",
+   "renpy/common/00accessibility.rpyc",
+   "renpy/common/00achievement.rpyc",
+   "renpy/common/00action_audio.rpyc",
+   "renpy/common/00action_control.rpyc",
+   "renpy/common/00action_data.rpyc",
+   "renpy/common/00action_file.rpyc",
+   "renpy/common/00action_menu.rpyc",
+   "renpy/common/00action_other.rpyc",
+   "renpy/common/00audio.rpyc",
+   "renpy/common/00barvalues.rpyc",
+   "renpy/common/00build.rpyc",
+   "renpy/common/00compat.rpyc",
+   "renpy/common/00console.rpyc",
+   "renpy/common/00db.rpyc",
+   "renpy/common/00defaults.rpyc",
+   "renpy/common/00definitions.rpyc",
+   "renpy/common/00director.rpyc",
+   "renpy/common/00gallery.rpyc",
+   "renpy/common/00gamemenu.rpyc",
+   "renpy/common/00gamepad.rpyc",
+   "renpy/common/00gltest.rpyc",
+   "renpy/common/00gui.rpyc",
+   "renpy/common/00iap.rpyc",
+   "renpy/common/00iconbutton.rpyc",
+   "renpy/common/00images.rpyc",
+   "renpy/common/00ime.rpyc",
+   "renpy/common/00inputvalues.rpyc",
+   "renpy/common/00keymap.rpyc",
+   "renpy/common/00layout.rpyc",
+   "renpy/common/00library.rpyc",
+   "renpy/common/00matrixcolor.rpyc",
+   "renpy/common/00matrixtransform.rpyc",
+   "renpy/common/00mixers.rpyc",
+   "renpy/common/00mousedisplayable.rpyc",
+   "renpy/common/00musicroom.rpyc",
+   "renpy/common/00nvl_mode.rpyc",
+   "renpy/common/00obsolete.rpyc",
+   "renpy/common/00performance.rpyc",
+   "renpy/common/00placeholder.rpyc",
+   "renpy/common/00preferences.rpyc",
+   "renpy/common/00sideimage.rpyc",
+   "renpy/common/00speechbubble.rpyc",
+   "renpy/common/00splines.rpyc",
+   "renpy/common/00sshtransition.rpyc",
+   "renpy/common/00start.rpyc",
+   "renpy/common/00steam.rpyc",
+   "renpy/common/00style.rpyc",
+   "renpy/common/00stylepreferences.rpyc",
+   "renpy/common/00sync.rpyc",
+   "renpy/common/00textshader.rpyc",
+   "renpy/common/00themes.rpyc",
+   "renpy/common/00touchkeyboard.rpyc",
+   "renpy/common/00translation.rpyc",
+   "renpy/common/00updater.rpyc",
+   "renpy/common/00voice.rpyc",
+   "renpy/common/00wavedash.rpyc",
+   "renpy/common/_developer/developer.rpymc",
+   "renpy/common/_developer/inspector.rpymc",
+   "renpy/common/_errorhandling.rpymc",
+   "renpy/common/_layout/classic_joystick_preferences.rpymc",
+   "renpy/common/_layout/classic_navigation.rpymc",
+   "renpy/common/_layout/screen_load_save.rpymc",
+   "renpy/common/_layout/screen_main_menu.rpymc",
+   "renpy/common/_layout/screen_preferences.rpymc",
+   "renpy/common/_layout/screen_yesno_prompt.rpymc",
+   "renpy/common/_shaders.rpymc"
+  ],
+  "suite_passed_on_both_builds": true
+ },
+ "blockers": [],
+ "limits": [
+  "windows and mac packages are never booted on this host (no such OS)"
+ ],
+ "targets": {
+  "linux": {
+   "ok": true,
+   "scenarios": "13/13",
+   "booted": true,
+   "artifact": {
+    "path": "build/dist/static-tea-0.1-linux.tar.bz2",
+    "sha256": "9098fa430e7b5b9877a511bb150974a76a02bd65a0bcd11ff691c885ca8ba183",
+    "bytes": 28353478,
+    "files": 1598
+   },
+   "result": ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/result.json",
+   "scenario_results": [
+    {
+     "name": "lint",
+     "ok": true
+    },
+    {
+     "name": "artifact",
+     "ok": true
+    },
+    {
+     "name": "testcases-found",
+     "ok": true
+    },
+    {
+     "name": "story.title",
+     "ok": true
+    },
+    {
+     "name": "story.ending_dead_air",
+     "ok": true
+    },
+    {
+     "name": "story.ending_open_mic",
+     "ok": true
+    },
+    {
+     "name": "story.ending_lighthouse",
+     "ok": true
+    },
+    {
+     "name": "story.save_load",
+     "ok": true
+    },
+    {
+     "name": "story.restart",
+     "ok": true
+    },
+    {
+     "name": "save-file-isolated",
+     "ok": true
+    },
+    {
+     "name": "home-untouched",
+     "ok": true
+    },
+    {
+     "name": "visual",
+     "ok": true
+    },
+    {
+     "name": "audio",
+     "ok": true
+    }
+   ],
+   "captures": [
+    ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.title/shots/title.png",
+    ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.title/shots/preferences.png",
+    ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.ending_dead_air/shots/first_choice.png",
+    ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.ending_dead_air/shots/big_choice_locked.png",
+    ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.ending_dead_air/shots/ending_dead_air.png",
+    ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.ending_open_mic/shots/open_mic_scene.png",
+    ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.ending_open_mic/shots/ending_open_mic.png",
+    ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.ending_lighthouse/shots/big_choice_true.png",
+    ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.ending_lighthouse/shots/mast_climb.png",
+    ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.ending_lighthouse/shots/dawn.png",
+    ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.ending_lighthouse/shots/ending_lighthouse.png",
+    ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.save_load/shots/save_screen.png",
+    ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.save_load/shots/after_load.png",
+    ".cache/scratch/renpy-selftest/my games/static-tea/build/test/linux/cases/story.restart/shots/title_after_ending.png"
+   ],
+   "audio": {
+    "checked": true,
+    "ok": true,
+    "detail": "per-case SDL disk capture (F32LE)",
+    "per_case": {
+     "story.title": {
+      "ok": true,
+      "seconds": 4.8,
+      "peak": 0.141,
+      "clipped": 0,
+      "audible_seconds": 3.5,
+      "format": "F32LE 2ch 48000 Hz"
+     },
+     "story.ending_dead_air": {
+      "ok": true,
+      "seconds": 6.8,
+      "peak": 0.24,
+      "clipped": 0,
+      "audible_seconds": 5.0,
+      "format": "F32LE 2ch 48000 Hz"
+     },
+     "story.ending_open_mic": {
+      "ok": true,
+      "seconds": 6.5,
+      "peak": 0.262,
+      "clipped": 0,
+      "audible_seconds": 5.0,
+      "format": "F32LE 2ch 48000 Hz"
+     },
+     "story.ending_lighthouse": {
+      "ok": true,
+      "seconds": 9.6,
+      "peak": 0.252,
+      "clipped": 0,
+      "audible_seconds": 8.5,
+      "format": "F32LE 2ch 48000 Hz"
+     },
+     "story.save_load": {
+      "ok": true,
+      "seconds": 9.0,
+      "peak": 0.255,
+      "clipped": 0,
+      "audible_seconds": 8.0,
+      "format": "F32LE 2ch 48000 Hz"
+     },
+     "story.restart": {
+      "ok": true,
+      "seconds": 6.9,
+      "peak": 0.252,
+      "clipped": 0,
+      "audible_seconds": 4.5,
+      "format": "F32LE 2ch 48000 Hz"
+     }
+    }
+   }
+  },
+  "windows": {
+   "ok": true,
+   "scenarios": "2/2",
+   "booted": false,
+   "artifact": {
+    "path": "build/dist/static-tea-0.1-win.zip",
+    "sha256": "ebacb533777565f6ab59c0bdbf76598a2a36ac2d3df666b49af061e300881fa1",
+    "bytes": 37588644,
+    "files": 1604
+   },
+   "result": ".cache/scratch/renpy-selftest/my games/static-tea/build/test/windows/result.json",
+   "scenario_results": [
+    {
+     "name": "lint",
+     "ok": true
+    },
+    {
+     "name": "artifact",
+     "ok": true
+    }
+   ]
+  },
+  "mac": {
+   "ok": true,
+   "scenarios": "2/2",
+   "booted": false,
+   "artifact": {
+    "path": "build/dist/static-tea-0.1-mac.zip",
+    "sha256": "80b975dabd66a015888fe2a4d97ea831b49c883353bb57d41419e33b94dc541a",
+    "bytes": 48065362,
+    "files": 1596
+   },
+   "result": ".cache/scratch/renpy-selftest/my games/static-tea/build/test/mac/result.json",
+   "scenario_results": [
+    {
+     "name": "lint",
+     "ok": true
+    },
+    {
+     "name": "artifact",
+     "ok": true
+    }
+   ]
+  }
+ },
+ "seconds": 326.1,
+ "ok": true,
+ "timestamp": "2026-12-18T10:24:46+00:00"
+}

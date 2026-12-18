@@ -1,0 +1,16 @@
+# PSG sound effects. Up to 2 voices each (tone voices use PSG ch0/1, noise uses the noise channel).
+#   sfx NAME prio=N            (higher priority wins a busy channel)
+#   tone  STEP; STEP; ...      STEP = frames freq[>freq2] att[>att2]
+#   noise STEP; STEP; ...      STEP = frames mode att[>att2]   (mode w0..w2 white, p0..p2 periodic)
+# freq: Hz or note name (C4 = middle C); '-' = silent; 'chirp' = continuity step pitch.
+# att: 0 = loudest .. 15 = silent (2 dB steps). Slides are linear per frame.
+# One entry per SFX_* enum in src/audio.h (CHIRP is required by the engine).
+
+sfx CONFIRM prio=3
+  tone 4 C6 2; 10 G6 1>15
+
+sfx MOVE prio=1
+  tone 1 G6 6; 2 C7 6>10
+
+sfx CHIRP prio=2
+  tone 5 chirp 1; 3 chirp 1>8

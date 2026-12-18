@@ -1,0 +1,1025 @@
+#!/usr/bin/env python3
+"""Godot 4 desktop kit: entry point for the gametime kit contract v1.
+
+Subcommands: doctor, setup, new, build, play, test, preview, release, selftest, record, godot.
+Exit codes: 0 ok, 1 check failed, 2 usage/bad input, 3 unsupported, 4 missing dependency.
+Only `setup` downloads or installs anything (into .cache/kits/godot/).
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from pathlib import Path
+
+KIT_DIR = Path(__file__).resolve().parent
+REPO = KIT_DIR.parent.parent
+CACHE = Path(os.path.abspath(os.environ.get("GT_GODOT_CACHE") or (REPO / ".cache" / "kits" / "godot")))
+PINS = json.loads((KIT_DIR / "pins.json").read_text())
+KIT_META = json.loads((KIT_DIR / "kit.json").read_text())
+GV = PINS["godot"]
+SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")
+FPS = 60
+
+OK, FAIL, USAGE, UNSUPPORTED, MISSING = 0, 1, 2, 3, 4
+
+GODOT_DIR = CACHE / f"godot-{GV['version']}"
+GODOT_BIN = GODOT_DIR / GV["editor"]["member"]
+XDG = CACHE / "xdg"
+TEMPLATES = XDG / "data" / "godot" / "export_templates" / GV["template_dir"]
+SYSROOT = CACHE / "sysroot"
+SYSLIB = SYSROOT / "usr" / "lib" / "x86_64-linux-gnu"
+XVFB = SYSROOT / PINS["render_sysroot"]["xvfb_patch"]["output"]
+XRUN = CACHE / "xrun"
+DOWNLOADS = CACHE / "downloads"
+PRESETS = {"linux": "Linux", "windows": "Windows"}
+
+
+class KitError(Exception):
+    def __init__(self, code: int, msg: str):
+        super().__init__(msg)
+        self.code = code
+
+
+def log(msg: str) -> None:
+    print(msg, file=sys.stderr, flush=True)
+
+
+def now_iso() -> str:
+    return dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def sha512(path: Path) -> str:
+    h = hashlib.sha512()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def rel(p: Path) -> str:
+    """Repo-relative path when possible (portable evidence), else absolute."""
+    try:
+        return str(Path(os.path.abspath(p)).relative_to(REPO))
+    except ValueError:
+        return str(p)
+
+
+def git_rev() -> dict:
+    try:
+        rev = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+        dirty = bool(subprocess.run(["git", "-C", str(REPO), "status", "--porcelain", "--", str(KIT_DIR)], capture_output=True, text=True).stdout.strip())
+        return {"rev": rev, "dirty": dirty}
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return {"rev": "unknown", "dirty": True}
+
+
+# ----------------------------------------------------------------------------- install state
+
+def installed() -> dict:
+    """What is present (never installs)."""
+    st = {
+        "godot": GODOT_BIN.is_file() and os.access(GODOT_BIN, os.X_OK),
+        "templates": (TEMPLATES / "version.txt").is_file()
+        and (TEMPLATES / "version.txt").read_text().strip() == GV["template_dir"]
+        and all((TEMPLATES / m).is_file() for m in GV["templates"]["members"]),
+        "xvfb": XVFB.is_file() and (XRUN / "xkbbin").exists(),
+        "mesa": (SYSLIB / "libGLX_mesa.so.0").exists() and (SYSLIB / "dri" / "swrast_dri.so").exists(),
+    }
+    return st
+
+
+def require(*parts: str) -> None:
+    st = installed()
+    missing = [p for p in parts if not st[p]]
+    if missing:
+        raise KitError(MISSING, f"missing: {', '.join(missing)}. Run: ./gametime setup --kit godot  (or platforms/godot/kit setup)")
+
+
+def godot_version() -> str:
+    if not GODOT_BIN.is_file():
+        return ""
+    r = subprocess.run([str(GODOT_BIN), "--headless", "--version"], capture_output=True, text=True, env=godot_env(), timeout=60)
+    return r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ""
+
+
+def godot_env(display: str | None = None, userdata: Path | None = None) -> dict:
+    """Environment for every Godot process: all Godot state under .cache, software GL when a display is used."""
+    env = dict(os.environ)
+    env["XDG_DATA_HOME"] = str(userdata or (XDG / "data"))
+    env["XDG_CONFIG_HOME"] = str(XDG / "config")
+    env["XDG_CACHE_HOME"] = str(XDG / "cache")
+    if display:
+        env["DISPLAY"] = display
+        env["LD_LIBRARY_PATH"] = str(SYSLIB) + (":" + env["LD_LIBRARY_PATH"] if env.get("LD_LIBRARY_PATH") else "")
+        env["LIBGL_DRIVERS_PATH"] = str(SYSLIB / "dri")
+        env["__GLX_VENDOR_LIBRARY_NAME"] = "mesa"
+        env["__EGL_VENDOR_LIBRARY_DIRS"] = str(SYSROOT / "usr" / "share" / "glvnd" / "egl_vendor.d")
+        env["LIBGL_ALWAYS_SOFTWARE"] = "1"
+        env["GALLIUM_DRIVER"] = "llvmpipe"
+        env["MESA_SHADER_CACHE_DIR"] = str(XDG / "cache" / "mesa_shader_cache")
+    else:
+        env.pop("DISPLAY", None)
+        env.pop("WAYLAND_DISPLAY", None)
+    return env
+
+
+class Xvfb:
+    """A private user-space Xvfb (software only) for the lifetime of a `with` block; stopped by PID."""
+
+    def __init__(self) -> None:
+        self.proc: subprocess.Popen | None = None
+        self.display = ""
+
+    def __enter__(self) -> "Xvfb":
+        require("xvfb", "mesa")
+        XRUN.mkdir(parents=True, exist_ok=True)
+        rfd, wfd = os.pipe()
+        env = dict(os.environ)
+        env["LD_LIBRARY_PATH"] = str(SYSLIB)
+        env["LIBGL_DRIVERS_PATH"] = str(SYSLIB / "dri")
+        logf = open(XRUN / "xvfb.log", "ab")
+        self.proc = subprocess.Popen(
+            [str(XVFB), "-displayfd", str(wfd), "-screen", "0", "1280x720x24", "-nolisten", "tcp", "-noreset",
+             "-xkbdir", "/usr/share/X11/xkb"],
+            cwd=str(XRUN), env=env, pass_fds=(wfd,), stdout=logf, stderr=logf, start_new_session=True)
+        os.close(wfd)
+        buf = b""
+        deadline = time.time() + 20
+        os.set_blocking(rfd, False)
+        while time.time() < deadline and b"\n" not in buf:
+            try:
+                chunk = os.read(rfd, 64)
+                if chunk:
+                    buf += chunk
+                elif self.proc.poll() is not None:
+                    break
+            except BlockingIOError:
+                if self.proc.poll() is not None:
+                    break
+                time.sleep(0.05)
+        os.close(rfd)
+        if not buf.strip():
+            self.__exit__(None, None, None)
+            raise KitError(FAIL, f"Xvfb did not start; see {rel(XRUN / 'xvfb.log')}")
+        self.display = ":" + buf.decode().strip()
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        if self.proc and self.proc.poll() is None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(10)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+                self.proc.wait(5)
+
+
+# ----------------------------------------------------------------------------- game helpers
+
+def load_game(game: Path) -> dict:
+    gj = game / "game.json"
+    if not (game / "project.godot").is_file():
+        raise KitError(USAGE, f"{game} is not a Godot game dir (no project.godot)")
+    try:
+        meta = json.loads(gj.read_text())
+    except FileNotFoundError:
+        raise KitError(USAGE, f"{gj} missing")
+    except json.JSONDecodeError as e:
+        raise KitError(USAGE, f"{gj} is not valid JSON: {e}")
+    if not isinstance(meta, dict) or meta.get("kit") != "godot" or not SLUG_RE.match(str(meta.get("slug", ""))) \
+            or meta.get("recipe") not in KIT_META["recipes"]:
+        raise KitError(USAGE, f"{gj}: bad metadata (need kit=godot, a valid slug and a known recipe)")
+    return meta
+
+
+def game_path(arg: str) -> Path:
+    p = Path(os.path.abspath(arg))
+    if not p.is_dir():
+        raise KitError(USAGE, f"no such game dir: {arg}")
+    return p
+
+
+def run_godot(args: list[str], *, cwd: Path, env: dict, timeout: int, log_path: Path | None = None) -> tuple[int, str]:
+    cmd = [str(GODOT_BIN)] + args
+    return run_cmd(cmd, cwd=cwd, env=env, timeout=timeout, log_path=log_path)
+
+
+def run_cmd(cmd: list[str], *, cwd: Path, env: dict, timeout: int, log_path: Path | None = None) -> tuple[int, str]:
+    log("$ " + " ".join(cmd))
+    try:
+        r = subprocess.run(cmd, cwd=str(cwd), env=env, capture_output=True, text=True, timeout=timeout, errors="replace")
+        out = r.stdout + r.stderr
+        code = r.returncode
+    except subprocess.TimeoutExpired as e:
+        out = (e.stdout or b"").decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
+        out += f"\n[kit] TIMEOUT after {timeout}s\n"
+        code = 124
+    if log_path:
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        log_path.write_text(out)
+    return code, out
+
+
+SCRIPT_ERR = re.compile(r"^(SCRIPT ERROR|ERROR|Parse Error|USER SCRIPT ERROR)", re.M)
+
+
+def script_errors(out: str) -> list[str]:
+    errs = []
+    for line in out.splitlines():
+        if SCRIPT_ERR.match(line.strip()) and "[gt]" not in line:
+            errs.append(line.strip()[:300])
+    return errs
+
+
+def gdignore(*dirs: Path) -> None:
+    for d in dirs:
+        d.mkdir(parents=True, exist_ok=True)
+        (d / ".gdignore").touch()
+
+
+def run_generators(game: Path) -> list[str]:
+    """Regenerate assets from their editable sources: art/*.py, each given the game dir."""
+    done = []
+    for script in sorted((game / "art").glob("*.py")) if (game / "art").is_dir() else []:
+        code, out = run_cmd([sys.executable, "-I", str(script), str(game)], cwd=game, env=dict(os.environ), timeout=120)
+        if code != 0:
+            raise KitError(FAIL, f"asset generator {script.name} failed:\n{out[-2000:]}")
+        done.append(rel(script))
+    return done
+
+
+def do_import(game: Path) -> None:
+    require("godot")
+    gdignore(game / "build")
+    code, out = run_godot(["--headless", "--path", str(game), "--import"], cwd=game, env=godot_env(), timeout=600,
+                          log_path=game / "build" / "import.log")
+    errs = script_errors(out)
+    if code != 0 or errs:
+        raise KitError(FAIL, f"import failed (exit {code}): {errs[:5]} — see {rel(game / 'build' / 'import.log')}")
+
+
+def export(game: Path, meta: dict, target: str) -> dict:
+    """Export one target into build/<target>/; returns artifact info."""
+    require("godot", "templates")
+    if target not in PRESETS:
+        raise KitError(USAGE, f"unknown target {target}")
+    out_dir = game / "build" / target
+    if out_dir.exists():
+        shutil.rmtree(out_dir)
+    out_dir.mkdir(parents=True)
+    name = meta["slug"] + (".x86_64" if target == "linux" else ".exe")
+    binary = out_dir / name
+    code, out = run_godot(["--headless", "--path", str(game), "--export-release", PRESETS[target], str(binary)],
+                          cwd=game, env=godot_env(), timeout=900, log_path=game / "build" / f"export-{target}.log")
+    pck = binary.with_suffix(".pck")
+    errs = script_errors(out)
+    if code != 0 or not binary.is_file() or not pck.is_file() or errs:
+        raise KitError(FAIL, f"export {target} failed (exit {code}) {errs[:3]}; see {rel(game / 'build' / f'export-{target}.log')}")
+    validate_artifact(target, binary, pck)
+    info = {"target": target, "binary": rel(binary), "binary_sha256": sha256(binary), "binary_bytes": binary.stat().st_size,
+            "pck": rel(pck), "pck_sha256": sha256(pck), "pck_bytes": pck.stat().st_size,
+            "template_sha256_matches": None}
+    tmpl = TEMPLATES / ("linux_release.x86_64" if target == "linux" else "windows_release_x86_64.exe")
+    info["template_sha256_matches"] = sha256(tmpl) == info["binary_sha256"]
+    (out_dir / "build.json").write_text(json.dumps(info, indent=1) + "\n")
+    return info
+
+
+def validate_artifact(target: str, binary: Path, pck: Path) -> None:
+    head = binary.read_bytes()[:4096]
+    if target == "linux":
+        if head[:4] != b"\x7fELF" or head[4] != 2 or struct.unpack_from("<H", head, 18)[0] != 0x3E:
+            raise KitError(FAIL, f"{binary.name}: not an x86_64 ELF")
+    else:
+        if head[:2] != b"MZ":
+            raise KitError(FAIL, f"{binary.name}: no MZ header")
+        off = struct.unpack_from("<I", head, 0x3C)[0]
+        if head[off:off + 4] != b"PE\0\0" or struct.unpack_from("<H", head, off + 4)[0] != 0x8664:
+            raise KitError(FAIL, f"{binary.name}: not a PE32+ x86_64 image")
+    with open(pck, "rb") as f:
+        magic = f.read(4)
+    if magic != b"GDPC":
+        raise KitError(FAIL, f"{pck.name}: not a Godot pack (magic {magic!r})")
+
+
+# ----------------------------------------------------------------------------- AVI audio/video
+
+def read_avi(path: Path) -> dict:
+    """Minimal RIFF/AVI reader for Godot's MJPEG+PCM movie output: audio format, PCM bytes, JPEG frames."""
+    data = path.read_bytes()
+    res = {"audio": None, "pcm": bytearray(), "frames": []}
+
+    def walk(off: int, end: int) -> None:
+        while off + 8 <= end:
+            cid = data[off:off + 4]
+            size = struct.unpack_from("<I", data, off + 4)[0]
+            body = off + 8
+            if cid in (b"RIFF", b"LIST"):
+                walk(body + 4, min(body + size, end))
+            elif cid == b"strf" and size >= 16 and res["audio"] is None and struct.unpack_from("<H", data, body)[0] == 1:
+                tag, ch, rate, _abps, align, bits = struct.unpack_from("<HHIIHH", data, body)
+                res["audio"] = {"channels": ch, "rate": rate, "bits": bits, "align": align}
+            elif cid[2:] == b"wb":
+                res["pcm"] += data[body:body + size]
+            elif cid[2:] in (b"dc", b"db") and data[body:body + 2] == b"\xff\xd8":
+                res["frames"].append((body, size))
+            off = body + size + (size & 1)
+
+    walk(0, len(data))
+    res["data"] = data
+    return res
+
+
+def audio_stats(avi: dict, fps: int = FPS) -> dict:
+    fmt = avi["audio"]
+    if not fmt or not avi["pcm"]:
+        return {"checked": False, "detail": "no PCM audio stream in movie"}
+    bits, ch, rate = fmt["bits"], fmt["channels"], fmt["rate"]
+    pcm = bytes(avi["pcm"])
+    if bits == 16:
+        n = len(pcm) // 2
+        vals = struct.unpack(f"<{n}h", pcm[:n * 2])
+        full = 32768.0
+    elif bits == 32:
+        n = len(pcm) // 4
+        vals = struct.unpack(f"<{n}i", pcm[:n * 4])
+        full = 2147483648.0
+    else:
+        return {"checked": False, "detail": f"unsupported PCM bits {bits}"}
+    frames = n // ch
+    per_sec = []
+    clipped = 0
+    for s in range(0, frames, rate):
+        chunk = vals[s * ch:(s + rate) * ch]
+        if not chunk:
+            break
+        peak = max(abs(v) for v in chunk) / full
+        rms = (sum(v * v for v in chunk) / len(chunk)) ** 0.5 / full
+        per_sec.append({"sec": s // rate, "peak": round(peak, 4), "rms": round(rms, 5)})
+        clipped += sum(1 for v in chunk if abs(v) >= full - 1)
+    loud = [p for p in per_sec if p["peak"] > 0.02]
+    ok = bool(loud) and clipped == 0
+    return {"checked": True, "ok": ok, "format": fmt, "seconds": round(frames / rate, 2),
+            "nonsilent_seconds": len(loud), "max_peak": max((p["peak"] for p in per_sec), default=0.0),
+            "clipped_samples": clipped, "per_second": per_sec,
+            "detail": f"{len(loud)}/{len(per_sec)} s above -34 dBFS peak, max peak {max((p['peak'] for p in per_sec), default=0):.3f}, {clipped} clipped samples"}
+
+
+def gif_from_avi(avi: dict, out: Path, every: int = 6, max_frames: int = 240, start: int = 0) -> str:
+    py = REPO / ".venv" / "bin" / "python"
+    if not py.exists():
+        return "skipped: no .venv with Pillow"
+    frames = avi["frames"][start::every][:max_frames]
+    if not frames:
+        return "skipped: no video frames"
+    with tempfile.TemporaryDirectory() as td:
+        for i, (off, size) in enumerate(frames):
+            Path(td, f"{i:05d}.jpg").write_bytes(avi["data"][off:off + size])
+        code, outp = run_cmd([str(py), "-I", str(KIT_DIR / "tools" / "gif.py"), td, str(out), str(int(1000 * every / FPS))],
+                             cwd=KIT_DIR, env=dict(os.environ), timeout=300)
+    return "ok" if code == 0 else f"failed: {outp[-300:]}"
+
+
+# ----------------------------------------------------------------------------- replays
+
+def replay_files(game: Path, names: list[str] | None) -> list[Path]:
+    d = game / "tests" / "replays"
+    files = sorted(d.glob("*.replay"))
+    if names:
+        files = [f for f in files if f.stem in names]
+        missing = set(names) - {f.stem for f in files}
+        if missing:
+            raise KitError(USAGE, f"no replay(s) {sorted(missing)} in {rel(d)}")
+    if not files:
+        raise KitError(FAIL, f"no replays in {rel(d)} (record them: kit record GAME PLAN)")
+    return files
+
+
+def replay_frames(path: Path) -> int:
+    total, last = 0, 0
+    for raw in path.read_text().splitlines():
+        line = raw.split("#", 1)[0].split()
+        if not line:
+            continue
+        if line[0] in ("sync", "auto"):
+            total += last + int(line[-1])
+            last = 0
+        elif line[0].startswith("+"):
+            last += int(line[0][1:])
+        elif line[0].isdigit():
+            last = int(line[0])
+    return total + last
+
+
+def run_replay(game: Path, replay: Path, out: Path, *, mode: str, display: str | None, binary: Path | None = None,
+               movie: bool = False, record: Path | None = None) -> dict:
+    """Run one replay. mode: logic (headless editor binary), project (rendered editor binary), export (rendered exported binary)."""
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    userdata = out / "userdata"
+    userdata.mkdir()
+    frames = replay_frames(replay)
+    timeout = max(180, int(frames / FPS * 15) + 120)  # llvmpipe 3D can run at ~5 fps
+    common = ["--fixed-fps", str(FPS), "--audio-driver", "Dummy"]
+    if mode == "logic":
+        exe = [str(GODOT_BIN), "--headless", "--path", str(game)] + common
+    elif mode == "project":
+        exe = [str(GODOT_BIN), "--path", str(game), "--rendering-driver", "opengl3", "--display-driver", "x11"] + common
+    else:
+        exe = [str(binary), "--rendering-driver", "opengl3", "--display-driver", "x11"] + common
+    if movie:
+        exe += ["--write-movie", str(out / "movie.avi")]
+    user = ["--", f"--gt-replay={replay}", f"--gt-out={out}", f"--gt-max-frames={frames + 600}"]
+    if record:
+        user.append(f"--gt-record={record}")
+    t0 = time.time()
+    code, log_text = run_cmd(exe + user, cwd=game, env=godot_env(display, userdata), timeout=timeout, log_path=out / "run.log")
+    secs = round(time.time() - t0, 1)
+    try:
+        drv = json.loads((out / "driver.json").read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        drv = {"ok": False, "errors": ["driver.json missing (game crashed or driver inactive)"], "captures": [], "checks": []}
+    errs = script_errors(log_text)
+    problems = list(drv.get("errors", []))
+    if code != 0 and not problems:
+        problems.append(f"exit code {code}")
+    if errs:
+        problems += [f"engine/script error: {e}" for e in errs[:5]]
+    caps = drv.get("captures", [])
+    if mode != "logic":
+        for c in caps:
+            if c.get("skipped") or c.get("blank"):
+                problems.append(f"capture {c['name']}: {'skipped' if c.get('skipped') else 'blank'}")
+        if drv.get("headless"):
+            problems.append("rendered run came up headless")
+    ok = code == 0 and bool(drv.get("ok")) and not problems
+    checks = drv.get("checks", [])
+    res = {"name": f"{mode}:{replay.stem}", "ok": ok, "mode": mode, "replay": rel(replay), "seconds": secs,
+           "frames": drv.get("frames"), "checks": f"{sum(1 for c in checks if c.get('ok'))}/{len(checks)}",
+           "detail": "; ".join(problems[:6]) if problems else f"{len(checks)} checks passed in {drv.get('frames')} frames",
+           "renderer": drv.get("renderer", ""), "log": rel(out / "run.log"),
+           "captures": [rel(out / c["path"]) for c in caps if c.get("path")],
+           "last_good_frame": rel(out / drv["last_good_capture"]) if drv.get("last_good_capture") else "",
+           "final_state": drv.get("final_state", {})}
+    if movie and (out / "movie.avi").is_file():
+        avi = read_avi(out / "movie.avi")
+        res["audio"] = audio_stats(avi)
+        res["video_frames"] = len(avi["frames"])
+        res["_avi"] = avi
+    return res
+
+
+# ----------------------------------------------------------------------------- commands
+
+def cmd_doctor(a: argparse.Namespace) -> int:
+    st = installed()
+    tools = []
+    ver = godot_version() if st["godot"] else ""
+    tools.append({"name": "godot", "version": ver or GV["version"], "ok": st["godot"] and ver.startswith(GV["version_string_prefix"]),
+                  "detail": rel(GODOT_BIN) if st["godot"] else "not installed"})
+    tools.append({"name": "export-templates", "version": GV["template_dir"], "ok": st["templates"],
+                  "detail": "linux + windows x86_64 release/debug" if st["templates"] else "not installed"})
+    tools.append({"name": "xvfb (user-space, patched xkbcomp dir)", "version": _deb_version("xvfb"), "ok": st["xvfb"],
+                  "detail": rel(XVFB) if st["xvfb"] else "not installed"})
+    tools.append({"name": "mesa llvmpipe (user-space GL)", "version": _deb_version("libglx-mesa0"), "ok": st["mesa"],
+                  "detail": rel(SYSLIB) if st["mesa"] else "not installed"})
+    tools.append({"name": "python3", "version": sys.version.split()[0], "ok": True, "detail": sys.executable})
+    pil = (REPO / ".venv" / "bin" / "python").exists()
+    tools.append({"name": "pillow (optional: preview GIFs)", "version": "", "ok": True,
+                  "detail": "available in .venv" if pil else "absent: GIF previews skipped"})
+    probe = CACHE / "render-probe.json"
+    if probe.is_file():
+        p = json.loads(probe.read_text())
+        tools.append({"name": "render probe", "version": p.get("renderer", ""), "ok": bool(p.get("ok")), "detail": p.get("when", "")})
+    missing = [t["name"] for t in tools if not t["ok"]]
+    res = {"kit": "godot", "ok": not missing, "tools": tools, "missing": missing}
+    if a.json:
+        print(json.dumps(res, indent=1))
+    else:
+        for t in tools:
+            print(f"{'ok ' if t['ok'] else 'MISSING'}  {t['name']:42} {t['version']:28} {t['detail']}")
+        if missing:
+            print("Run: ./gametime setup --kit godot")
+    return OK if not missing else MISSING
+
+
+def _deb_version(pkg: str) -> str:
+    for d in PINS["render_sysroot"]["debs"]:
+        if d["package"] == pkg:
+            return d["version"]
+    return ""
+
+
+def _download(url: str, dest: Path, want_sha512: str | None = None) -> None:
+    if dest.is_file() and want_sha512 and sha512(dest) == want_sha512:
+        log(f"reuse {dest.name} (sha512 ok)")
+        return
+    part = dest.with_name(dest.name + ".part")
+    log(f"download {url}")
+    r = subprocess.run(["curl", "-fL", "--retry", "3", "-C", "-", "-o", str(part), url])
+    if r.returncode != 0:
+        raise KitError(FAIL, f"download failed: {url}")
+    if want_sha512 and sha512(part) != want_sha512:
+        part.unlink()
+        raise KitError(FAIL, f"sha512 mismatch for {dest.name}; deleted")
+    part.rename(dest)
+
+
+def cmd_setup(a: argparse.Namespace) -> int:
+    DOWNLOADS.mkdir(parents=True, exist_ok=True)
+    st = installed()
+    # official SHA512-SUMS must agree with our pins
+    sums = DOWNLOADS / GV["sums_file"]
+    if not sums.is_file():
+        _download(f"{GV['base_url']}/{GV['sums_file']}", sums)
+    table = {ln.split()[1]: ln.split()[0] for ln in sums.read_text().splitlines() if len(ln.split()) == 2}
+    for part in ("editor", "templates"):
+        if table.get(GV[part]["file"]) != GV[part]["sha512"]:
+            raise KitError(FAIL, f"{GV[part]['file']}: pinned sha512 differs from official {GV['sums_file']}")
+    if not st["godot"] or not godot_version().startswith(GV["version_string_prefix"]):
+        z = DOWNLOADS / GV["editor"]["file"]
+        _download(f"{GV['base_url']}/{z.name}", z, GV["editor"]["sha512"])
+        GODOT_DIR.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(z) as zf:
+            zf.extract(GV["editor"]["member"], GODOT_DIR)
+        GODOT_BIN.chmod(0o755)
+        log(f"installed {rel(GODOT_BIN)}")
+    else:
+        log("godot: reuse")
+    if not st["templates"]:
+        t = DOWNLOADS / GV["templates"]["file"]
+        _download(f"{GV['base_url']}/{t.name}", t, GV["templates"]["sha512"])
+        TEMPLATES.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(t) as zf:
+            for m in GV["templates"]["members"]:
+                with zf.open("templates/" + m) as src, open(TEMPLATES / m, "wb") as dst:
+                    shutil.copyfileobj(src, dst)
+                if not m.endswith((".txt", ".dat")):
+                    (TEMPLATES / m).chmod(0o755)
+        log(f"installed templates into {rel(TEMPLATES)}")
+        if not a.keep_downloads:
+            t.unlink()
+            log(f"pruned {t.name} (1.3 GB); setup re-downloads it only if templates go missing")
+    else:
+        log("templates: reuse")
+    if not (st["xvfb"] and st["mesa"]) or a.force_sysroot:
+        _setup_sysroot()
+    else:
+        log("sysroot: reuse")
+    rc = _render_probe()
+    return rc
+
+
+def _setup_sysroot() -> None:
+    debs = CACHE / "debs"
+    debs.mkdir(parents=True, exist_ok=True)
+    have = {}
+    for f in debs.glob("*.deb"):
+        have[f.name] = f
+    manifest = []
+    for d in PINS["render_sysroot"]["debs"]:
+        cand = [f for n, f in have.items() if n.startswith(d["package"] + "_")]
+        match = [f for f in cand if sha256(f) == d["sha256"]]
+        if not match:
+            r = subprocess.run(["apt-get", "download", f"{d['package']}={d['version']}"], cwd=str(debs), capture_output=True, text=True)
+            if r.returncode != 0:
+                log(f"pinned {d['package']}={d['version']} unavailable ({r.stderr.strip()[:120]}); fetching current version")
+                r = subprocess.run(["apt-get", "download", d["package"]], cwd=str(debs), capture_output=True, text=True)
+                if r.returncode != 0:
+                    raise KitError(FAIL, f"apt-get download {d['package']} failed: {r.stderr.strip()[:300]}")
+            cand = sorted(debs.glob(d["package"] + "_*.deb"), key=lambda p: p.stat().st_mtime)
+            match = [f for f in cand if sha256(f) == d["sha256"]] or cand[-1:]
+        f = match[0]
+        pinned = sha256(f) == d["sha256"]
+        manifest.append({"package": d["package"], "file": f.name, "pinned": pinned})
+        subprocess.run(["dpkg", "-x", str(f), str(SYSROOT)], check=True)
+    patch = PINS["render_sysroot"]["xvfb_patch"]
+    src = SYSROOT / patch["binary"]
+    blob = bytearray(src.read_bytes())
+    find = patch["find"].encode()
+    i = blob.find(find)
+    if i < 0 or blob.find(find, i + 1) >= 0:
+        raise KitError(FAIL, "Xvfb patch anchor not found exactly once (different xserver build?)")
+    start = i + len(b"-ar2\0")
+    new = patch["replace_dir"].encode()
+    blob[start:start + 9] = new + b"\0" * (9 - len(new))
+    XVFB.write_bytes(bytes(blob))
+    XVFB.chmod(0o755)
+    XRUN.mkdir(parents=True, exist_ok=True)
+    link = XRUN / "xkbbin"
+    if link.is_symlink() or link.exists():
+        link.unlink()
+    # relative, so the link stays valid whichever checkout or worktree path ran setup
+    link.symlink_to(os.path.relpath(SYSROOT / "usr" / "bin", XRUN))
+    (SYSROOT / "manifest.json").write_text(json.dumps({"debs": manifest, "xvfb_sha256": sha256(XVFB)}, indent=1))
+    log(f"sysroot ready: {len(manifest)} debs, unpinned: {[m['package'] for m in manifest if not m['pinned']]}")
+
+
+def _render_probe() -> int:
+    """Render a 3D frame from the kit's probe project under Xvfb and check it is not blank."""
+    probe_src = KIT_DIR / "selftest" / "probe"
+    work = CACHE / "probe"
+    if work.exists():
+        shutil.rmtree(work)
+    shutil.copytree(probe_src, work)
+    code, out = run_godot(["--headless", "--path", str(work), "--import"], cwd=work, env=godot_env(), timeout=300)
+    res = {"ok": False, "when": now_iso()}
+    with Xvfb() as x:
+        code, out = run_godot(["--path", str(work), "--rendering-driver", "opengl3", "--audio-driver", "Dummy",
+                               "--", f"--probe-out={work / 'probe.png'}"], cwd=work, env=godot_env(x.display), timeout=120)
+    m = re.search(r"PROBE renderer=(.*) distinct=(\d+)", out)
+    if m:
+        res.update({"renderer": m.group(1).strip(), "distinct": int(m.group(2)), "ok": code == 0 and int(m.group(2)) >= 3})
+    else:
+        res["detail"] = out[-600:]
+    (CACHE / "render-probe.json").write_text(json.dumps(res, indent=1))
+    log(f"render probe: {'ok' if res['ok'] else 'FAILED'} {res.get('renderer', '')}")
+    return OK if res["ok"] else FAIL
+
+
+def cmd_new(a: argparse.Namespace) -> int:
+    if not SLUG_RE.match(a.slug):
+        raise KitError(USAGE, f"invalid slug {a.slug!r} (lowercase letters, digits, dashes)")
+    if a.recipe not in KIT_META["recipes"]:
+        raise KitError(USAGE, f"unknown recipe {a.recipe}; have {KIT_META['recipes']}")
+    if a.target not in [t["id"] for t in KIT_META["targets"]]:
+        raise KitError(USAGE, f"unknown target {a.target}")
+    dest = Path(os.path.abspath(a.dest))
+    if dest.exists():
+        raise KitError(USAGE, f"{dest} already exists; refusing to overwrite")
+    if KIT_DIR in dest.parents or dest == KIT_DIR:
+        raise KitError(USAGE, "destination may not be inside the kit")
+    src = KIT_DIR / "starters" / a.recipe
+    title = a.title or " ".join(w.capitalize() for w in a.slug.split("-"))
+    tmp = dest.with_name(dest.name + ".tmp-new")
+    if tmp.exists():
+        shutil.rmtree(tmp)
+    shutil.copytree(src, tmp, ignore=shutil.ignore_patterns(".godot", "build", "*.uid", "*.import"))
+    shutil.copytree(KIT_DIR / "shared" / "addons" / "gametime_test", tmp / "addons" / "gametime_test")
+    for f in ("project.godot", "export_presets.cfg", "README.md", "PLAY-ME.md"):
+        p = tmp / f
+        if p.is_file():
+            p.write_text(p.read_text().replace("__TITLE__", title.replace('"', "'")).replace("__SLUG__", a.slug))
+    gdignore(tmp / "dist", tmp / "preview", tmp / "docs", tmp / "art", tmp / "tests" / "replays")
+    rev = git_rev()
+    meta = {"contract": 1, "slug": a.slug, "title": title, "kit": "godot", "target": a.target, "recipe": a.recipe,
+            "created": dt.date.today().isoformat(),
+            "engine": {"godot": GV["version"]},
+            "starter": {"kit": "godot", "path": f"starters/{a.recipe}", "version": rev["rev"], "dirty": rev["dirty"],
+                        "update": "Starters are copied, never linked. To take a newer starter: diff platforms/godot/starters/"
+                                  f"{a.recipe} and platforms/godot/shared/addons/gametime_test against this game, port by hand, "
+                                  "re-record replays (kit record), rerun kit test."}}
+    (tmp / "game.json").write_text(json.dumps(meta, indent=1) + "\n")
+    tmp.rename(dest)
+    gens = run_generators(dest)
+    imported = False
+    if installed()["godot"]:
+        do_import(dest)
+        imported = True
+    print(json.dumps({"game": str(dest), "slug": a.slug, "recipe": a.recipe, "generated": gens, "imported": imported}))
+    if not imported:
+        log("Godot not installed yet: run ./gametime setup --kit godot, then build.")
+    return OK
+
+
+def cmd_build(a: argparse.Namespace) -> int:
+    game = game_path(a.game)
+    meta = load_game(game)
+    targets = ["linux", "windows"] if a.target == "all" else [a.target or meta["target"]]
+    run_generators(game)
+    do_import(game)
+    for t in targets:
+        info = export(game, meta, t)
+        print(f"{t}: {info['binary']} + {Path(info['pck']).name}  (pck sha256 {info['pck_sha256'][:16]}…)")
+    return OK
+
+
+def cmd_play(a: argparse.Namespace) -> int:
+    game = game_path(a.game)
+    meta = load_game(game)
+    t = a.target or meta["target"]
+    rel_bin = f"dist/{t}/{meta['slug']}" + (".x86_64" if t == "linux" else ".exe")
+    lines = [f"{meta['title']} ({meta['recipe']}, Godot {GV['version']})"]
+    if t == "linux":
+        lines += [f"  Release build: {game / rel_bin}  (+ .pck beside it; copy both to any Linux x86_64 desktop and run it)",
+                  f"  Latest build:  {game / 'build/linux' / (meta['slug'] + '.x86_64')}",
+                  f"  Editor:        open {game} in Godot {GV['version']} and press F5",
+                  f"  Here:          {GODOT_BIN} --path '{game}'   (needs a display)"]
+    else:
+        lines += [f"  Windows build: {game / rel_bin} + .pck (cross-built here, never run; copy both to Windows x86_64)"]
+    print("\n".join(lines))
+    if a.launch:
+        if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
+            raise KitError(UNSUPPORTED, "no display on this host; --launch needs DISPLAY or WAYLAND_DISPLAY")
+        subprocess.Popen([str(GODOT_BIN), "--path", str(game)], env=godot_env(None), start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        print("launched (detached)")
+    return OK
+
+
+def run_logic_tests(game: Path, out: Path) -> dict:
+    out.mkdir(parents=True, exist_ok=True)
+    jf = out / "logic.json"
+    code, text = run_godot(["--headless", "--path", str(game), "--script", "res://addons/gametime_test/logic_runner.gd",
+                            "--", f"--gt-out={jf}"], cwd=game, env=godot_env(None, out / "userdata-logic"), timeout=300,
+                           log_path=out / "logic.log")
+    try:
+        lj = json.loads(jf.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        lj = {"ok": False, "tests": [], "failed": -1}
+    errs = script_errors(text)
+    ok = code == 0 and lj.get("ok") and not errs
+    n = len(lj.get("tests", []))
+    detail = f"{n - max(lj.get('failed', 0), 0)}/{n} logic tests passed"
+    if not ok:
+        bad = [t["name"] + ": " + t["detail"] for t in lj.get("tests", []) if not t["ok"]]
+        detail = "; ".join(bad[:4] + errs[:3]) or f"runner exit {code}"
+    return {"name": "logic:unit", "ok": bool(ok), "mode": "logic", "detail": detail, "log": rel(out / "logic.log")}
+
+
+def test_game(game: Path, meta: dict, target: str, out: Path, *, only: str | None, replays: list[str] | None,
+              extra_replays: list[Path] | None = None, movie: bool = True) -> dict:
+    """The full test for one target; returns result.json content (also written to out/result.json)."""
+    require("godot")
+    out.mkdir(parents=True, exist_ok=True)
+    gdignore(game / "build")
+    commands: list[list[str]] = []
+    scenarios: list[dict] = []
+    captures: list[str] = []
+    blockers: list[str] = []
+    audio = {"checked": False, "detail": "not run"}
+    artifact = {}
+    scope = []
+    if target == "windows":
+        require("templates")
+        run_generators(game)
+        do_import(game)
+        info = export(game, meta, "windows")
+        commands.append(["platforms/godot/kit", "build", rel(game), "--target", "windows"])
+        artifact = {"path": info["binary"], "sha256": info["binary_sha256"], "bytes": info["binary_bytes"],
+                    "pck": info["pck"], "pck_sha256": info["pck_sha256"]}
+        scenarios.append({"name": "export:windows-artifact", "ok": True, "detail": "PE32+ x86_64 + GDPC pack validated"})
+        scenarios.append({"name": "run:windows", "ok": False, "unsupported": True,
+                          "detail": "cross-built, not run: no Windows runtime on this host (Wine not installed by design)"})
+        scope = ["export-only: Windows exe/pck built and header-validated; never executed"]
+        blockers.append("Windows build not run on this host")
+        res = _result(meta, game, target, commands, artifact, scenarios, scope, captures, audio, blockers)
+        (out / "result.json").write_text(json.dumps(res, indent=1) + "\n")
+        res["_exit"] = UNSUPPORTED
+        return res
+
+    run_generators(game)
+    do_import(game)
+    commands.append(["godot", "--headless", "--path", rel(game), "--import"])
+    if only in (None, "logic"):
+        s = run_logic_tests(game, out / "logic")
+        scenarios.append(s)
+        commands.append(["godot", "--headless", "--path", rel(game), "--script", "res://addons/gametime_test/logic_runner.gd"])
+        scope.append("headless logic tests (rules, content validation, asset checks)")
+    if only == "logic" or (extra_replays and not replays):
+        files = list(extra_replays or [])
+    else:
+        files = replay_files(game, replays) + list(extra_replays or [])
+    stems = [f.stem for f in files]
+    audio_replay = meta.get("audio_replay") or ("full_run" if "full_run" in stems else (stems[0] if stems else ""))
+    if only in (None, "project", "export"):
+        require("xvfb", "mesa")
+        binary = None
+        if only in (None, "export"):
+            info = export(game, meta, "linux")
+            binary = REPO / info["binary"]
+            artifact = {"path": info["binary"], "sha256": info["binary_sha256"], "bytes": info["binary_bytes"],
+                        "pck": info["pck"], "pck_sha256": info["pck_sha256"], "pck_bytes": info["pck_bytes"]}
+            commands.append(["godot", "--headless", "--path", rel(game), "--export-release", "Linux", info["binary"]])
+        with Xvfb() as x:
+            modes = ["project", "export"] if only is None else [only]
+            for mode in modes:
+                for rp in files:
+                    want_movie = movie and rp.stem == audio_replay
+                    r = run_replay(game, rp, out / mode / rp.stem, mode=mode, display=x.display, binary=binary, movie=want_movie)
+                    avi = r.pop("_avi", None)
+                    if want_movie and "audio" in r:
+                        if mode == "export" or audio.get("checked") is False:
+                            audio = dict(r["audio"])
+                            audio.pop("per_second", None)
+                            audio["source"] = f"{mode}:{rp.stem} movie (Movie Maker PCM)"
+                        if not r["audio"].get("ok"):
+                            r["ok"] = False
+                            r["detail"] += "; audio check failed: " + r["audio"]["detail"]
+                        if avi is not None and mode == "project":
+                            r["gif"] = gif_from_avi(avi, out / mode / rp.stem / "gameplay.gif")
+                            if (out / mode / rp.stem / "gameplay.gif").exists():
+                                captures.append(rel(out / mode / rp.stem / "gameplay.gif"))
+                        if not os.environ.get("GT_KEEP_MOVIE"):
+                            (out / mode / rp.stem / "movie.avi").unlink(missing_ok=True)
+                    scenarios.append(r)
+                    captures += r.get("captures", [])
+                    commands.append(([rel(binary)] if mode == "export" else ["godot", "--path", rel(game)]) +
+                                    ["--rendering-driver", "opengl3", "--fixed-fps", "60", "--", f"--gt-replay={rel(rp)}"])
+            scope.append("rendered replays under user-space Xvfb + Mesa llvmpipe (software GL), real InputEventKey injection, read-only state checks")
+            if "export" in modes:
+                scope.append("the exported Linux release binary itself was run through the replays")
+    res = _result(meta, game, target, commands, artifact, scenarios, scope, captures, audio, blockers)
+    (out / "result.json").write_text(json.dumps(res, indent=1) + "\n")
+    res["_exit"] = OK if all(s["ok"] for s in scenarios) else FAIL
+    return res
+
+
+def _result(meta: dict, game: Path, target: str, commands: list, artifact: dict, scenarios: list, scope: list,
+            captures: list, audio: dict, blockers: list) -> dict:
+    return {"contract": 1, "kit": "godot", "target": target, "recipe": meta["recipe"], "game": rel(game),
+            "paths": "relative to the repo root",
+            "source": git_rev(), "tools": {"godot": GV["version"], "xvfb": _deb_version("xvfb"), "mesa": _deb_version("libglx-mesa0")},
+            "commands": commands, "artifact": artifact,
+            "launch": f"dist/{target}/{meta['slug']}{'.x86_64' if target == 'linux' else '.exe'} (+ .pck beside it)",
+            "scenarios": [{k: v for k, v in s.items() if k not in ("final_state",)} for s in scenarios],
+            "scope": "; ".join(scope) + ". Not proven: GPU (hardware) rendering, real audio output device, gamepads.",
+            "captures": captures, "audio": audio, "blockers": blockers, "timestamp": now_iso()}
+
+
+def cmd_test(a: argparse.Namespace) -> int:
+    game = game_path(a.game)
+    meta = load_game(game)
+    target = a.target or meta["target"]
+    out = Path(os.path.abspath(a.out)) if a.out else game / "build" / "test" / target
+    if out.exists() and not a.out:
+        shutil.rmtree(out)
+    extra = [Path(os.path.abspath(p)) for p in (a.replay_file or [])]
+    res = test_game(game, meta, target, out, only=a.only, replays=a.replay, extra_replays=extra, movie=not a.no_movie)
+    _print_table(res)
+    print(f"result: {out / 'result.json'}")
+    return res["_exit"]
+
+
+def _print_table(res: dict) -> None:
+    for s in res["scenarios"]:
+        flag = "PASS" if s["ok"] else ("SKIP" if s.get("unsupported") else "FAIL")
+        print(f"{flag:4}  {s['name']:28} {s.get('detail', '')}")
+    if res["audio"].get("checked"):
+        print(f"audio {res['audio']['detail']} ({res['audio'].get('source', '')})")
+
+
+def cmd_preview(a: argparse.Namespace) -> int:
+    game = game_path(a.game)
+    meta = load_game(game)
+    stems = [f.stem for f in replay_files(game, None)]
+    name = meta.get("preview_replay") or ("full_run" if "full_run" in stems else stems[0])
+    out = game / "build" / "preview-run"
+    res = test_game(game, meta, "linux", out, only="project", replays=[name], movie=True)
+    if res["_exit"] != OK:
+        _print_table(res)
+        raise KitError(FAIL, "preview replay failed; preview/ left unchanged")
+    pv = game / "preview"
+    gdignore(pv)
+    copied = []
+    for c in res["captures"]:
+        src = REPO / c if not Path(c).is_absolute() else Path(c)
+        shutil.copy2(src, pv / src.name)
+        copied.append(rel(pv / src.name))
+    print("\n".join(copied))
+    return OK
+
+
+def cmd_release(a: argparse.Namespace) -> int:
+    game = game_path(a.game)
+    meta = load_game(game)
+    target = a.target or meta["target"]
+    if target != "linux":
+        raise KitError(UNSUPPORTED, "release is gated on running the build; only linux can be run here (windows is cross-built only)")
+    out = game / "build" / "release-gate"
+    res = test_game(game, meta, "linux", out, only=None, replays=None, movie=True)
+    _print_table(res)
+    if res["_exit"] != OK:
+        raise KitError(FAIL, "release gate failed; dist/ untouched")
+    dist = game / "dist"
+    gdignore(dist)
+    stage = dist / ".staging-linux"
+    if stage.exists():
+        shutil.rmtree(stage)
+    stage.mkdir()
+    for k in ("path", "pck"):
+        shutil.copy2(REPO / res["artifact"][k], stage / Path(res["artifact"][k]).name)
+    final = dist / "linux"
+    if final.exists():
+        shutil.rmtree(final)
+    stage.rename(final)
+    manifest = {"slug": meta["slug"], "target": "linux", "godot": GV["version"], "source": res["source"],
+                "files": {p.name: sha256(p) for p in sorted(final.iterdir())},
+                "gate": {s["name"]: s["ok"] for s in res["scenarios"]}, "audio": res["audio"].get("detail", ""),
+                "released": now_iso()}
+    (dist / "release.json").write_text(json.dumps(manifest, indent=1) + "\n")
+    print(f"released {rel(final)}")
+    return OK
+
+
+def cmd_record(a: argparse.Namespace) -> int:
+    game = game_path(a.game)
+    load_game(game)
+    plan = Path(os.path.abspath(a.plan))
+    if not plan.is_file():
+        raise KitError(USAGE, f"no plan {a.plan}")
+    dest = Path(os.path.abspath(a.output)) if a.output else game / "tests" / "replays" / (plan.stem + ".replay")
+    run_generators(game)
+    do_import(game)
+    tmp = dest.with_suffix(".recording")
+    out = game / "build" / "record" / plan.stem
+    if not a.rendered:
+        r = run_replay(game, plan, out, mode="logic", display=None, record=tmp)
+    else:
+        with Xvfb() as x:
+            r = run_replay(game, plan, out, mode="project", display=x.display, record=tmp)
+    if not r["ok"] or not tmp.is_file():
+        tmp.unlink(missing_ok=True)
+        raise KitError(FAIL, f"plan failed while recording: {r['detail']} (log {r['log']})")
+    tmp.rename(dest)
+    print(f"recorded {rel(dest)} ({r['frames']} frames, {r['checks']} checks)")
+    return OK
+
+
+def cmd_godot(a: argparse.Namespace) -> int:
+    require("godot")
+    env = godot_env(os.environ.get("DISPLAY"))
+    return subprocess.run([str(GODOT_BIN)] + a.args, env=env).returncode
+
+
+def cmd_selftest(a: argparse.Namespace) -> int:
+    from selftest_impl import selftest  # type: ignore  # noqa: E402
+    return selftest(sys.modules[__name__], a)
+
+
+# ----------------------------------------------------------------------------- main
+
+def main(argv: list[str]) -> int:
+    p = argparse.ArgumentParser(prog="platforms/godot/kit", description="Godot 4 desktop kit (gametime contract v1)")
+    sp = p.add_subparsers(dest="cmd", required=True)
+    s = sp.add_parser("doctor", help="report installed tools (never installs)")
+    s.add_argument("--json", action="store_true")
+    s = sp.add_parser("setup", help="install Godot, templates and the render sysroot into .cache/kits/godot")
+    s.add_argument("--keep-downloads", action="store_true", help="keep the 1.3 GB templates archive")
+    s.add_argument("--force-sysroot", action="store_true")
+    s = sp.add_parser("new", help="create a game from a starter")
+    s.add_argument("dest")
+    s.add_argument("--slug", required=True)
+    s.add_argument("--target", default=KIT_META["default_target"])
+    s.add_argument("--recipe", default=KIT_META["default_recipe"])
+    s.add_argument("--title")
+    for name in ("build", "play", "test", "preview", "release"):
+        s = sp.add_parser(name)
+        s.add_argument("game")
+        s.add_argument("--target", choices=["linux", "windows", "all"] if name == "build" else ["linux", "windows"])
+        if name == "test":
+            s.add_argument("--out")
+            s.add_argument("--only", choices=["logic", "project", "export"])
+            s.add_argument("--replay", action="append", help="replay name (stem); repeatable")
+            s.add_argument("--replay-file", action="append", help="extra replay file outside the game")
+            s.add_argument("--no-movie", action="store_true")
+        if name == "play":
+            s.add_argument("--launch", action="store_true")
+    s = sp.add_parser("record", help="run a plan (auto lines) and save the frame-exact replay")
+    s.add_argument("game")
+    s.add_argument("plan")
+    s.add_argument("--output")
+    s.add_argument("--rendered", action="store_true", help="record under Xvfb (slow; physics is identical headless)")
+    s = sp.add_parser("selftest")
+    s.add_argument("--scratch")
+    s.add_argument("--recipe", action="append")
+    s = sp.add_parser("godot", help="run the pinned Godot with the kit's env: kit godot -- ARGS")
+    s.add_argument("args", nargs=argparse.REMAINDER)
+    try:
+        a = p.parse_args(argv)
+    except SystemExit as e:
+        return USAGE if e.code else OK
+    if getattr(a, "args", None) and a.args[:1] == ["--"]:
+        a.args = a.args[1:]
+    sys.path.insert(0, str(KIT_DIR / "tools"))
+    try:
+        return {"doctor": cmd_doctor, "setup": cmd_setup, "new": cmd_new, "build": cmd_build, "play": cmd_play,
+                "test": cmd_test, "preview": cmd_preview, "release": cmd_release, "record": cmd_record,
+                "selftest": cmd_selftest, "godot": cmd_godot}[a.cmd](a)
+    except KitError as e:
+        log(f"godot kit: {e}")
+        return e.code
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

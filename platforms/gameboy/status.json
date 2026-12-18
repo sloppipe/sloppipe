@@ -1,0 +1,367 @@
+{
+ "contract": 1,
+ "kit": "gameboy",
+ "target": "dmg+gbc",
+ "recipe": "puzzle",
+ "game": ".cache/scratch/gameboy-selftest/my games/pocket-garden",
+ "paths": "relative to the repo root (scratch lives in the ignored .cache/)",
+ "source": {
+  "rev": "5cd6715f601f",
+  "dirty": false
+ },
+ "tools": {
+  "gbdk-2020": "4.6.0",
+  "sdcc": "4.6.2 (bundled)",
+  "pyboy": "2.9.0",
+  "mgba-libretro": "0.10.5",
+  "pillow": "13.0.0"
+ },
+ "commands": [
+  [
+   "platforms/gameboy/kit",
+   "selftest"
+  ]
+ ],
+ "artifact": {
+  "path": ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/out/pocket-garden-gbc.gbc",
+  "sha256": "624256e06a2f752273ac9ea26525a01a0b9172f2a0aac51b616adf88ca4279fc",
+  "bytes": 32768,
+  "cgb_flag": "0x80",
+  "title": "POCKET GARD"
+ },
+ "launch": "Open the .gbc (or .gb) in any GB/GBC emulator; D-pad, B undo, SELECT restart, START.",
+ "scenarios": [
+  {
+   "name": "doctor",
+   "ok": true,
+   "detail": "exit 0, missing []"
+  },
+  {
+   "name": "setup-idempotent",
+   "ok": true,
+   "detail": "second setup: exit 0, 3/3 components reused, no downloads"
+  },
+  {
+   "name": "refuse-bad-slug",
+   "ok": true,
+   "detail": "exit 2 (want 2)"
+  },
+  {
+   "name": "refuse-dotdot",
+   "ok": true,
+   "detail": "exit 2 (want 2)"
+  },
+  {
+   "name": "new",
+   "ok": true,
+   "detail": "exit 0, game.json ok, path has a space: True"
+  },
+  {
+   "name": "refuse-overwrite",
+   "ok": true,
+   "detail": "exit 2 (want 2)"
+  },
+  {
+   "name": "refuse-bad-metadata",
+   "ok": true,
+   "detail": "build with kit=genesis in game.json: exit 2 (want 2)"
+  },
+  {
+   "name": "missing-dependency",
+   "ok": true,
+   "detail": "build exit 4, doctor exit 4 with an empty tool cache (want 4)"
+  },
+  {
+   "name": "build-dmg",
+   "ok": true,
+   "detail": "exit 0, .cache/scratch/gameboy-selftest/my games/pocket-garden/build/out/pocket-garden-dmg.gb sha256 cebd3a98939e3bdfd90781012db3bec3aa33e612e7dd5b100e327277b02f4150"
+  },
+  {
+   "name": "test-dmg",
+   "ok": true,
+   "detail": "exit 0, 10/10 scenarios"
+  },
+  {
+   "name": "build-gbc",
+   "ok": true,
+   "detail": "exit 0, .cache/scratch/gameboy-selftest/my games/pocket-garden/build/out/pocket-garden-gbc.gbc sha256 624256e06a2f752273ac9ea26525a01a0b9172f2a0aac51b616adf88ca4279fc"
+  },
+  {
+   "name": "test-gbc",
+   "ok": true,
+   "detail": "exit 0, 14/14 scenarios"
+  },
+  {
+   "name": "failing-replay-exits-nonzero",
+   "ok": true,
+   "detail": "exit 1 (want 1), failing scenarios ['zz_fail.pyboy.dmg', 'zz_fail.pyboy.dmg.visual', 'zz_fail.mgba.dmg', 'zz_fail.mgba.dmg.visual']"
+  },
+  {
+   "name": "clean-rebuild-identical",
+   "ok": true,
+   "detail": "rebuilt from scratch in a different path (no spaces): dmg identical, gbc identical"
+  },
+  {
+   "name": "level-edit-rebuild-replay",
+   "ok": true,
+   "detail": "level 2 hash 0xFEE0 -> 0x8BF0, par 15 -> 15; `kit test` exit 0; ROM showed the edited map (expect level_hash) on PyBoy and mGBA; capture .cache/scratch/gameboy-selftest/level-edit/pocket-garden/build/test/gbc/edit_check.pyboy.cgb/edited_level2@3x.png"
+  }
+ ],
+ "scope": "Fresh project from the starter, built for both targets, header-checked, replayed headless on PyBoy and mGBA with read-only debug-block observation, screenshots and APU peaks; the .gbc also in DMG mode. Not covered: real hardware, SameBoy, link cable, save RAM.",
+ "captures": [
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.pyboy.dmg/title@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.pyboy.dmg/level1_start@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.pyboy.dmg/pushed@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.pyboy.dmg/level1_clear@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.pyboy.dmg/level2_start@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.pyboy.dmg/level2_stuck@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.pyboy.dmg/audio.wav",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/solve_all.pyboy.dmg/solve.gif",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/solve_all.pyboy.dmg/level2_bloom@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/solve_all.pyboy.dmg/level3_start@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/solve_all.pyboy.dmg/level3_bloom@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/solve_all.pyboy.dmg/end@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.mgba.dmg/title@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.mgba.dmg/level1_start@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.mgba.dmg/pushed@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.mgba.dmg/level1_clear@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.mgba.dmg/level2_start@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.mgba.dmg/level2_stuck@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/solve_all.mgba.dmg/solve.gif",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/solve_all.mgba.dmg/level2_bloom@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/solve_all.mgba.dmg/level3_start@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/solve_all.mgba.dmg/level3_bloom@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/solve_all.mgba.dmg/end@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.cgb/title@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.cgb/level1_start@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.cgb/pushed@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.cgb/level1_clear@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.cgb/level2_start@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.cgb/level2_stuck@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.cgb/audio.wav",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.pyboy.cgb/solve.gif",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.pyboy.cgb/level2_bloom@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.pyboy.cgb/level3_start@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.pyboy.cgb/level3_bloom@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.pyboy.cgb/end@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.mgba.cgb/title@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.mgba.cgb/level1_start@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.mgba.cgb/pushed@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.mgba.cgb/level1_clear@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.mgba.cgb/level2_start@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.mgba.cgb/level2_stuck@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.mgba.cgb/solve.gif",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.mgba.cgb/level2_bloom@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.mgba.cgb/level3_start@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.mgba.cgb/level3_bloom@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.mgba.cgb/end@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.dmg-fallback/title@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.dmg-fallback/level1_start@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.dmg-fallback/pushed@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.dmg-fallback/level1_clear@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.dmg-fallback/level2_start@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.dmg-fallback/level2_stuck@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.dmg-fallback/audio.wav",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.pyboy.dmg-fallback/solve.gif",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.pyboy.dmg-fallback/level2_bloom@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.pyboy.dmg-fallback/level3_start@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.pyboy.dmg-fallback/level3_bloom@3x.png",
+  ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.pyboy.dmg-fallback/end@3x.png"
+ ],
+ "audio": {
+  "checked": true,
+  "detail": "APU peaks checked per replay run (see per-target results)"
+ },
+ "blockers": [],
+ "targets": {
+  "dmg": {
+   "ok": true,
+   "scenarios": "10/10",
+   "artifact": {
+    "path": ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/out/pocket-garden-dmg.gb",
+    "sha256": "cebd3a98939e3bdfd90781012db3bec3aa33e612e7dd5b100e327277b02f4150",
+    "bytes": 32768,
+    "cgb_flag": "0x00",
+    "title": "POCKET GARD"
+   },
+   "result": ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/result.json",
+   "captures": [
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.pyboy.dmg/title@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.pyboy.dmg/level1_start@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.pyboy.dmg/pushed@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.pyboy.dmg/level1_clear@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.pyboy.dmg/level2_start@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.pyboy.dmg/level2_stuck@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.pyboy.dmg/audio.wav",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/solve_all.pyboy.dmg/solve.gif",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/solve_all.pyboy.dmg/level2_bloom@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/solve_all.pyboy.dmg/level3_start@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/solve_all.pyboy.dmg/level3_bloom@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/solve_all.pyboy.dmg/end@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.mgba.dmg/title@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.mgba.dmg/level1_start@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.mgba.dmg/pushed@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.mgba.dmg/level1_clear@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.mgba.dmg/level2_start@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/play.mgba.dmg/level2_stuck@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/solve_all.mgba.dmg/solve.gif",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/solve_all.mgba.dmg/level2_bloom@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/solve_all.mgba.dmg/level3_start@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/solve_all.mgba.dmg/level3_bloom@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/dmg/solve_all.mgba.dmg/end@3x.png"
+   ],
+   "scenario_results": [
+    {
+     "name": "rom-header",
+     "ok": true
+    },
+    {
+     "name": "play.pyboy.dmg",
+     "ok": true
+    },
+    {
+     "name": "play.pyboy.dmg.visual",
+     "ok": true
+    },
+    {
+     "name": "solve_all.pyboy.dmg",
+     "ok": true
+    },
+    {
+     "name": "solve_all.pyboy.dmg.visual",
+     "ok": true
+    },
+    {
+     "name": "play.mgba.dmg",
+     "ok": true
+    },
+    {
+     "name": "play.mgba.dmg.visual",
+     "ok": true
+    },
+    {
+     "name": "solve_all.mgba.dmg",
+     "ok": true
+    },
+    {
+     "name": "solve_all.mgba.dmg.visual",
+     "ok": true
+    },
+    {
+     "name": "audio",
+     "ok": true
+    }
+   ]
+  },
+  "gbc": {
+   "ok": true,
+   "scenarios": "14/14",
+   "artifact": {
+    "path": ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/out/pocket-garden-gbc.gbc",
+    "sha256": "624256e06a2f752273ac9ea26525a01a0b9172f2a0aac51b616adf88ca4279fc",
+    "bytes": 32768,
+    "cgb_flag": "0x80",
+    "title": "POCKET GARD"
+   },
+   "result": ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/result.json",
+   "captures": [
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.cgb/title@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.cgb/level1_start@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.cgb/pushed@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.cgb/level1_clear@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.cgb/level2_start@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.cgb/level2_stuck@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.cgb/audio.wav",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.pyboy.cgb/solve.gif",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.pyboy.cgb/level2_bloom@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.pyboy.cgb/level3_start@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.pyboy.cgb/level3_bloom@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.pyboy.cgb/end@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.mgba.cgb/title@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.mgba.cgb/level1_start@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.mgba.cgb/pushed@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.mgba.cgb/level1_clear@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.mgba.cgb/level2_start@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.mgba.cgb/level2_stuck@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.mgba.cgb/solve.gif",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.mgba.cgb/level2_bloom@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.mgba.cgb/level3_start@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.mgba.cgb/level3_bloom@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.mgba.cgb/end@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.dmg-fallback/title@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.dmg-fallback/level1_start@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.dmg-fallback/pushed@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.dmg-fallback/level1_clear@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.dmg-fallback/level2_start@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.dmg-fallback/level2_stuck@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/play.pyboy.dmg-fallback/audio.wav",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.pyboy.dmg-fallback/solve.gif",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.pyboy.dmg-fallback/level2_bloom@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.pyboy.dmg-fallback/level3_start@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.pyboy.dmg-fallback/level3_bloom@3x.png",
+    ".cache/scratch/gameboy-selftest/my games/pocket-garden/build/test/gbc/solve_all.pyboy.dmg-fallback/end@3x.png"
+   ],
+   "scenario_results": [
+    {
+     "name": "rom-header",
+     "ok": true
+    },
+    {
+     "name": "play.pyboy.cgb",
+     "ok": true
+    },
+    {
+     "name": "play.pyboy.cgb.visual",
+     "ok": true
+    },
+    {
+     "name": "solve_all.pyboy.cgb",
+     "ok": true
+    },
+    {
+     "name": "solve_all.pyboy.cgb.visual",
+     "ok": true
+    },
+    {
+     "name": "play.mgba.cgb",
+     "ok": true
+    },
+    {
+     "name": "play.mgba.cgb.visual",
+     "ok": true
+    },
+    {
+     "name": "solve_all.mgba.cgb",
+     "ok": true
+    },
+    {
+     "name": "solve_all.mgba.cgb.visual",
+     "ok": true
+    },
+    {
+     "name": "play.pyboy.dmg-fallback",
+     "ok": true
+    },
+    {
+     "name": "play.pyboy.dmg-fallback.visual",
+     "ok": true
+    },
+    {
+     "name": "solve_all.pyboy.dmg-fallback",
+     "ok": true
+    },
+    {
+     "name": "solve_all.pyboy.dmg-fallback.visual",
+     "ok": true
+    },
+    {
+     "name": "audio",
+     "ok": true
+    }
+   ]
+  }
+ },
+ "seconds": 43.1,
+ "ok": true,
+ "timestamp": "2026-12-18T03:31:40+00:00"
+}

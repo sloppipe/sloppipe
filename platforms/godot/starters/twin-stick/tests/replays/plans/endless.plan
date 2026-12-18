@@ -1,0 +1,26 @@
+# Losing run: seed 3 chosen on the title screen, endless mode, two waves played well, then the
+# drone flies into the spores until it falls; the results screen shows the loss.
+20 tap Down
++4 tap Down
++4 tap Right
++4 tap Right
++2 expect next_seed == 3
++4 tap Up
++4 tap Enter
+sync phase == playing within 30
++0 expect mode == endless
++0 expect seed == 3
+auto wave 3 within 4000
++0 expect picks == 2
+auto hit within 2000
++0 expect hits_taken == 1
++0 expect mult == 1
++0 expect invulnerable == true
++4 capture hit
+auto die within 3000
++0 expect phase == results
++0 expect won == false
++0 expect hp == 0
++0 expect wave >= 3
++10 capture lost
+20 end

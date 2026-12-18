@@ -1,0 +1,60 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 10,
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.agents/hooks/run.sh\"; [ -f \"$f\" ] || exit 0; exec sh \"$f\" session claude"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 10,
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.agents/hooks/run.sh\"; [ -f \"$f\" ] || exit 0; exec sh \"$f\" guard claude"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 10,
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.agents/hooks/run.sh\"; [ -f \"$f\" ] || exit 0; exec sh \"$f\" bash claude"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 20,
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.agents/hooks/run.sh\"; [ -f \"$f\" ] || exit 0; exec sh \"$f\" stop claude"
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 20,
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.agents/hooks/run.sh\"; [ -f \"$f\" ] || exit 0; exec sh \"$f\" stop claude"
+          }
+        ]
+      }
+    ]
+  }
+}

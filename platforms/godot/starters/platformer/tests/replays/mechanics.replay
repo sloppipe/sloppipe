@@ -1,0 +1,124 @@
+# Recorded by `kit record` from mechanics.plan. Frame-exact: re-record after code or content changes.
+40 press Enter
+41 release Enter
+42 expect phase == playing
+42 press Right
+98 expect air_frames == 7
+98 press Space
+99 release Space
+100 expect jumps == 0
+100 expect coyote_jumps == 0
+103 expect buffered_jumps == 1
+103 expect jumps == 1
+109 expect grounded == true
+145 expect air_frames == 6
+145 press Space
+146 release Space
+147 expect jumps == 2
+147 expect coyote_jumps == 1
+147 release Right
+159 expect grounded == true
+179 press Space
+199 expect vy > 0
+199 release Space
+209 expect land_in == 3
+209 press Space
+217 expect buffered_jumps == 2
+217 expect jumps == 4
+217 capture buffered
+219 release Space
+233 expect grounded == true
+233 press Right
+233 press Space
+257 release Right
+257 release Space
+263 press Right
+263 press Space
+275 release Space
+287 press Space
+299 release Space
+317 press Space
+323 release Right
+329 release Space
+329 press Right
+335 release Right
+341 press Left
+341 press Space
+347 release Left
+347 press Right
+359 release Space
+359 release Right
+371 press Right
+371 press Space
+383 release Space
+395 press Space
+407 release Space
+485 press Space
+491 release Space
+525 release Right
+525 expect checkpoints == 1
+525 expect cp_x == 51
+525 capture checkpoint
+531 press Left
+561 release Left
+561 press Right
+567 release Right
+567 press Space
+573 release Space
+573 press Right
+579 release Right
+591 press Left
+597 release Left
+597 press Right
+615 release Right
+615 expect deaths == 1
+615 capture died
+647 expect phase == playing
+647 expect cell_x == 51
+647 expect grounded == true
+653 capture respawned
+657 press Escape
+658 release Escape
+659 expect phase == paused
+659 capture paused
+663 press Down
+664 release Down
+667 press Down
+668 release Down
+671 press Enter
+672 release Enter
+673 expect phase == settings
+677 press Left
+678 release Left
+679 expect volume == 7
+683 press Down
+684 release Down
+687 press Enter
+688 release Enter
+689 expect shake == false
+693 press Down
+694 release Down
+697 press Enter
+698 release Enter
+699 expect reduced_motion == true
+703 press Down
+704 release Down
+707 press Enter
+708 release Enter
+709 expect colour_safe == true
+709 capture settings
+713 press Escape
+714 release Escape
+715 expect phase == paused
+719 press Escape
+720 release Escape
+721 expect phase == playing
+721 expect deaths == 1
+761 capture colour_safe
+765 press R
+766 release R
+767 expect restarts == 1
+767 expect deaths == 0
+767 expect frames <= 1
+767 expect cp_x == 3
+787 end

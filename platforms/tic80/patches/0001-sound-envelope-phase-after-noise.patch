@@ -1,0 +1,13 @@
+--- a/src/core/sound.c
++++ b/src/core/sound.c
+@@ -122,6 +122,10 @@
+ {
+     s32 period = freq2period(tic_sound_register_get_freq(reg) * ENVELOPE_FREQ_SCALE);
+ 
++    // gametime kit patch: after runNoise() the phase holds a 17-bit LFSR state, so the first
++    // peek4 below read up to 64 KB past the 16-byte waveform (garbage sample, nondeterministic).
++    data->phase %= WAVE_VALUES;
++
+     for(; data->time < ENDTIME; data->time += period, data->phase = (data->phase + 1) % WAVE_VALUES)
+     {
+         update_amp(blip, data, getAmp(reg->volume, tic_tool_peek4(reg->waveform.data, data->phase) * SHRT_MAX / MAX_VOLUME * stereo_volume / MAX_VOLUME));

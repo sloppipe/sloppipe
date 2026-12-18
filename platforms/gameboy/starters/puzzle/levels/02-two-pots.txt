@@ -1,0 +1,9 @@
+; name: TWO POTS
+; The pot by the wall can only go one way. Work out which pot goes first.
+ ########
+ #  .   #
+ # $##  #
+ #  @ $ #
+ ##   . #
+  ####  #
+     ####

@@ -1,0 +1,43 @@
+{
+  "name": "Crumbworks",
+  "days": 5,
+  "openTicks": 90,
+  "ticksPerSecond": 10,
+  "startCash": 50,
+  "rentPerDay": 18,
+  "ovenSlots": 2,
+  "ingredients": [
+    { "id": "flour", "name": "Flour", "pack": 6, "packCost": 6 },
+    { "id": "sugar", "name": "Sugar", "pack": 4, "packCost": 4 },
+    { "id": "butter", "name": "Butter", "pack": 4, "packCost": 8 }
+  ],
+  "goods": [
+    { "id": "loaf", "name": "Loaf", "uses": { "flour": 2 }, "bakeTicks": 8, "fairPrice": 6, "startPrice": 6, "weight": 5 },
+    { "id": "bun", "name": "Sugar bun", "uses": { "flour": 1, "sugar": 1 }, "bakeTicks": 5, "fairPrice": 5, "startPrice": 5, "weight": 4 },
+    { "id": "tart", "name": "Butter tart", "uses": { "flour": 1, "sugar": 1, "butter": 2 }, "bakeTicks": 12, "fairPrice": 12, "startPrice": 12, "weight": 2 }
+  ],
+  "prices": { "min": 1, "max": 30 },
+  "customers": {
+    "perDay": [ 10, 12, 14, 16, 18 ],
+    "budgetMinPct": 80,
+    "budgetMaxPct": 150,
+    "patienceTicks": 24,
+    "reputationEffect": 0.4,
+    "lastArrivalBeforeClose": 10
+  },
+  "reputation": {
+    "start": 50,
+    "min": 0,
+    "max": 100,
+    "served": 1,
+    "stockout": -4,
+    "tooPricey": -1
+  },
+  "rating": [
+    { "minProfit": 120, "stars": 3, "title": "Town favourite" },
+    { "minProfit": 50, "stars": 2, "title": "Busy little shop" },
+    { "minProfit": 0, "stars": 1, "title": "Scraping by" }
+  ],
+  "lossTitle": "Closed for good",
+  "winStars": 2
+}

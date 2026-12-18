@@ -1,0 +1,20 @@
+# Music source: tools/make_assets.py turns this into audio/theme.mod (4-channel ProTracker module,
+# played by Butano's Direct Sound backend, Maxmod). Original tune.
+# Channels: 1 lead (square), 2 arpeggio (thin square, chord tones every row), 3 bass (triangle),
+# 4 drums (kick/snare/hat). One row = `speed` ticks at 50 Hz-equivalent tempo 125 -> 0.12 s.
+# `pattern N` holds 4 bars of 16 rows. `chords` sets bass + arpeggio per bar. `lead` lists
+# NOTE:ROWS per bar (`|` separates bars, `---` is a rest). Notes: C-2 is middle C, octaves 1-3.
+speed 6
+order 0 1 0 2
+
+pattern 0
+chords Am F C G
+lead E-3:2 D-3:2 C-3:2 A-2:4 C-3:2 E-3:4 | F-3:4 E-3:2 C-3:2 A-2:4 G-2:4 | G-2:2 C-3:2 E-3:4 G-3:2 E-3:2 C-3:4 | D-3:4 B-2:2 G-2:2 D-3:6 ---:2
+
+pattern 1
+chords Am F C G
+lead A-3:4 G-3:2 E-3:2 C-3:2 E-3:2 A-3:4 | A-3:2 G-3:2 F-3:4 C-3:4 F-3:4 | E-3:2 G-3:2 C-3:2 E-3:2 G-3:8 | F-3:2 E-3:2 D-3:4 B-2:4 G-2:4
+
+pattern 2
+chords Dm Am F E
+lead F-3:4 E-3:2 D-3:2 A-2:8 | C-3:4 B-2:2 A-2:2 E-3:8 | A-2:2 C-3:2 F-3:4 E-3:2 D-3:2 C-3:4 | B-2:4 G#2:4 E-3:4 B-2:4

@@ -1,0 +1,9 @@
+{
+  "name": "gametime-ink-kit-tools",
+  "private": true,
+  "description": "Pinned tools for platforms/ink (installed by ./gametime setup --kit ink into .cache/kits/ink/prime).",
+  "dependencies": {
+    "inkjs": "2.4.0",
+    "playwright-core": "1.66.0"
+  }
+}

@@ -1,0 +1,245 @@
+{
+	"_note": "Ten campaign waves. Each spawn group: enemy, count, start (frames after the wave begins), every (frames between spawns). hp and speed scale every enemy in the wave. Endless mode replays waves 1-9 bigger and tougher after wave 10, with the boss every tenth wave.",
+	"title": "Bloomguard",
+	"boss_wave": 10,
+	"waves": [
+		{
+			"name": "First sprouts",
+			"hp": 1.0,
+			"speed": 1.0,
+			"spawns": [
+				{
+					"enemy": "mite",
+					"count": 10,
+					"start": 0,
+					"every": 20
+				}
+			]
+		},
+		{
+			"name": "Drifting pollen",
+			"hp": 1.0,
+			"speed": 1.0,
+			"spawns": [
+				{
+					"enemy": "mite",
+					"count": 10,
+					"start": 0,
+					"every": 18
+				},
+				{
+					"enemy": "wisp",
+					"count": 8,
+					"start": 60,
+					"every": 22
+				}
+			]
+		},
+		{
+			"name": "Rams",
+			"hp": 1.05,
+			"speed": 1.02,
+			"spawns": [
+				{
+					"enemy": "mite",
+					"count": 12,
+					"start": 0,
+					"every": 16
+				},
+				{
+					"enemy": "beetle",
+					"count": 4,
+					"start": 40,
+					"every": 70
+				}
+			]
+		},
+		{
+			"name": "Spitters",
+			"hp": 1.1,
+			"speed": 1.04,
+			"spawns": [
+				{
+					"enemy": "spitter",
+					"count": 4,
+					"start": 0,
+					"every": 50
+				},
+				{
+					"enemy": "wisp",
+					"count": 10,
+					"start": 30,
+					"every": 18
+				},
+				{
+					"enemy": "mite",
+					"count": 10,
+					"start": 90,
+					"every": 14
+				}
+			]
+		},
+		{
+			"name": "Puffballs",
+			"hp": 1.15,
+			"speed": 1.06,
+			"spawns": [
+				{
+					"enemy": "puff",
+					"count": 4,
+					"start": 0,
+					"every": 60
+				},
+				{
+					"enemy": "mite",
+					"count": 12,
+					"start": 20,
+					"every": 16
+				},
+				{
+					"enemy": "beetle",
+					"count": 3,
+					"start": 120,
+					"every": 70
+				}
+			]
+		},
+		{
+			"name": "Crossfire",
+			"hp": 1.25,
+			"speed": 1.08,
+			"spawns": [
+				{
+					"enemy": "spitter",
+					"count": 7,
+					"start": 0,
+					"every": 36
+				},
+				{
+					"enemy": "wisp",
+					"count": 14,
+					"start": 20,
+					"every": 15
+				},
+				{
+					"enemy": "beetle",
+					"count": 5,
+					"start": 90,
+					"every": 55
+				}
+			]
+		},
+		{
+			"name": "Stampede",
+			"hp": 1.35,
+			"speed": 1.1,
+			"spawns": [
+				{
+					"enemy": "beetle",
+					"count": 6,
+					"start": 0,
+					"every": 45
+				},
+				{
+					"enemy": "puff",
+					"count": 5,
+					"start": 30,
+					"every": 50
+				},
+				{
+					"enemy": "mite",
+					"count": 16,
+					"start": 60,
+					"every": 12
+				}
+			]
+		},
+		{
+			"name": "Overgrowth",
+			"hp": 1.45,
+			"speed": 1.12,
+			"spawns": [
+				{
+					"enemy": "spitter",
+					"count": 7,
+					"start": 0,
+					"every": 36
+				},
+				{
+					"enemy": "wisp",
+					"count": 14,
+					"start": 15,
+					"every": 14
+				},
+				{
+					"enemy": "puff",
+					"count": 5,
+					"start": 80,
+					"every": 50
+				}
+			]
+		},
+		{
+			"name": "Everything blooms",
+			"hp": 1.6,
+			"speed": 1.15,
+			"spawns": [
+				{
+					"enemy": "mite",
+					"count": 18,
+					"start": 0,
+					"every": 11
+				},
+				{
+					"enemy": "wisp",
+					"count": 12,
+					"start": 20,
+					"every": 15
+				},
+				{
+					"enemy": "beetle",
+					"count": 5,
+					"start": 50,
+					"every": 45
+				},
+				{
+					"enemy": "spitter",
+					"count": 5,
+					"start": 70,
+					"every": 45
+				},
+				{
+					"enemy": "puff",
+					"count": 5,
+					"start": 100,
+					"every": 45
+				}
+			]
+		},
+		{
+			"name": "Mother Bloom",
+			"hp": 1.0,
+			"speed": 1.0,
+			"spawns": [
+				{
+					"enemy": "bloom",
+					"count": 1,
+					"start": 0,
+					"every": 1
+				},
+				{
+					"enemy": "wisp",
+					"count": 8,
+					"start": 240,
+					"every": 50
+				},
+				{
+					"enemy": "beetle",
+					"count": 2,
+					"start": 500,
+					"every": 200
+				}
+			]
+		}
+	]
+}

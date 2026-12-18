@@ -1,0 +1,10 @@
+.git
+node_modules
+.env*
+.output
+.nitro
+.tanstack
+test-results
+screenshots-out
+deploy
+docs

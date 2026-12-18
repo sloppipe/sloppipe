@@ -1,0 +1,14 @@
+# Recorded by `kit record` from timeout.plan. Frame-exact: re-record after code or content changes.
+40 press Enter
+41 release Enter
+42 expect phase == playing
+2742 expect phase == failed
+2742 expect delivered == 0
+2742 expect time_left == 0
+2772 capture failed
+2787 press Enter
+2788 release Enter
+2789 expect phase == playing
+2789 expect time_left >= 2690
+2789 expect attempts == 2
+2799 end

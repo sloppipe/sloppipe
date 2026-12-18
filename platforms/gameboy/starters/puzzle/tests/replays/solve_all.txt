@@ -1,0 +1,33 @@
+# Solves every level with the shortest routes the level compiler wrote (build/gen/solutions.json),
+# then checks the end screen. Survives level edits: `moves @N` always replays level N's current map.
+idle busy == 0
+until scene == 0 600
+press START
+until scene == 1 120
+gif start solve 3
+moves @1
+until scene == 2 30
+expect solved == 1
+until scene == 1 200
+expect level == 2
+moves @2
+until scene == 2 30
+expect solved == 2
+wait 40
+gif stop
+shot3x level2_bloom
+until scene == 1 200
+expect level == 3
+wait 2
+shot3x level3_start
+moves @3
+until scene == 2 30
+expect solved == 3
+wait 50
+shot3x level3_bloom
+until scene == 3 200
+wait 30
+expect bumps == 0
+shot3x end
+press START
+until scene == 0 60

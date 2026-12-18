@@ -1,0 +1,11 @@
+{
+  "contract": 1,
+  "kit": "ps1",
+  "title": "PlayStation (PSn00bSDK 0.24, PCSX ReARMed HLE BIOS)",
+  "targets": [{"id": "ps1", "title": "PlayStation (NTSC-U PS-EXE)", "artifact": "exe"}],
+  "recipes": ["arcade-runner"],
+  "default_target": "ps1",
+  "default_recipe": "arcade-runner",
+  "capabilities": ["setup", "doctor", "new", "build", "play", "test", "preview", "release", "selftest"],
+  "play_note": "Load build/<slug>.exe (or dist/<slug>.exe after release) in an emulator that boots PS-EXE files without a BIOS file, e.g. RetroArch + PCSX ReARMed (BIOS: HLE) or DuckStation (fast boot). No CD image is produced."
+}

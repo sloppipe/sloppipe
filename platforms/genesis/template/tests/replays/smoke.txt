@@ -1,0 +1,20 @@
+# Smoke replay: boot -> title -> play -> presses -> back to title. Normal pad input only.
+# Run: platforms/genesis/harness/run.sh <rom> tests/replays/smoke.txt <outdir>   (fields: tests/dbgfields.txt)
+wait 120
+shot title
+expect scene == 1
+expect song == 0
+log input lock: START held across the scene change must not bounce back to the title
+hold 60 START
+expect scene == 2
+wait 10
+press A
+press A
+press A
+wait 5
+expect presses == 3
+shot play
+press START
+wait 10
+expect scene == 1
+expect song == 0

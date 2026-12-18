@@ -1,0 +1,132 @@
+# All three stock levels, the end screen, and back to a fresh game. Moth crossings are synced on
+# the moths' cells (m1x/m1y/m1dir, m2x/m2y): read-only waits, no state is ever written.
+until scene == 0 600
+wait 30
+press 1
+until scene == 1 120
+
+# --- level 1: two steps, four pushes ----------------------------------------------------------
+holdu RIGHT px == 3 60
+holdu RIGHT placed == 1 200
+until reward == 2 400
+expect cleared == 1
+press 1
+until level == 2 60
+until scene == 1 60
+expect level_hash == 0x1DD8
+
+# --- level 2: the moth flies up and down column 5 (rows 1-6) -----------------------------------
+# to (4,3), next to its path
+holdu RIGHT px == 4 60
+until busy == 0 20
+# cross row 3 while the moth is at the top: it needs ~30 frames to come back down
+until m1y == 1 300
+holdu RIGHT px == 8 60
+until busy == 0 20
+holdu UP py == 2 30
+until busy == 0 20
+# push orb 1 left across column 5 while the moth heads down, away from row 2
+until m1dir == 2 300
+until m1y == 4 300
+holdu LEFT placed == 1 200
+expect fails == 0
+shot3x level2_one
+# back across for orb 2: down to row 4, wait for the moth at the top again
+until busy == 0 20
+holdu DOWN py == 4 60
+until busy == 0 20
+holdu RIGHT px == 4 60
+until busy == 0 20
+until m1y == 1 300
+holdu RIGHT px == 8 60
+until busy == 0 20
+holdu DOWN py == 5 30
+until busy == 0 20
+# push orb 2 left along row 5 while the moth heads up, away from it
+until m1dir == 3 300
+until m1y == 2 300
+holdu LEFT placed == 2 200
+expect fails == 0
+expect scene == 3
+until reward == 2 400
+expect cleared == 2
+press 1
+until level == 3 60
+until scene == 1 60
+expect level_hash == 0x7C10
+
+# --- level 3: moth 1 in column 5, moth 2 in row 5 (cols 0-3 while the orb at (4,5) blocks it) --
+# orb A (2,2) -> lantern (0,0): push left twice from (3,2), then up twice from (0,3)
+holdu UP py == 2 30
+until busy == 0 20
+holdu LEFT px == 1 60
+until busy == 0 20
+holdu DOWN py == 3 30
+until busy == 0 20
+holdu LEFT px == 0 30
+until busy == 0 20
+holdu UP placed == 1 60
+expect fails == 0
+until busy == 0 20
+# orb B (7,3) -> lantern (9,0): along row 3, cross column 5 while moth 1 is at the bottom
+holdu DOWN py == 3 60
+until busy == 0 20
+holdu RIGHT px == 4 60
+until busy == 0 20
+until m1y == 6 400
+holdu RIGHT px == 7 60
+until busy == 0 20
+# round the wall at (7,4) via (6,4) (6,5) (7,5) (8,5), then push up column 8
+holdu LEFT px == 6 30
+until busy == 0 20
+holdu DOWN py == 5 60
+until busy == 0 20
+holdu RIGHT px == 8 60
+until busy == 0 20
+holdu UP py == 1 90
+until busy == 0 20
+holdu LEFT px == 7 30
+until busy == 0 20
+holdu UP py == 0 30
+until busy == 0 20
+holdu RIGHT placed == 2 60
+expect fails == 0
+until busy == 0 20
+wait 2
+shot3x level3_two
+# orb C (4,5) -> lantern (5,7): cross column 5 on row 1 while moth 1 is at the bottom, go down
+# column 4, then push the orb down out of moth 2's row just as moth 2 reaches column 0
+holdu DOWN py == 1 30
+until busy == 0 20
+until m1y == 6 400
+holdu LEFT px == 4 60
+until busy == 0 20
+holdu DOWN py == 4 60
+until busy == 0 20
+until m2x == 1 400
+until m2x == 0 400
+holdu DOWN py == 6 60
+until busy == 0 20
+holdu LEFT px == 3 30
+until busy == 0 20
+holdu DOWN py == 7 30
+until busy == 0 20
+holdu RIGHT placed == 3 60
+expect fails == 0
+expect scene == 3
+expect cleared == 3
+until reward == 2 600
+press 1
+until scene == 4 60
+wait 40
+expect score >= 1500
+shot3x end
+# --- back to the title and a fresh game ---------------------------------------------------------
+press 1
+until scene == 0 60
+wait 10
+press 1
+until scene == 1 120
+expect level == 1
+expect score == 0
+expect cleared == 0

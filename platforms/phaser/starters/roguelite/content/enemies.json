@@ -1,0 +1,91 @@
+{
+  "enemies": [
+    {
+      "id": "mite",
+      "name": "Rot Mite",
+      "behaviour": "chase",
+      "hp": 4,
+      "speed": 0.95,
+      "radius": 5,
+      "contact": 1,
+      "cost": 1,
+      "amber": 1,
+      "params": {}
+    },
+    {
+      "id": "spitter",
+      "name": "Spore Spitter",
+      "behaviour": "shooter",
+      "hp": 6,
+      "speed": 0.6,
+      "radius": 6,
+      "contact": 1,
+      "cost": 2,
+      "amber": 2,
+      "params": {
+        "keepAway": 95,
+        "fireEvery": 105,
+        "windup": 28,
+        "shotSpeed": 1.7
+      }
+    },
+    {
+      "id": "beetle",
+      "name": "Bark Beetle",
+      "behaviour": "charger",
+      "hp": 12,
+      "speed": 0.45,
+      "radius": 8,
+      "contact": 1,
+      "cost": 3,
+      "amber": 3,
+      "params": {
+        "sight": 160,
+        "windup": 42,
+        "chargeSpeed": 3.3,
+        "chargeTicks": 34,
+        "rest": 70
+      }
+    },
+    {
+      "id": "bloater",
+      "name": "Puffcap",
+      "behaviour": "bloater",
+      "hp": 9,
+      "speed": 0.38,
+      "radius": 8,
+      "contact": 1,
+      "cost": 2,
+      "amber": 2,
+      "params": {
+        "swell": 30,
+        "burst": 8,
+        "shotSpeed": 1.15
+      }
+    },
+    {
+      "id": "mother",
+      "name": "The Blight Mother",
+      "behaviour": "boss",
+      "hp": 360,
+      "speed": 0.42,
+      "radius": 18,
+      "contact": 1,
+      "cost": 0,
+      "amber": 50,
+      "params": {
+        "ringEvery": 150,
+        "ringWindup": 36,
+        "ring": 12,
+        "shotSpeed": 1.25,
+        "summonEvery": 330,
+        "summon": 2,
+        "chargeEvery": 260,
+        "chargeWindup": 48,
+        "chargeSpeed": 3.0,
+        "chargeTicks": 40
+      },
+      "summons": "mite"
+    }
+  ]
+}

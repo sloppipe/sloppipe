@@ -1,0 +1,26 @@
+# The level: 14 rows x 64 columns of 16x16 cells (1024 x 224 px). Edit, then `./gametime build`.
+# tools/make_assets.py turns it into the BG1 tilemap, the collision map and the object list, and
+# fails the build on a bad character, a wrong row width, too many objects or no P / F.
+# legend  .  empty (the parallax layer shows through)
+#         #  ground: drawn as grass on top, dirt below          (solid)
+#         X  stone block                                        (solid)
+#         =  wooden plank                       (one-way: land on it, jump up through it)
+#         ^  thorns                                             (hazard: costs a life)
+#         *  flower, "  grass tuft                              (decoration only)
+#         o  seed pickup (+50)   b  beetle (walks, turns at walls and edges; stomp it for +100)
+#         P  player start (exactly one)          F  goal flag (exactly one; touching it clears the level)
+# A cell with an object (o b P F) is empty for collision. Falling below row 13 costs a life.
+................................................................
+................................................................
+...............................................................X
+...............................................................X
+...............................................................X
+...............................................................X
+...............................................................X
+....................................ooo...............o........X
+............ooo.....o...............===..............o.........X
+........oo..===............oo................oo.......X........X
+..................................o*...b"............XX..oo....X
+.*P"oo*.^^."....X...b."..X....*".#########.*.^^.."*.XXX..b.F"*.X
+###########################..###################################
+###########################..###################################

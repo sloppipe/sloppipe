@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the SlopPipe committer when the app asks for a commit
+
+[Path]
+# A change made while the service runs may not trigger it again; the committer
+# goes round again for a request written during a run, the timer is the backstop.
+PathChanged=@STACK@/run/commit-request
+Unit=sloppipe-committer.service
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,42 @@
+# Harness self-test against the SGDK hello ROM (selftest/hello.bin):
+#   platforms/genesis/harness/run.sh platforms/genesis/harness/selftest/hello.bin platforms/genesis/harness/selftest/smoke.txt .cache/selftest
+# SGDK pad bits: UP 0x01 DOWN 0x02 LEFT 0x04 RIGHT 0x08 B 0x10 C 0x20 A 0x40 START 0x80
+wait 120
+shot boot
+log boot state
+peek
+expect frame > 60
+expect pad == 0
+hold 30 START
+peek
+expect pad != 0
+expect pad == 128
+shot start_held
+wait 10
+expect pad == 0
+
+log buttons one at a time (checks the libretro->Genesis mapping)
+hold 10 A
+peek
+expect pad == 64
+hold 10 B
+expect pad == 16
+hold 10 C
+expect pad == 32
+hold 10 UP
+expect pad == 1
+hold 10 DOWN
+expect pad == 2
+hold 10 LEFT
+expect pad == 4
+hold 10 RIGHT
+expect pad == 8
+hold 10 A+UP
+expect pad == 65
+press A
+press B
+press C
+wait 5
+shot after
+shot3x after
+expect pad == 0

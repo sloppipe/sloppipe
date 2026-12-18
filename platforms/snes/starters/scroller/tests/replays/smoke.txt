@@ -1,0 +1,32 @@
+# Boot to the title, start, run right and jump the first thorns. Frame-timed input plus event
+# waits (`until`). Field names: ../dbgfields.txt. Commands: platforms/snes/README.md ("Replay scripts").
+until 300 scene == 1
+wait 60
+expect scene == 1
+expect games_started == 0
+shot3x title
+press START
+until 60 scene == 2
+expect lives == 3
+expect score == 0
+expect seeds == 0
+expect seeds_total == 20
+expect beetles_alive == 3
+expect player_x == 32
+expect on_ground == 1
+until 120 player_x >= 106 RIGHT
+expect vx == 24
+expect cam_x == 0
+hold 20 RIGHT+B
+expect jumps == 1
+expect on_ground == 0
+expect player_y < 150
+until 60 on_ground == 1 RIGHT
+expect player_x > 160
+expect hits_taken == 0
+until 120 player_x >= 240 RIGHT
+expect cam_x > 100
+expect bg2_x > 25
+expect bg2_x < 40
+shot3x play
+expect lag == 0

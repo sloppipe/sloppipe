@@ -1,0 +1,23 @@
+# Debug block field names, in src/gt_debug.h order (u16 each, after the 8-byte magic GTPS1DBG).
+magic GTPS1DBG
+scene
+paused
+lane
+gems
+shields
+score
+resolved
+rows
+hits
+bumps
+sfx_last
+sfx_count
+attempts
+frames
+clears
+overs
+invuln
+course_hash
+gems_total
+lag
+best

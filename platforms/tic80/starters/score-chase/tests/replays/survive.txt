@@ -1,0 +1,26 @@
+# A full 45 s round that ends on time: difficulty climbs every 10 s (one more mine, faster mines,
+# shorter-lived sparks), the last 5 seconds tick, and the round ends with reason 1 (time).
+# `dodge` chases sparks but steers away from any mine closer than 20 px.
+until scene == 0 60
+press A
+until scene == 1 10
+expect tier == 0
+expect mines == 2
+dodge sx sy tier >= 1 700
+expect mines == 3
+dodge sx sy tier >= 2 700
+expect mines == 4
+shot3x tier2
+dodge sx sy tier >= 4 1300
+expect mines == 6
+shot3x tier4
+dodge sx sy tleft <= 240 900
+until last_sfx == 14 120
+dodge sx sy scene == 2 400
+expect reason == 1
+expect tleft == 0
+expect shields >= 1
+expect taken >= 20
+wait 50
+shot3x time_up
+expect audio.clip == 0

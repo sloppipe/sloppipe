@@ -1,0 +1,9 @@
+; name: SUN TRAP
+; Three pots, three patches, one tight corner.
+#########
+#   #   #
+# $ . $ #
+#  .@.  #
+##  $  ##
+ #     #
+ #######

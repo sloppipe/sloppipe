@@ -1,0 +1,21 @@
+{
+  "name": "Kindle",
+  "short_name": "Kindle",
+  "description": "Carry a small flame through a frozen cave and light the lantern.",
+  "theme_color": "#04060f",
+  "background_color": "#070b1c",
+  "orientation": "any",
+  "icon": {
+    "background": ["#13234a", "#04060f"],
+    "shapes": [
+      { "poly": [[0, 0], [100, 0], [100, 12], [90, 30], [82, 14], [72, 26], [64, 10], [52, 22], [42, 8], [32, 24], [22, 12], [12, 30], [0, 14]], "fill": "#9fd4ff55" },
+      { "poly": [[6, 0], [94, 0], [86, 10], [78, 6], [70, 16], [60, 4], [50, 14], [40, 4], [30, 16], [20, 6], [12, 10]], "fill": "#cfeaff99" },
+      { "rect": [0, 78, 100, 22], "fill": "#0b1530" },
+      { "glow": [50, 58, 40], "fill": "#ff9a3c88" },
+      { "poly": [[50, 22], [62, 44], [66, 58], [60, 72], [50, 77], [40, 72], [34, 58], [38, 44]], "fill": "#ff7a1a" },
+      { "poly": [[50, 36], [58, 52], [59, 63], [54, 72], [50, 74], [46, 72], [41, 63], [42, 52]], "fill": "#ffb53c" },
+      { "ellipse": [50, 64, 6, 9], "fill": "#fff2c4" }
+    ]
+  },
+  "probe": { "ready": "s.mode === 'title'", "start": { "key": "Enter" }, "playing": "s.mode === 'playing'" }
+}

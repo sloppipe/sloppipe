@@ -1,0 +1,17 @@
+; Render probe used by `kit setup`: one lit 3D frame, checked for non-blank pixels.
+config_version=5
+
+[application]
+
+config/name="gametime-render-probe"
+run/main_scene="res://probe.tscn"
+
+[display]
+
+window/size/viewport_width=320
+window/size/viewport_height=180
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

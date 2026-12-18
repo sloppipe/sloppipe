@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the SlopPipe committer periodically (catches anything the trigger missed)
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=10min
+Unit=sloppipe-committer.service
+
+[Install]
+WantedBy=timers.target

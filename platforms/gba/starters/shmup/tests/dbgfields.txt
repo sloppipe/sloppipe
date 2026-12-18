@@ -1,0 +1,23 @@
+# Debug-block fields in the order of gt::field (include/gt_debug.h). u16 each, little-endian.
+magic GTGBADBG
+scene
+frame
+wave
+wave_clears
+lives
+score
+player_x
+player_y
+invuln
+rolling
+shots_fired
+kills
+hits_taken
+dodges
+enemies_alive
+enemy_shots
+near
+games_started
+hiscore
+dying
+banner

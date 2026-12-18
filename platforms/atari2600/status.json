@@ -1,0 +1,245 @@
+{
+ "contract": 1,
+ "kit": "atari2600",
+ "target": "a2600",
+ "recipe": "dodge",
+ "game": ".cache/scratch/atari2600-selftest/my games/hailstorm",
+ "paths": "relative to the repo root (scratch lives in the ignored .cache/)",
+ "source": {
+  "rev": "58469d295394",
+  "dirty": false
+ },
+ "tools": {
+  "batari-basic": "1.8",
+  "dasm": "2.20.15-SNAPSHOT (bundled with bB 1.8)",
+  "stella-libretro": "7.0",
+  "stella2014-libretro": "3.9.3",
+  "pillow": "13.0.0"
+ },
+ "commands": [
+  [
+   "platforms/atari2600/kit",
+   "selftest"
+  ]
+ ],
+ "artifact": {
+  "path": ".cache/scratch/atari2600-selftest/my games/hailstorm/build/out/hailstorm.bin",
+  "sha256": "492244eb4e3590f091de56026bc236b6fb047d6fced7155832957060968b7d7a",
+  "bytes": 4096,
+  "rom_free": 1190,
+  "vectors": {
+   "reset": "$F000",
+   "irq": "$F000"
+  }
+ },
+ "launch": "Open the .bin in any Atari 2600 emulator (Stella, Javatari); joystick left/right, fire starts, RESET restarts, SELECT on the title picks the storm.",
+ "scenarios": [
+  {
+   "name": "doctor",
+   "ok": true,
+   "detail": "exit 0, missing []"
+  },
+  {
+   "name": "setup-idempotent",
+   "ok": true,
+   "detail": "second setup: exit 0, 4/4 components reused (batari Basic, venv, Stella 7, stella2014), no downloads"
+  },
+  {
+   "name": "refuse-bad-slug",
+   "ok": true,
+   "detail": "exit 2 (want 2)"
+  },
+  {
+   "name": "refuse-dotdot",
+   "ok": true,
+   "detail": "exit 2 (want 2)"
+  },
+  {
+   "name": "new",
+   "ok": true,
+   "detail": "exit 0, game.json ok, path has a space: True"
+  },
+  {
+   "name": "refuse-overwrite",
+   "ok": true,
+   "detail": "exit 2 (want 2)"
+  },
+  {
+   "name": "refuse-bad-metadata",
+   "ok": true,
+   "detail": "build with kit=nes in game.json: exit 2 (want 2)"
+  },
+  {
+   "name": "missing-dependency",
+   "ok": true,
+   "detail": "build exit 4, doctor exit 4 with an empty tool cache (want 4)"
+  },
+  {
+   "name": "build",
+   "ok": true,
+   "detail": "exit 0, .cache/scratch/atari2600-selftest/my games/hailstorm/build/out/hailstorm.bin 4096 bytes sha256 492244eb4e3590f091de56026bc236b6fb047d6fced7155832957060968b7d7a; reset $F000, 1190 bytes ROM free, RAM a-z 25/26"
+  },
+  {
+   "name": "rebuild-identical",
+   "ok": true,
+   "detail": "second build in place: identical sha256 492244eb4e3590f091de56026bc236b6fb047d6fced7155832957060968b7d7a"
+  },
+  {
+   "name": "test",
+   "ok": true,
+   "detail": "exit 0, 10/10 scenarios (replays on Stella 7 and stella2014)"
+  },
+  {
+   "name": "replay-deterministic",
+   "ok": true,
+   "detail": "stella: rerun digest 85d2838505de vs test 85d2838505de same; stella2014: rerun digest ee2fabb917f7 vs test ee2fabb917f7 same"
+  },
+  {
+   "name": "failing-replay-exits-nonzero",
+   "ok": true,
+   "detail": "exit 1 (want 1), failing scenarios ['zz_fail.stella', 'zz_fail.stella.visual', 'zz_fail.stella2014', 'zz_fail.stella2014.visual']"
+  },
+  {
+   "name": "rom-overflow-refused",
+   "ok": true,
+   "detail": "1400 extra bytes of code: build exit 1 (want 1), names the ROM overflow"
+  },
+  {
+   "name": "stack-variable-refused",
+   "ok": true,
+   "detail": "`dim oops = $F8`: build exit 1 (want 1), romcheck names the stack"
+  },
+  {
+   "name": "clean-rebuild-identical",
+   "ok": true,
+   "detail": "rebuilt from a clean copy in a different path (no spaces): identical sha256 492244eb4e3590f091de56026bc236b6fb047d6fced7155832957060968b7d7a"
+  },
+  {
+   "name": "source-edit-rebuild-replay",
+   "ok": true,
+   "detail": "startlives 3 -> 4: ROM sha256 492244eb4e35 -> 07fca61de450; `kit test` exit 0; on Stella 7 and stella2014 the game started with hp == 4 and a hit left 3; capture .cache/scratch/atari2600-selftest/source-edit/hailstorm/build/test/a2600/edit_check.stella/four_lives@3x.png"
+  }
+ ],
+ "scope": "Fresh project from the starter, built with batari Basic 1.8 + DASM into a 4 KiB NTSC ROM, size/vector/free-ROM/RAM-map checked, replayed headless on Stella 7.0 and stella2014 with joystick, fire and console switches, read-only RIOT RAM observation by DASM symbol, screenshots and TIA audio peaks/clipping. Not covered: real hardware, PAL/SECAM, scanline-count stability.",
+ "captures": [
+  ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella/title@3x.png",
+  ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella/storm3@3x.png",
+  ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella/play_start@3x.png",
+  ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella/dodging@3x.png",
+  ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella/hit@3x.png",
+  ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella/play.gif",
+  ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella/game_over@3x.png",
+  ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella/restart@3x.png",
+  ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella/audio.wav",
+  ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella2014/title@3x.png",
+  ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella2014/storm3@3x.png",
+  ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella2014/play_start@3x.png",
+  ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella2014/dodging@3x.png",
+  ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella2014/hit@3x.png",
+  ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella2014/play.gif",
+  ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella2014/game_over@3x.png",
+  ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella2014/restart@3x.png",
+  ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella2014/audio.wav",
+  ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/storm.stella/three_in_a_row@3x.png",
+  ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/storm.stella2014/three_in_a_row@3x.png"
+ ],
+ "audio": {
+  "checked": true,
+  "detail": "TIA peaks and clipping checked per replay run (see the test result)"
+ },
+ "blockers": [],
+ "targets": {
+  "a2600": {
+   "ok": true,
+   "scenarios": "10/10",
+   "artifact": {
+    "path": ".cache/scratch/atari2600-selftest/my games/hailstorm/build/out/hailstorm.bin",
+    "sha256": "492244eb4e3590f091de56026bc236b6fb047d6fced7155832957060968b7d7a",
+    "bytes": 4096,
+    "rom_free": 1190,
+    "vectors": {
+     "reset": "$F000",
+     "irq": "$F000"
+    }
+   },
+   "result": ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/result.json",
+   "captures": [
+    ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella/title@3x.png",
+    ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella/storm3@3x.png",
+    ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella/play_start@3x.png",
+    ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella/dodging@3x.png",
+    ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella/hit@3x.png",
+    ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella/play.gif",
+    ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella/game_over@3x.png",
+    ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella/restart@3x.png",
+    ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella/audio.wav",
+    ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella2014/title@3x.png",
+    ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella2014/storm3@3x.png",
+    ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella2014/play_start@3x.png",
+    ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella2014/dodging@3x.png",
+    ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella2014/hit@3x.png",
+    ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella2014/play.gif",
+    ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella2014/game_over@3x.png",
+    ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella2014/restart@3x.png",
+    ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/play.stella2014/audio.wav",
+    ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/storm.stella/three_in_a_row@3x.png",
+    ".cache/scratch/atari2600-selftest/my games/hailstorm/build/test/a2600/storm.stella2014/three_in_a_row@3x.png"
+   ],
+   "budget": {
+    "bytes": 4096,
+    "size": 4096,
+    "free": 1190,
+    "sha256": "492244eb4e3590f091de56026bc236b6fb047d6fced7155832957060968b7d7a",
+    "vectors": {
+     "reset": "$F000",
+     "irq": "$F000"
+    }
+   },
+   "scenario_results": [
+    {
+     "name": "rom-check",
+     "ok": true
+    },
+    {
+     "name": "play.stella",
+     "ok": true
+    },
+    {
+     "name": "play.stella.visual",
+     "ok": true
+    },
+    {
+     "name": "play.stella2014",
+     "ok": true
+    },
+    {
+     "name": "play.stella2014.visual",
+     "ok": true
+    },
+    {
+     "name": "storm.stella",
+     "ok": true
+    },
+    {
+     "name": "storm.stella.visual",
+     "ok": true
+    },
+    {
+     "name": "storm.stella2014",
+     "ok": true
+    },
+    {
+     "name": "storm.stella2014.visual",
+     "ok": true
+    },
+    {
+     "name": "audio",
+     "ok": true
+    }
+   ]
+  }
+ },
+ "seconds": 50.4,
+ "ok": true,
+ "timestamp": "2026-12-18T10:21:16+00:00"
+}

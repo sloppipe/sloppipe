@@ -1,0 +1,14 @@
+{
+  "contract": 1,
+  "kit": "godot",
+  "title": "Godot 4.8 desktop (2D + 3D, typed GDScript)",
+  "targets": [
+    {"id": "linux", "title": "Linux x86_64 desktop (exported, run under Xvfb + Mesa llvmpipe)", "artifact": "binary+pck"},
+    {"id": "windows", "title": "Windows x86_64 desktop (cross-built, not run)", "artifact": "exe+pck"}
+  ],
+  "recipes": ["topdown-delivery", "racer-3d", "platformer", "twin-stick"],
+  "default_target": "linux",
+  "default_recipe": "topdown-delivery",
+  "capabilities": ["setup", "doctor", "new", "build", "play", "test", "preview", "release", "selftest"],
+  "play_note": "Copy dist/linux/ (the .x86_64 and its .pck) to any Linux x86_64 desktop and run the .x86_64; or open the game folder in the Godot 4.8 editor and press F5. Windows: dist/windows/<slug>.exe + .pck (cross-built, not run here)."
+}

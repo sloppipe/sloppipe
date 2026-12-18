@@ -1,0 +1,1615 @@
+{
+  "contract": 1,
+  "kit": "phaser",
+  "target": "web",
+  "recipe": "platformer",
+  "game": ".cache/scratch/phaser-selftest/with space/kindle-selftest",
+  "paths": "relative to the repo root (absolute when outside it)",
+  "source": {
+    "rev": "73242ff3004bcac9af64becb296d75b54e6925a3",
+    "dirty": false
+  },
+  "tools": {
+    "node": "24.21.0",
+    "chromium": "chromium_headless_shell-1259",
+    "phaser": "4.3.0",
+    "vite": "8.4.4",
+    "vitest": "5.1.2",
+    "typescript": "7.0.2",
+    "@playwright/test": "1.66.0"
+  },
+  "commands": [
+    [
+      "platforms/phaser/kit",
+      "new",
+      ".cache/scratch/phaser-selftest/with space/kindle-selftest",
+      "--slug",
+      "kindle-selftest",
+      "--target",
+      "web",
+      "--recipe",
+      "platformer"
+    ],
+    [
+      "platforms/phaser/kit",
+      "test",
+      ".cache/scratch/phaser-selftest/with space/kindle-selftest",
+      "--target",
+      "web",
+      "--out",
+      ".cache/scratch/phaser-selftest/run-a"
+    ],
+    [
+      "platforms/phaser/kit",
+      "test",
+      ".cache/scratch/phaser-selftest/copy-b/kindle-selftest",
+      "--target",
+      "web",
+      "--out",
+      ".cache/scratch/phaser-selftest/run-b-level-edit"
+    ],
+    [
+      "platforms/phaser/kit",
+      "new",
+      ".cache/scratch/phaser-selftest/with space/pulse-selftest",
+      "--slug",
+      "pulse-selftest",
+      "--target",
+      "web",
+      "--recipe",
+      "rhythm"
+    ],
+    [
+      "platforms/phaser/kit",
+      "test",
+      ".cache/scratch/phaser-selftest/with space/pulse-selftest",
+      "--target",
+      "web",
+      "--out",
+      ".cache/scratch/phaser-selftest/run-rhythm"
+    ],
+    [
+      "platforms/phaser/kit",
+      "test",
+      ".cache/scratch/phaser-selftest/copy-b/pulse-selftest",
+      "--target",
+      "web",
+      "--out",
+      ".cache/scratch/phaser-selftest/run-rhythm-edit"
+    ],
+    [
+      "platforms/phaser/kit",
+      "new",
+      ".cache/scratch/phaser-selftest/with space/crumbs-selftest",
+      "--slug",
+      "crumbs-selftest",
+      "--target",
+      "web",
+      "--recipe",
+      "management"
+    ],
+    [
+      "platforms/phaser/kit",
+      "test",
+      ".cache/scratch/phaser-selftest/with space/crumbs-selftest",
+      "--target",
+      "web",
+      "--out",
+      ".cache/scratch/phaser-selftest/run-management"
+    ],
+    [
+      "platforms/phaser/kit",
+      "test",
+      ".cache/scratch/phaser-selftest/copy-b/crumbs-selftest",
+      "--target",
+      "web",
+      "--out",
+      ".cache/scratch/phaser-selftest/run-management-edit"
+    ],
+    [
+      "platforms/phaser/kit",
+      "new",
+      ".cache/scratch/phaser-selftest/with space/rootdeep-selftest",
+      "--slug",
+      "rootdeep-selftest",
+      "--target",
+      "web",
+      "--recipe",
+      "roguelite"
+    ],
+    [
+      "platforms/phaser/kit",
+      "test",
+      ".cache/scratch/phaser-selftest/with space/rootdeep-selftest",
+      "--target",
+      "web",
+      "--out",
+      ".cache/scratch/phaser-selftest/run-roguelite"
+    ],
+    [
+      "platforms/phaser/kit",
+      "test",
+      ".cache/scratch/phaser-selftest/copy-b/rootdeep-selftest",
+      "--target",
+      "web",
+      "--out",
+      ".cache/scratch/phaser-selftest/run-roguelite-edit"
+    ],
+    [
+      "platforms/phaser/kit",
+      "new",
+      ".cache/scratch/phaser-selftest/with space/tidewright-selftest",
+      "--slug",
+      "tidewright-selftest",
+      "--target",
+      "web",
+      "--recipe",
+      "deckbuilder"
+    ],
+    [
+      "platforms/phaser/kit",
+      "test",
+      ".cache/scratch/phaser-selftest/with space/tidewright-selftest",
+      "--target",
+      "web",
+      "--out",
+      ".cache/scratch/phaser-selftest/run-deckbuilder"
+    ],
+    [
+      "platforms/phaser/kit",
+      "test",
+      ".cache/scratch/phaser-selftest/copy-b/tidewright-selftest",
+      "--target",
+      "web",
+      "--out",
+      ".cache/scratch/phaser-selftest/run-deckbuilder-edit"
+    ],
+    [
+      "platforms/phaser/kit",
+      "new",
+      ".cache/scratch/phaser-selftest/with space/lumenfold-selftest",
+      "--slug",
+      "lumenfold-selftest",
+      "--target",
+      "web",
+      "--recipe",
+      "idle"
+    ],
+    [
+      "platforms/phaser/kit",
+      "test",
+      ".cache/scratch/phaser-selftest/with space/lumenfold-selftest",
+      "--target",
+      "web",
+      "--out",
+      ".cache/scratch/phaser-selftest/run-idle"
+    ],
+    [
+      "platforms/phaser/kit",
+      "test",
+      ".cache/scratch/phaser-selftest/copy-b/lumenfold-selftest",
+      "--target",
+      "web",
+      "--out",
+      ".cache/scratch/phaser-selftest/run-idle-edit"
+    ]
+  ],
+  "artifact": {
+    "path": ".cache/scratch/phaser-selftest/with space/kindle-selftest/dist",
+    "sha256": "a843bca1a7d30963cd5e3d40ff95fd7f2f79f1dd6829d2523909c7256a34d68e",
+    "bytes": 1690209,
+    "hash_of": "sorted 'path sha256' manifest of dist/"
+  },
+  "launch": "platforms/phaser/kit serve .cache/scratch/phaser-selftest/with space/kindle-selftest, then open http://127.0.0.1:4173/ (or ./gametime play <slug> for all options)",
+  "scenarios": [
+    {
+      "name": "new (path with a space)",
+      "ok": true,
+      "detail": "game.json written"
+    },
+    {
+      "name": "new refuses overwrite",
+      "ok": true,
+      "detail": "exit 2"
+    },
+    {
+      "name": "new rejects bad slug",
+      "ok": true,
+      "detail": "exit 2"
+    },
+    {
+      "name": "new rejects unknown recipe",
+      "ok": true,
+      "detail": "exit 2"
+    },
+    {
+      "name": "test (desktop + phone)",
+      "ok": true,
+      "detail": "15/15 scenarios"
+    },
+    {
+      "name": "clean rebuild is byte-identical",
+      "ok": true,
+      "detail": "dist manifest a843bca1a7d3 vs a843bca1a7d3"
+    },
+    {
+      "name": "fresh copy at another path builds the same bytes",
+      "ok": true,
+      "detail": "dist manifest a843bca1a7d3 vs a843bca1a7d3"
+    },
+    {
+      "name": "level edit (extra spark) -> rebuild -> replay collects it",
+      "ok": true,
+      "detail": "level had 17 sparks; after the edit the build has 18 and the run collected 15, including the new #9: True"
+    },
+    {
+      "name": "invalid level fails the build",
+      "ok": true,
+      "detail": "rc=1, message names the problem"
+    },
+    {
+      "name": "deliberately failing assertion exits nonzero",
+      "ok": true,
+      "detail": "kit test exit 1; failed: desktop: negative @desktop: the lantern lights with no input (must fail)"
+    },
+    {
+      "name": "rhythm: new",
+      "ok": true,
+      "detail": "game.json recipe rhythm"
+    },
+    {
+      "name": "rhythm: test (desktop + phone)",
+      "ok": true,
+      "detail": "15/15 scenarios"
+    },
+    {
+      "name": "rhythm: clean rebuild is byte-identical",
+      "ok": true,
+      "detail": "dist manifest bfb8b11732a9 vs bfb8b11732a9"
+    },
+    {
+      "name": "rhythm: fresh copy at another path builds the same bytes",
+      "ok": true,
+      "detail": "dist manifest bfb8b11732a9 vs bfb8b11732a9"
+    },
+    {
+      "name": "rhythm: chart edit (extra note) -> rebuild -> the run plays it",
+      "ok": true,
+      "detail": "chart had 109 notes; after the edit the build has 110 and new note #21 was judged P"
+    },
+    {
+      "name": "rhythm: invalid content fails the build",
+      "ok": true,
+      "detail": "rc=1, message names the problem"
+    },
+    {
+      "name": "management: new",
+      "ok": true,
+      "detail": "game.json recipe management"
+    },
+    {
+      "name": "management: test (desktop + phone)",
+      "ok": true,
+      "detail": "14/14 scenarios"
+    },
+    {
+      "name": "management: clean rebuild is byte-identical",
+      "ok": true,
+      "detail": "dist manifest de2455eb833a vs de2455eb833a"
+    },
+    {
+      "name": "management: fresh copy at another path builds the same bytes",
+      "ok": true,
+      "detail": "dist manifest de2455eb833a vs de2455eb833a"
+    },
+    {
+      "name": "management: economy edit (a start price) -> rebuild -> the run opens with it",
+      "ok": true,
+      "detail": "loaf startPrice 6 -> 7; the browser run opened with 7 and finished Busy little shop"
+    },
+    {
+      "name": "management: invalid content fails the build",
+      "ok": true,
+      "detail": "rc=1, message names the problem"
+    },
+    {
+      "name": "roguelite: new",
+      "ok": true,
+      "detail": "game.json recipe roguelite"
+    },
+    {
+      "name": "roguelite: test (desktop + phone)",
+      "ok": true,
+      "detail": "18/18 scenarios"
+    },
+    {
+      "name": "roguelite: clean rebuild is byte-identical",
+      "ok": true,
+      "detail": "dist manifest eba346558ef8 vs eba346558ef8"
+    },
+    {
+      "name": "roguelite: fresh copy at another path builds the same bytes",
+      "ok": true,
+      "detail": "dist manifest eba346558ef8 vs eba346558ef8"
+    },
+    {
+      "name": "roguelite: content edit (starting hearts) -> rebuild -> the run starts with it",
+      "ok": true,
+      "detail": "player hp 5 -> 6; the browser run started with 6 hearts and ended won"
+    },
+    {
+      "name": "roguelite: invalid content fails the build",
+      "ok": true,
+      "detail": "rc=1, message names the problem"
+    },
+    {
+      "name": "deckbuilder: new",
+      "ok": true,
+      "detail": "game.json recipe deckbuilder"
+    },
+    {
+      "name": "deckbuilder: test (desktop + phone)",
+      "ok": true,
+      "detail": "16/16 scenarios"
+    },
+    {
+      "name": "deckbuilder: clean rebuild is byte-identical",
+      "ok": true,
+      "detail": "dist manifest 8168c6645a27 vs 8168c6645a27"
+    },
+    {
+      "name": "deckbuilder: fresh copy at another path builds the same bytes",
+      "ok": true,
+      "detail": "dist manifest 8168c6645a27 vs 8168c6645a27"
+    },
+    {
+      "name": "deckbuilder: content edit (starting HP) -> rebuild -> the run starts with it",
+      "ok": true,
+      "detail": "player hp 80 -> 81; the browser run started with 81 HP and ended won"
+    },
+    {
+      "name": "deckbuilder: invalid content fails the build",
+      "ok": true,
+      "detail": "rc=1, message names the problem"
+    },
+    {
+      "name": "idle: new",
+      "ok": true,
+      "detail": "game.json recipe idle"
+    },
+    {
+      "name": "idle: test (desktop + phone)",
+      "ok": true,
+      "detail": "19/19 scenarios"
+    },
+    {
+      "name": "idle: clean rebuild is byte-identical",
+      "ok": true,
+      "detail": "dist manifest 921b2cf8e262 vs 921b2cf8e262"
+    },
+    {
+      "name": "idle: fresh copy at another path builds the same bytes",
+      "ok": true,
+      "detail": "dist manifest 921b2cf8e262 vs 921b2cf8e262"
+    },
+    {
+      "name": "idle: content edit (glow per tap) -> rebuild -> the first tap gathers it",
+      "ok": true,
+      "detail": "tap 1 -> 2; the browser's first tap gathered 2; the run reached the finale: True"
+    },
+    {
+      "name": "idle: invalid content fails the build",
+      "ok": true,
+      "detail": "rc=1, message names the problem"
+    },
+    {
+      "name": "platformer: installable (manifest valid, icon sizes, precache = build files, offline reload plays)",
+      "ok": true,
+      "detail": "manifest standalone, start_url/scope ./, 3 icons at their declared sizes + apple-touch-icon 180, sw.js precaches all 8 files (version bb80d6d7ff82e4ef = hash of"
+    },
+    {
+      "name": "rhythm: installable (manifest valid, icon sizes, precache = build files, offline reload plays)",
+      "ok": true,
+      "detail": "manifest standalone, start_url/scope ./, 3 icons at their declared sizes + apple-touch-icon 180, sw.js precaches all 8 files (version 499b6671d7afdae4 = hash of"
+    },
+    {
+      "name": "management: installable (manifest valid, icon sizes, precache = build files, offline reload plays)",
+      "ok": true,
+      "detail": "manifest standalone, start_url/scope ./, 3 icons at their declared sizes + apple-touch-icon 180, sw.js precaches all 8 files (version 7c3563435d80613e = hash of"
+    },
+    {
+      "name": "roguelite: installable (manifest valid, icon sizes, precache = build files, offline reload plays)",
+      "ok": true,
+      "detail": "manifest standalone, start_url/scope ./, 3 icons at their declared sizes + apple-touch-icon 180, sw.js precaches all 8 files (version 59a595fa42168b0b = hash of"
+    },
+    {
+      "name": "deckbuilder: installable (manifest valid, icon sizes, precache = build files, offline reload plays)",
+      "ok": true,
+      "detail": "manifest standalone, start_url/scope ./, 3 icons at their declared sizes + apple-touch-icon 180, sw.js precaches all 8 files (version b9ca74b347cc16c1 = hash of"
+    },
+    {
+      "name": "idle: installable (manifest valid, icon sizes, precache = build files, offline reload plays)",
+      "ok": true,
+      "detail": "manifest standalone, start_url/scope ./, 3 icons at their declared sizes + apple-touch-icon 180, sw.js precaches all 8 files (version 19bc7197ab3a948c = hash of"
+    },
+    {
+      "name": "shared PWA files identical in every starter",
+      "ok": true,
+      "detail": "3 files x 6 starters"
+    },
+    {
+      "name": "platformer: audio check ran (offline render, no clipping)",
+      "ok": true,
+      "detail": "offline render of 7 effects: peak 0.06-0.27, 0 clipped samples; live playback counted via state.audio"
+    },
+    {
+      "name": "rhythm: audio check ran (offline render, no clipping)",
+      "ok": true,
+      "detail": "offline render of 10 effects: peak 0.08-0.32, 0 clipped samples; live playback counted via state.audio"
+    },
+    {
+      "name": "management: audio check ran (offline render, no clipping)",
+      "ok": true,
+      "detail": "offline render of 12 effects: peak 0.06-0.24, 0 clipped samples; live playback counted via state.audio"
+    },
+    {
+      "name": "roguelite: audio check ran (offline render, no clipping)",
+      "ok": true,
+      "detail": "offline render of 17 effects: peak 0.07-0.20, 0 clipped samples; live playback counted via state.audio"
+    },
+    {
+      "name": "deckbuilder: audio check ran (offline render, no clipping)",
+      "ok": true,
+      "detail": "offline render of 19 effects: peak 0.08-0.62, 0 clipped samples; live playback counted via state.audio"
+    },
+    {
+      "name": "idle: audio check ran (offline render, no clipping)",
+      "ok": true,
+      "detail": "offline render of 11 effects: peak 0.07-0.24, 0 clipped samples; live playback counted via state.audio"
+    },
+    {
+      "name": "build (typecheck + level validation + vite build)",
+      "ok": true,
+      "detail": "rc=0, log .cache/scratch/phaser-selftest/run-a/test.log"
+    },
+    {
+      "name": "bundle",
+      "ok": true,
+      "detail": "9 files, 1690209 bytes, 4 local refs resolved, relative base"
+    },
+    {
+      "name": "installable build (manifest, icons, service worker precache = dist files)",
+      "ok": true,
+      "detail": "manifest standalone, start_url/scope ./, 3 icons at their declared sizes + apple-touch-icon 180, sw.js precaches all 8 files (version bb80d6d7ff82e4ef = hash of the file list)"
+    },
+    {
+      "name": "logic tests (vitest: jump arc, coyote, buffer, collision, hazards, scoring, clear, determinism, level parser)",
+      "ok": true,
+      "detail": "40/40 logic tests passed"
+    },
+    {
+      "name": "browser server",
+      "ok": true,
+      "detail": "served dist/ at http://127.0.0.1:36189/, stopped by PID 252663"
+    },
+    {
+      "name": "desktop: desktop keyboard @desktop > title, jump, hazard death, retry, collect, clear, then restart",
+      "ok": true,
+      "detail": "23.0s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-a/captures/desktop-clear.png"
+    },
+    {
+      "name": "desktop: desktop keyboard @desktop > pause freezes the game; restart resets the run",
+      "ok": true,
+      "detail": "6.5s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-a/captures/desktop-paused.png"
+    },
+    {
+      "name": "desktop: desktop keyboard @desktop > sound effects are audible and do not clip",
+      "ok": true,
+      "detail": "1.2s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "phone: phone touch @phone > touch buttons move, jump, pause, restart and score",
+      "ok": true,
+      "detail": "11.1s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-a/captures/phone-touch-score.png"
+    },
+    {
+      "name": "phone: phone touch @phone > phone viewport plays through to the clear (keyboard-driven autoplayer)",
+      "ok": true,
+      "detail": "18.3s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-a/captures/phone-clear.png"
+    },
+    {
+      "name": "phone: phone touch @phone > landscape phone keeps the whole game visible",
+      "ok": true,
+      "detail": "2.4s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-a/captures/phone-landscape.png"
+    },
+    {
+      "name": "desktop: installable web build @desktop > secure context: the worker controls the page, manifest and icons pass, offline reload plays, an update keeps the save",
+      "ok": true,
+      "detail": "6.4s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "desktop: installable web build @desktop > Studio play frame (sandboxed, no same-origin): plays, registers nothing, says nothing",
+      "ok": true,
+      "detail": "4.2s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "desktop: installable web build @desktop > plain http on a LAN address (not a secure context): plays, no worker, no manifest, says nothing",
+      "ok": true,
+      "detail": "3.5s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "desktop: installable web build @desktop > file:// (where the browser allows file modules): plays, no worker, says nothing",
+      "ok": true,
+      "detail": "3.1s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "rhythm: build (typecheck + chart validation + vite build)",
+      "ok": true,
+      "detail": "rc=0, log .cache/scratch/phaser-selftest/run-rhythm/test.log"
+    },
+    {
+      "name": "rhythm: bundle",
+      "ok": true,
+      "detail": "9 files, 1711345 bytes, 4 local refs resolved, relative base"
+    },
+    {
+      "name": "rhythm: installable build (manifest, icons, service worker precache = dist files)",
+      "ok": true,
+      "detail": "manifest standalone, start_url/scope ./, 3 icons at their declared sizes + apple-touch-icon 180, sw.js precaches all 8 files (version 499b6671d7afdae4 = hash of the file list)"
+    },
+    {
+      "name": "rhythm: logic tests (vitest: judgement windows at exact boundaries, nearest-note press, expiry, combo and score, fail, grades, determinism, calibration, audio clock mapping, chart parser)",
+      "ok": true,
+      "detail": "39/39 logic tests passed"
+    },
+    {
+      "name": "rhythm: browser server",
+      "ok": true,
+      "detail": "served dist/ at http://127.0.0.1:44163/, stopped by PID 295531"
+    },
+    {
+      "name": "rhythm: desktop: desktop keyboard @desktop > title, full song with PERFECTs and one deliberate MISS, results grade, retry",
+      "ok": true,
+      "detail": "49.3s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-rhythm/captures/desktop-results.png"
+    },
+    {
+      "name": "rhythm: desktop: desktop keyboard @desktop > silence empties the fail meter; retry, pause freezes the song clock, quit",
+      "ok": true,
+      "detail": "10.9s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-rhythm/captures/desktop-paused.png"
+    },
+    {
+      "name": "rhythm: desktop: desktop keyboard @desktop > calibration: taps after each click suggest a late offset; offsets persist",
+      "ok": true,
+      "detail": "7.1s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-rhythm/captures/desktop-calibrate.png"
+    },
+    {
+      "name": "rhythm: desktop: desktop keyboard @desktop > sound: effects and the whole song render offline, audible, unclipped, no stuck tones",
+      "ok": true,
+      "detail": "3.3s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "rhythm: phone: phone touch @phone > touch lane pads play the whole song at phone size",
+      "ok": true,
+      "detail": "52.4s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-rhythm/captures/phone-results.png"
+    },
+    {
+      "name": "rhythm: phone: phone touch @phone > landscape phone keeps the game and all four pads visible",
+      "ok": true,
+      "detail": "3.6s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-rhythm/captures/phone-landscape.png"
+    },
+    {
+      "name": "rhythm: desktop: installable web build @desktop > secure context: the worker controls the page, manifest and icons pass, offline reload plays, an update keeps the save",
+      "ok": true,
+      "detail": "6.2s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "rhythm: desktop: installable web build @desktop > Studio play frame (sandboxed, no same-origin): plays, registers nothing, says nothing",
+      "ok": true,
+      "detail": "3.7s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "rhythm: desktop: installable web build @desktop > plain http on a LAN address (not a secure context): plays, no worker, no manifest, says nothing",
+      "ok": true,
+      "detail": "2.8s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "rhythm: desktop: installable web build @desktop > file:// (where the browser allows file modules): plays, no worker, says nothing",
+      "ok": true,
+      "detail": "2.1s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "management: build (typecheck + economy validation + vite build)",
+      "ok": true,
+      "detail": "rc=0, log .cache/scratch/phaser-selftest/run-management/test.log"
+    },
+    {
+      "name": "management: bundle",
+      "ok": true,
+      "detail": "9 files, 1658111 bytes, 4 local refs resolved, relative base"
+    },
+    {
+      "name": "management: installable build (manifest, icons, service worker precache = dist files)",
+      "ok": true,
+      "detail": "manifest standalone, start_url/scope ./, 3 icons at their declared sizes + apple-touch-icon 180, sw.js precaches all 8 files (version 7c3563435d80613e = hash of the file list)"
+    },
+    {
+      "name": "management: logic tests (vitest: money and stock conservation from the event ledger, determinism, save/load round trip and refusals, balance won and lost by simulated strategies, shop rules, time controls, economy validation)",
+      "ok": true,
+      "detail": "35/35 logic tests passed"
+    },
+    {
+      "name": "management: browser server",
+      "ok": true,
+      "detail": "served dist/ at http://127.0.0.1:38773/, stopped by PID 339142"
+    },
+    {
+      "name": "management: desktop: desktop mouse @desktop > title, days with real clicks, pause, 2x, save, reload, load, rating, play again",
+      "ok": true,
+      "detail": "54.6s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-management/captures/desktop-result.png"
+    },
+    {
+      "name": "management: desktop: desktop mouse @desktop > an idle shop goes bankrupt; a new game recovers",
+      "ok": true,
+      "detail": "16.4s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-management/captures/desktop-bankrupt.png"
+    },
+    {
+      "name": "management: desktop: desktop mouse @desktop > sound effects are audible and do not clip",
+      "ok": true,
+      "detail": "0.8s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "management: phone: phone touch @phone > a full run with taps at phone size: shop on top, panel below",
+      "ok": true,
+      "detail": "54.0s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-management/captures/phone-result.png"
+    },
+    {
+      "name": "management: phone: phone touch @phone > landscape phone keeps the shop and the panel side by side",
+      "ok": true,
+      "detail": "2.1s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-management/captures/phone-landscape.png"
+    },
+    {
+      "name": "management: desktop: installable web build @desktop > secure context: the worker controls the page, manifest and icons pass, offline reload plays, an update keeps the save",
+      "ok": true,
+      "detail": "5.3s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "management: desktop: installable web build @desktop > Studio play frame (sandboxed, no same-origin): plays, registers nothing, says nothing",
+      "ok": true,
+      "detail": "2.8s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "management: desktop: installable web build @desktop > plain http on a LAN address (not a secure context): plays, no worker, no manifest, says nothing",
+      "ok": true,
+      "detail": "2.4s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "management: desktop: installable web build @desktop > file:// (where the browser allows file modules): plays, no worker, says nothing",
+      "ok": true,
+      "detail": "2.0s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "roguelite: build (typecheck + content validation + vite build)",
+      "ok": true,
+      "detail": "rc=0, log .cache/scratch/phaser-selftest/run-roguelite/test.log"
+    },
+    {
+      "name": "roguelite: bundle",
+      "ok": true,
+      "detail": "9 files, 1695468 bytes, 4 local refs resolved, relative base"
+    },
+    {
+      "name": "roguelite: installable build (manifest, icons, service worker precache = dist files)",
+      "ok": true,
+      "detail": "manifest standalone, start_url/scope ./, 3 icons at their declared sizes + apple-touch-icon 180, sw.js precaches all 8 files (version 59a595fa42168b0b = hash of the file list)"
+    },
+    {
+      "name": "roguelite: logic tests (vitest: generation reproducible per seed, every room reachable, spawns, upgrades apply and combine, meta unlocks and profile, permadeath, boss reachable, full winning and losing runs from fixed seeds, balance over many seeds, content validation)",
+      "ok": true,
+      "detail": "23/23 logic tests passed"
+    },
+    {
+      "name": "roguelite: browser server",
+      "ok": true,
+      "detail": "served dist/ at http://127.0.0.1:40079/, stopped by PID 387859"
+    },
+    {
+      "name": "roguelite: desktop: desktop keyboard @desktop > title, tutorial, a won short run, summary, unlock bought and kept after reload",
+      "ok": true,
+      "detail": "82.6s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-roguelite/captures/desktop-roots.png"
+    },
+    {
+      "name": "roguelite: desktop: desktop keyboard @desktop > a losing run: permadeath, the cause on the summary, amber banked, the same seed again",
+      "ok": true,
+      "detail": "10.9s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-roguelite/captures/desktop-dead.png"
+    },
+    {
+      "name": "roguelite: desktop: desktop keyboard @desktop > pause freezes the run; settings apply live and persist",
+      "ok": true,
+      "detail": "15.6s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-roguelite/captures/desktop-colour-safe.png"
+    },
+    {
+      "name": "roguelite: desktop: desktop keyboard @desktop > with storage blocked the game still plays and says progress is not kept",
+      "ok": true,
+      "detail": "1.3s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "roguelite: desktop: desktop keyboard @desktop > a standard gamepad starts, moves, throws, dashes and pauses",
+      "ok": true,
+      "detail": "1.6s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "roguelite: desktop: desktop keyboard @desktop > sound effects are audible and do not clip",
+      "ok": true,
+      "detail": "0.6s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "roguelite: phone: phone touch @phone > tap to start; the thumb stick moves, the buttons throw, dash and pause",
+      "ok": true,
+      "detail": "4.0s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-roguelite/captures/phone-paused.png"
+    },
+    {
+      "name": "roguelite: phone: phone touch @phone > a phone-sized losing run ends on a readable summary",
+      "ok": true,
+      "detail": "10.4s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-roguelite/captures/phone-dead.png"
+    },
+    {
+      "name": "roguelite: phone: phone touch @phone > landscape phone keeps the whole room and the controls visible",
+      "ok": true,
+      "detail": "1.7s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-roguelite/captures/phone-landscape.png"
+    },
+    {
+      "name": "roguelite: desktop: installable web build @desktop > secure context: the worker controls the page, manifest and icons pass, offline reload plays, an update keeps the save",
+      "ok": true,
+      "detail": "3.6s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "roguelite: desktop: installable web build @desktop > Studio play frame (sandboxed, no same-origin): plays, registers nothing, says nothing",
+      "ok": true,
+      "detail": "2.3s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "roguelite: desktop: installable web build @desktop > plain http on a LAN address (not a secure context): plays, no worker, no manifest, says nothing",
+      "ok": true,
+      "detail": "2.3s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "roguelite: desktop: installable web build @desktop > file:// (where the browser allows file modules): plays, no worker, says nothing",
+      "ok": true,
+      "detail": "1.8s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "deckbuilder: build (typecheck + content validation + vite build)",
+      "ok": true,
+      "detail": "rc=0, log .cache/scratch/phaser-selftest/run-deckbuilder/test.log"
+    },
+    {
+      "name": "deckbuilder: bundle",
+      "ok": true,
+      "detail": "9 files, 1678083 bytes, 4 local refs resolved, relative base"
+    },
+    {
+      "name": "deckbuilder: installable build (manifest, icons, service worker precache = dist files)",
+      "ok": true,
+      "detail": "manifest standalone, start_url/scope ./, 3 icons at their declared sizes + apple-touch-icon 180, sw.js precaches all 8 files (version b9ca74b347cc16c1 = hash of the file list)"
+    },
+    {
+      "name": "deckbuilder: logic tests (vitest: energy, draw and reshuffle, block, status effects, intents, exhaust, relics, map generation and progression, rewards, shop, rest, seeded shuffles, full winning and losing runs, balance over many seeds, content validation)",
+      "ok": true,
+      "detail": "24/24 logic tests passed"
+    },
+    {
+      "name": "deckbuilder: browser server",
+      "ok": true,
+      "detail": "served dist/ at http://127.0.0.1:40115/, stopped by PID 431824"
+    },
+    {
+      "name": "deckbuilder: desktop: desktop mouse and keyboard @desktop > a full winning run with the mouse: map, fights, elite, rest, shop, events, three bosses",
+      "ok": true,
+      "detail": "99.9s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-won.png"
+    },
+    {
+      "name": "deckbuilder: desktop: desktop mouse and keyboard @desktop > a losing run with the keyboard only: pick, target, play, piles, end turn until sunk",
+      "ok": true,
+      "detail": "4.4s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-lost.png"
+    },
+    {
+      "name": "deckbuilder: desktop: desktop mouse and keyboard @desktop > pause, settings that apply and persist, colour-safe cues",
+      "ok": true,
+      "detail": "3.3s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-colour-safe.png"
+    },
+    {
+      "name": "deckbuilder: desktop: desktop mouse and keyboard @desktop > with storage blocked the game still plays and says so",
+      "ok": true,
+      "detail": "1.6s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "deckbuilder: desktop: desktop mouse and keyboard @desktop > sound effects are audible and do not clip",
+      "ok": true,
+      "detail": "1.1s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "deckbuilder: phone: phone touch @phone > portrait: tap cards and foes through the first fight, readable hand, reward",
+      "ok": true,
+      "detail": "7.4s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-deckbuilder/captures/phone-reward.png"
+    },
+    {
+      "name": "deckbuilder: phone: phone touch @phone > landscape phone: the hand does not cover the foes, everything reachable by thumb",
+      "ok": true,
+      "detail": "2.3s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-deckbuilder/captures/phone-landscape.png"
+    },
+    {
+      "name": "deckbuilder: desktop: installable web build @desktop > secure context: the worker controls the page, manifest and icons pass, offline reload plays, an update keeps the save",
+      "ok": true,
+      "detail": "4.9s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "deckbuilder: desktop: installable web build @desktop > Studio play frame (sandboxed, no same-origin): plays, registers nothing, says nothing",
+      "ok": true,
+      "detail": "2.9s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "deckbuilder: desktop: installable web build @desktop > plain http on a LAN address (not a secure context): plays, no worker, no manifest, says nothing",
+      "ok": true,
+      "detail": "2.2s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "deckbuilder: desktop: installable web build @desktop > file:// (where the browser allows file modules): plays, no worker, says nothing",
+      "ok": true,
+      "detail": "1.9s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "idle: build (typecheck + content validation + vite build)",
+      "ok": true,
+      "detail": "rc=0, log .cache/scratch/phaser-selftest/run-idle/test.log"
+    },
+    {
+      "name": "idle: bundle",
+      "ok": true,
+      "detail": "9 files, 1737574 bytes, 4 local refs resolved, relative base"
+    },
+    {
+      "name": "idle: installable build (manifest, icons, service worker precache = dist files)",
+      "ok": true,
+      "detail": "manifest standalone, start_url/scope ./, 3 icons at their declared sizes + apple-touch-icon 180, sw.js precaches all 8 files (version 19bc7197ab3a948c = hash of the file list)"
+    },
+    {
+      "name": "idle: logic tests (vitest: number format, prices without float drift, production and upgrades, unlocks, goal chain, release and perks, the finale, ticks vs one big step, time away and its cap, clock speed and backwards clocks, saves (round trip, damaged, newer, migration, export/import), no NaN/Infinity over long random runs, balance by bot simulation)",
+      "ok": true,
+      "detail": "32/32 logic tests passed"
+    },
+    {
+      "name": "idle: browser server",
+      "ok": true,
+      "detail": "served dist/ at http://127.0.0.1:45959/, stopped by PID 482102"
+    },
+    {
+      "name": "idle: desktop: desktop mouse and keyboard @desktop > first minute: the tutorial is the play, by mouse and keys",
+      "ok": true,
+      "detail": "5.4s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-idle/captures/desktop-start.png"
+    },
+    {
+      "name": "idle: desktop: desktop mouse and keyboard @desktop > a full run to the moonrise with mouse and keys, on a sped-up clock",
+      "ok": true,
+      "detail": "90.9s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-idle/captures/desktop-end.png"
+    },
+    {
+      "name": "idle: desktop: desktop mouse and keyboard @desktop > time away: close the game, come back later, see the panel and the glow credited",
+      "ok": true,
+      "detail": "18.1s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-idle/captures/desktop-away.png"
+    },
+    {
+      "name": "idle: desktop: desktop mouse and keyboard @desktop > a damaged save starts a fresh meadow with a notice and keeps the old text",
+      "ok": true,
+      "detail": "2.1s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-idle/captures/desktop-damaged-save.png"
+    },
+    {
+      "name": "idle: desktop: desktop mouse and keyboard @desktop > export the save as text, start over, import it back; junk is refused",
+      "ok": true,
+      "detail": "4.6s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "idle: desktop: desktop mouse and keyboard @desktop > settings: sound, music and reduced motion apply at once and persist",
+      "ok": true,
+      "detail": "2.9s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "idle: desktop: desktop mouse and keyboard @desktop > blocked storage: plays on with an in-memory save and says so in settings",
+      "ok": true,
+      "detail": "1.3s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "idle: desktop: desktop mouse and keyboard @desktop > sound effects are audible and do not clip",
+      "ok": true,
+      "detail": "0.9s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "idle: phone: phone touch @phone > portrait, one thumb: big targets, tutorial by taps, then a full run to the moonrise",
+      "ok": true,
+      "detail": "97.3s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-idle/captures/phone-moonrise.png"
+    },
+    {
+      "name": "idle: phone: phone touch @phone > landscape phone keeps the stage and the list side by side",
+      "ok": true,
+      "detail": "2.0s",
+      "last_good_frame": ".cache/scratch/phaser-selftest/run-idle/captures/phone-landscape.png"
+    },
+    {
+      "name": "idle: desktop: installable web build @desktop > secure context: the worker controls the page, manifest and icons pass, offline reload plays, an update keeps the save",
+      "ok": true,
+      "detail": "5.7s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "idle: desktop: installable web build @desktop > Studio play frame (sandboxed, no same-origin): plays, registers nothing, says nothing",
+      "ok": true,
+      "detail": "3.5s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "idle: desktop: installable web build @desktop > plain http on a LAN address (not a secure context): plays, no worker, no manifest, says nothing",
+      "ok": true,
+      "detail": "2.5s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "idle: desktop: installable web build @desktop > file:// (where the browser allows file modules): plays, no worker, says nothing",
+      "ok": true,
+      "detail": "2.0s",
+      "last_good_frame": ""
+    }
+  ],
+  "scope": "Production bundle served on 127.0.0.1 and played in headless Chromium (160.0.8195.19) with real keyboard events (1280x720) and CDP touch events on the on-screen buttons (390x844, isMobile, hasTouch; also 844x390). Read-only state via window.__GAME_STATE__. Renderer: webgl. Browser touch emulation is not an installed phone build and no real device was used; GPU output may differ from software rendering.",
+  "captures": [
+    ".cache/scratch/phaser-selftest/run-a/captures/desktop-clear-page.png",
+    ".cache/scratch/phaser-selftest/run-a/captures/desktop-clear.png",
+    ".cache/scratch/phaser-selftest/run-a/captures/desktop-gameplay-page.png",
+    ".cache/scratch/phaser-selftest/run-a/captures/desktop-gameplay.png",
+    ".cache/scratch/phaser-selftest/run-a/captures/desktop-paused-page.png",
+    ".cache/scratch/phaser-selftest/run-a/captures/desktop-paused.png",
+    ".cache/scratch/phaser-selftest/run-a/captures/desktop-title-page.png",
+    ".cache/scratch/phaser-selftest/run-a/captures/desktop-title.png",
+    ".cache/scratch/phaser-selftest/run-a/captures/phone-clear-page.png",
+    ".cache/scratch/phaser-selftest/run-a/captures/phone-clear.png",
+    ".cache/scratch/phaser-selftest/run-a/captures/phone-gameplay-page.png",
+    ".cache/scratch/phaser-selftest/run-a/captures/phone-gameplay.png",
+    ".cache/scratch/phaser-selftest/run-a/captures/phone-landscape-page.png",
+    ".cache/scratch/phaser-selftest/run-a/captures/phone-landscape.png",
+    ".cache/scratch/phaser-selftest/run-a/captures/phone-paused-page.png",
+    ".cache/scratch/phaser-selftest/run-a/captures/phone-paused.png",
+    ".cache/scratch/phaser-selftest/run-a/captures/phone-title-page.png",
+    ".cache/scratch/phaser-selftest/run-a/captures/phone-title.png",
+    ".cache/scratch/phaser-selftest/run-a/captures/phone-touch-score-page.png",
+    ".cache/scratch/phaser-selftest/run-a/captures/phone-touch-score.png",
+    ".cache/scratch/phaser-selftest/run-a/captures/pwa-update-prompt.png"
+  ],
+  "audio": {
+    "checked": true,
+    "detail": "offline render of 7 effects: peak 0.06-0.27, 0 clipped samples; live playback counted via state.audio",
+    "live": {
+      "context": "running",
+      "sfxPlayed": 44,
+      "lastSfx": "clear"
+    }
+  },
+  "level": {
+    "sparks": {
+      "got": 14,
+      "total": 17,
+      "collected": [
+        0,
+        1,
+        2,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16
+      ]
+    },
+    "score": 4180,
+    "clearTick": 1030
+  },
+  "blockers": [],
+  "timestamp": "2026-12-18T05:31:16-05:00",
+  "targets": {
+    "web": {
+      "ok": true,
+      "scenarios": "150/150",
+      "clean_rebuild_identical": true,
+      "path_independent_build": true,
+      "level_edit_proof": true
+    }
+  },
+  "starters": {
+    "platformer": {
+      "ok": true,
+      "game": ".cache/scratch/phaser-selftest/with space/kindle-selftest",
+      "level": {
+        "sparks": {
+          "got": 14,
+          "total": 17,
+          "collected": [
+            0,
+            1,
+            2,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16
+          ]
+        },
+        "score": 4180,
+        "clearTick": 1030
+      },
+      "captures": [
+        ".cache/scratch/phaser-selftest/run-a/captures/desktop-clear-page.png",
+        ".cache/scratch/phaser-selftest/run-a/captures/desktop-clear.png",
+        ".cache/scratch/phaser-selftest/run-a/captures/desktop-gameplay-page.png",
+        ".cache/scratch/phaser-selftest/run-a/captures/desktop-gameplay.png",
+        ".cache/scratch/phaser-selftest/run-a/captures/desktop-paused-page.png",
+        ".cache/scratch/phaser-selftest/run-a/captures/desktop-paused.png",
+        ".cache/scratch/phaser-selftest/run-a/captures/desktop-title-page.png",
+        ".cache/scratch/phaser-selftest/run-a/captures/desktop-title.png",
+        ".cache/scratch/phaser-selftest/run-a/captures/phone-clear-page.png",
+        ".cache/scratch/phaser-selftest/run-a/captures/phone-clear.png",
+        ".cache/scratch/phaser-selftest/run-a/captures/phone-gameplay-page.png",
+        ".cache/scratch/phaser-selftest/run-a/captures/phone-gameplay.png",
+        ".cache/scratch/phaser-selftest/run-a/captures/phone-landscape-page.png",
+        ".cache/scratch/phaser-selftest/run-a/captures/phone-landscape.png",
+        ".cache/scratch/phaser-selftest/run-a/captures/phone-paused-page.png",
+        ".cache/scratch/phaser-selftest/run-a/captures/phone-paused.png",
+        ".cache/scratch/phaser-selftest/run-a/captures/phone-title-page.png",
+        ".cache/scratch/phaser-selftest/run-a/captures/phone-title.png",
+        ".cache/scratch/phaser-selftest/run-a/captures/phone-touch-score-page.png",
+        ".cache/scratch/phaser-selftest/run-a/captures/phone-touch-score.png",
+        ".cache/scratch/phaser-selftest/run-a/captures/pwa-update-prompt.png"
+      ]
+    },
+    "rhythm": {
+      "ok": true,
+      "game": ".cache/scratch/phaser-selftest/with space/pulse-selftest",
+      "scenarios": "15/15",
+      "clean_rebuild_identical": true,
+      "path_independent_build": true,
+      "content_edit_proof": true,
+      "level": {
+        "notes": {
+          "total": 109,
+          "results": "PPPMPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPMPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP",
+          "skipped": 3
+        },
+        "counts": {
+          "perfect": 107,
+          "good": 0,
+          "miss": 2
+        },
+        "grade": "S",
+        "score": 48900,
+        "accuracy": 0.9817,
+        "timing": {
+          "clock": "output",
+          "clockSamples": {
+            "output": 1842,
+            "current": 0
+          },
+          "outputLatencyMs": 32,
+          "medianAbsDeltaMs": 0.1,
+          "leadMs": 90.55000000000003,
+          "presses": 96,
+          "harnessLate": [
+            66
+          ],
+          "deliveryLagMs": {
+            "median": 12.9,
+            "max": 66.1
+          }
+        }
+      },
+      "audio": {
+        "checked": true,
+        "detail": "offline render of 10 effects: peak 0.08-0.32, 0 clipped samples; live playback counted via state.audio",
+        "live": {
+          "context": "running",
+          "sfxPlayed": 120,
+          "lastSfx": "clear"
+        }
+      },
+      "captures": [
+        ".cache/scratch/phaser-selftest/run-rhythm/captures/desktop-calibrate-page.png",
+        ".cache/scratch/phaser-selftest/run-rhythm/captures/desktop-calibrate.png",
+        ".cache/scratch/phaser-selftest/run-rhythm/captures/desktop-failed-page.png",
+        ".cache/scratch/phaser-selftest/run-rhythm/captures/desktop-failed.png",
+        ".cache/scratch/phaser-selftest/run-rhythm/captures/desktop-gameplay-page.png",
+        ".cache/scratch/phaser-selftest/run-rhythm/captures/desktop-gameplay.png",
+        ".cache/scratch/phaser-selftest/run-rhythm/captures/desktop-paused-page.png",
+        ".cache/scratch/phaser-selftest/run-rhythm/captures/desktop-paused.png",
+        ".cache/scratch/phaser-selftest/run-rhythm/captures/desktop-results-page.png",
+        ".cache/scratch/phaser-selftest/run-rhythm/captures/desktop-results.png",
+        ".cache/scratch/phaser-selftest/run-rhythm/captures/desktop-title-page.png",
+        ".cache/scratch/phaser-selftest/run-rhythm/captures/desktop-title.png",
+        ".cache/scratch/phaser-selftest/run-rhythm/captures/phone-gameplay-page.png",
+        ".cache/scratch/phaser-selftest/run-rhythm/captures/phone-gameplay.png",
+        ".cache/scratch/phaser-selftest/run-rhythm/captures/phone-landscape-page.png",
+        ".cache/scratch/phaser-selftest/run-rhythm/captures/phone-landscape.png",
+        ".cache/scratch/phaser-selftest/run-rhythm/captures/phone-paused-page.png",
+        ".cache/scratch/phaser-selftest/run-rhythm/captures/phone-paused.png",
+        ".cache/scratch/phaser-selftest/run-rhythm/captures/phone-results-page.png",
+        ".cache/scratch/phaser-selftest/run-rhythm/captures/phone-results.png",
+        ".cache/scratch/phaser-selftest/run-rhythm/captures/phone-title-page.png",
+        ".cache/scratch/phaser-selftest/run-rhythm/captures/phone-title.png",
+        ".cache/scratch/phaser-selftest/run-rhythm/captures/pwa-update-prompt.png"
+      ]
+    },
+    "management": {
+      "ok": true,
+      "game": ".cache/scratch/phaser-selftest/with space/crumbs-selftest",
+      "scenarios": "14/14",
+      "clean_rebuild_identical": true,
+      "path_independent_build": true,
+      "content_edit_proof": true,
+      "level": {
+        "economy": {
+          "name": "Crumbworks",
+          "startCash": 50,
+          "rentPerDay": 18,
+          "days": 5,
+          "fingerprint": "55651ab4"
+        },
+        "startCashSeen": 50,
+        "startPricesSeen": {
+          "loaf": 6,
+          "bun": 5,
+          "tart": 12
+        },
+        "result": {
+          "stars": 2,
+          "title": "Busy little shop",
+          "profit": 84,
+          "bankrupt": false,
+          "won": true
+        },
+        "cash": 134,
+        "ledger": {
+          "sales": 366,
+          "purchases": 192,
+          "rent": 90
+        },
+        "logicRun": {
+          "cash": 134,
+          "result": {
+            "stars": 2,
+            "title": "Busy little shop",
+            "profit": 84,
+            "bankrupt": false,
+            "won": true
+          }
+        },
+        "savedOn": {
+          "day": 3,
+          "phase": "morning",
+          "cash": 57
+        }
+      },
+      "audio": {
+        "checked": true,
+        "detail": "offline render of 12 effects: peak 0.06-0.24, 0 clipped samples; live playback counted via state.audio",
+        "live": {
+          "context": "running",
+          "sfxPlayed": 261,
+          "lastSfx": "win"
+        }
+      },
+      "captures": [
+        ".cache/scratch/phaser-selftest/run-management/captures/desktop-bankrupt-page.png",
+        ".cache/scratch/phaser-selftest/run-management/captures/desktop-bankrupt.png",
+        ".cache/scratch/phaser-selftest/run-management/captures/desktop-evening-page.png",
+        ".cache/scratch/phaser-selftest/run-management/captures/desktop-evening.png",
+        ".cache/scratch/phaser-selftest/run-management/captures/desktop-gameplay-page.png",
+        ".cache/scratch/phaser-selftest/run-management/captures/desktop-gameplay.png",
+        ".cache/scratch/phaser-selftest/run-management/captures/desktop-result-page.png",
+        ".cache/scratch/phaser-selftest/run-management/captures/desktop-result.png",
+        ".cache/scratch/phaser-selftest/run-management/captures/desktop-title-page.png",
+        ".cache/scratch/phaser-selftest/run-management/captures/desktop-title.png",
+        ".cache/scratch/phaser-selftest/run-management/captures/phone-gameplay-page.png",
+        ".cache/scratch/phaser-selftest/run-management/captures/phone-gameplay.png",
+        ".cache/scratch/phaser-selftest/run-management/captures/phone-landscape-page.png",
+        ".cache/scratch/phaser-selftest/run-management/captures/phone-landscape.png",
+        ".cache/scratch/phaser-selftest/run-management/captures/phone-result-page.png",
+        ".cache/scratch/phaser-selftest/run-management/captures/phone-result.png",
+        ".cache/scratch/phaser-selftest/run-management/captures/phone-title-page.png",
+        ".cache/scratch/phaser-selftest/run-management/captures/phone-title.png",
+        ".cache/scratch/phaser-selftest/run-management/captures/pwa-update-prompt.png"
+      ]
+    },
+    "roguelite": {
+      "ok": true,
+      "game": ".cache/scratch/phaser-selftest/with space/rootdeep-selftest",
+      "scenarios": "18/18",
+      "clean_rebuild_identical": true,
+      "path_independent_build": true,
+      "content_edit_proof": true,
+      "level": {
+        "content": {
+          "fingerprint": "d3523607",
+          "enemies": 5,
+          "upgrades": 16,
+          "unlocks": 4,
+          "startHeartsSeen": 5
+        },
+        "win": {
+          "seed": 1,
+          "mode": "short",
+          "summary": {
+            "result": "won",
+            "mode": "short",
+            "seed": 1,
+            "floorReached": 1,
+            "floorName": "Root Hollow",
+            "minutes": 1.3,
+            "kills": 9,
+            "killsByType": {
+              "mite": 3,
+              "beetle": 1,
+              "bloater": 3,
+              "spitter": 1,
+              "mother": 1
+            },
+            "amber": 64,
+            "damageTaken": 0,
+            "roomsCleared": 4,
+            "upgrades": [
+              {
+                "id": "rot-tip",
+                "name": "Rot Tip",
+                "stacks": 1
+              }
+            ],
+            "deathBy": null
+          },
+          "choices": 1,
+          "keyChanges": 369,
+          "shots": [
+            "gameplay",
+            "choice",
+            "boss"
+          ]
+        },
+        "loss": {
+          "seed": 1,
+          "summary": {
+            "result": "dead",
+            "mode": "descent",
+            "seed": 1,
+            "floorReached": 1,
+            "floorName": "Upper Roots",
+            "minutes": 0.1,
+            "kills": 0,
+            "killsByType": {},
+            "amber": 0,
+            "damageTaken": 5,
+            "roomsCleared": 0,
+            "upgrades": [],
+            "deathBy": "Rot Mite"
+          }
+        },
+        "unlock": {
+          "bought": "deep-roots",
+          "keptAfterReload": true
+        }
+      },
+      "audio": {
+        "checked": true,
+        "detail": "offline render of 17 effects: peak 0.07-0.20, 0 clipped samples; live playback counted via state.audio",
+        "live": {
+          "context": "running",
+          "sfxPlayed": 228,
+          "lastSfx": "won"
+        }
+      },
+      "captures": [
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/desktop-boss-page.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/desktop-boss.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/desktop-choice-page.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/desktop-choice.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/desktop-colour-safe-page.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/desktop-colour-safe.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/desktop-dead-page.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/desktop-dead.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/desktop-gameplay-page.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/desktop-gameplay.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/desktop-roots-page.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/desktop-roots.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/desktop-settings-page.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/desktop-settings.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/desktop-title-page.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/desktop-title.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/desktop-won-page.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/desktop-won.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/phone-dead-page.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/phone-dead.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/phone-gameplay-page.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/phone-gameplay.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/phone-landscape-page.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/phone-landscape.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/phone-paused-page.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/phone-paused.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/phone-title-page.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/phone-title.png",
+        ".cache/scratch/phaser-selftest/run-roguelite/captures/pwa-update-prompt.png"
+      ]
+    },
+    "deckbuilder": {
+      "ok": true,
+      "game": ".cache/scratch/phaser-selftest/with space/tidewright-selftest",
+      "scenarios": "16/16",
+      "clean_rebuild_identical": true,
+      "path_independent_build": true,
+      "content_edit_proof": true,
+      "level": {
+        "content": {
+          "fingerprint": "ca59e7d9",
+          "cards": 31,
+          "enemies": 18,
+          "charms": 13,
+          "events": 5,
+          "startHpSeen": 80
+        },
+        "win": {
+          "seed": 1,
+          "moves": 234,
+          "summary": {
+            "result": "won",
+            "seed": 1,
+            "act": 3,
+            "actName": "The Maelstrom",
+            "hp": 39,
+            "maxHp": 75,
+            "gold": 158,
+            "deckSize": 23,
+            "charms": [
+              "cork-float",
+              "whale-tooth",
+              "storm-glass",
+              "gull-feather",
+              "salt-lamp",
+              "kelp-wrap"
+            ],
+            "deathBy": null,
+            "stats": {
+              "turns": 49,
+              "cardsPlayed": 136,
+              "damageDealt": 926,
+              "damageTaken": 218,
+              "blockGained": 138,
+              "biggestHit": 45,
+              "fights": 10,
+              "elites": 1,
+              "bosses": 3,
+              "goldEarned": 418,
+              "goldSpent": 320,
+              "cardsAdded": 14,
+              "cardsRemoved": 1,
+              "refits": 4,
+              "nodes": 21
+            }
+          }
+        },
+        "loss": {
+          "seed": 1,
+          "moves": 10,
+          "summary": {
+            "result": "lost",
+            "seed": 1,
+            "act": 1,
+            "actName": "The Shallows",
+            "hp": 0,
+            "maxHp": 80,
+            "gold": 60,
+            "deckSize": 10,
+            "charms": [
+              "cork-float"
+            ],
+            "deathBy": "Moon Jelly",
+            "stats": {
+              "turns": 10,
+              "cardsPlayed": 1,
+              "damageDealt": 6,
+              "damageTaken": 86,
+              "blockGained": 6,
+              "biggestHit": 6,
+              "fights": 0,
+              "elites": 0,
+              "bosses": 0,
+              "goldEarned": 0,
+              "goldSpent": 0,
+              "cardsAdded": 0,
+              "cardsRemoved": 0,
+              "refits": 0,
+              "nodes": 1
+            }
+          }
+        }
+      },
+      "audio": {
+        "checked": true,
+        "detail": "offline render of 19 effects: peak 0.08-0.62, 0 clipped samples; live playback counted via state.audio"
+      },
+      "captures": [
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-battle-page.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-battle.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-boss-page.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-boss.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-colour-safe-page.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-colour-safe.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-elite-page.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-elite.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-event-page.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-event.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-lost-page.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-lost.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-map-page.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-map.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-piles-page.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-piles.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-rest-page.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-rest.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-reward-page.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-reward.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-shop-page.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-shop.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-title-page.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-title.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-won-page.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/desktop-won.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/phone-battle-page.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/phone-battle.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/phone-landscape-page.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/phone-landscape.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/phone-map-page.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/phone-map.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/phone-reward-page.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/phone-reward.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/phone-title-page.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/phone-title.png",
+        ".cache/scratch/phaser-selftest/run-deckbuilder/captures/pwa-update-prompt.png"
+      ]
+    },
+    "idle": {
+      "ok": true,
+      "game": ".cache/scratch/phaser-selftest/with space/lumenfold-selftest",
+      "scenarios": "19/19",
+      "clean_rebuild_identical": true,
+      "path_independent_build": true,
+      "content_edit_proof": true,
+      "level": {
+        "content": {
+          "fingerprint": "cde64c69",
+          "tapSeen": 1,
+          "generators": 8,
+          "upgrades": 29,
+          "perks": 7,
+          "goals": 21
+        },
+        "run": {
+          "steps": 125,
+          "realSeconds": 81.476,
+          "playMinutes": 169.545,
+          "releases": 6,
+          "starsEarned": 863,
+          "goals": 15,
+          "finale": true
+        }
+      },
+      "audio": {
+        "checked": true,
+        "detail": "offline render of 11 effects: peak 0.07-0.24, 0 clipped samples; live playback counted via state.audio"
+      },
+      "captures": [
+        ".cache/scratch/phaser-selftest/run-idle/captures/desktop-away-page.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/desktop-away.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/desktop-damaged-save-page.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/desktop-damaged-save.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/desktop-end-page.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/desktop-end.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/desktop-meadow-page.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/desktop-meadow.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/desktop-moonrise-page.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/desktop-moonrise.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/desktop-stars-page.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/desktop-stars.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/desktop-start-page.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/desktop-start.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/desktop-upgrades-page.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/desktop-upgrades.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/phone-landscape-page.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/phone-landscape.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/phone-meadow-page.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/phone-meadow.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/phone-moonrise-page.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/phone-moonrise.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/phone-stars-page.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/phone-stars.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/phone-start-page.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/phone-start.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/phone-upgrades-page.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/phone-upgrades.png",
+        ".cache/scratch/phaser-selftest/run-idle/captures/pwa-update-prompt.png"
+      ]
+    }
+  }
+}

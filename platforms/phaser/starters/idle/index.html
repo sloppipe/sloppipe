@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1033" />
+    <title>Lumenfold</title>
+  </head>
+  <body>
+    <div id="app">
+      <header id="top"></header>
+      <div id="stagebox">
+        <div id="game"></div>
+        <button type="button" id="gather" aria-label="Gather glow" title="Gather glow (Space or G)"></button>
+      </div>
+      <div id="goal" title="The next goal; each one finished adds glow for good">
+        <div class="goalline"><span data-f="goal-text"></span><span data-f="goal-num"></span></div>
+        <div class="bar"><i data-f="goal-bar"></i></div>
+      </div>
+      <div id="notice" role="status" hidden></div>
+      <nav id="tabs" role="tablist" aria-label="Sections"></nav>
+      <section id="panel" role="tabpanel"></section>
+    </div>
+    <div id="overlay" hidden></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

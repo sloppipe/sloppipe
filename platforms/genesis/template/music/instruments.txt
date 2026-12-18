@@ -1,0 +1,40 @@
+# FM patches (YM2612), copied from a finished game as a starting set. Format: platforms/genesis/docs/AUDIO.md.
+#   patch NAME alg=0..7 fb=0..7 [vib=delay,depth]
+#   op  mul dt tl ar d1r d2r sl rr [rs]     (4 lines, op1..op4; dt -3..3; mul 0 = x0.5)
+
+patch sub alg=0 fb=0             # soft round root bass
+  op   1  0 127 31  0  0  0 15
+  op   1  0 127 31  0  0  0 15
+  op   1  0  40 31  8  3  4 15
+  op   1  0   0 31  3  1  1  9
+
+patch lead alg=4 fb=4 vib=18,2   # warm reedy lead
+  op   1  0  36 31  6  2  3  8
+  op   1  0   0 31  4  1  2  7
+  op   2  1  48 31  8  3  4  8
+  op   1 -1  10 31  4  1  2  7
+
+patch epiano alg=4 fb=0          # electric piano comp
+  op  14  0  54 31 16  8 15 12
+  op   1  0   8 31 10  4  6  8
+  op   1  0  40 31  8  4  5  8
+  op   1  0   0 31  5  3  3  7
+
+patch kick alg=4 fb=7
+  op  15  0   0 31  0  0  0 15
+  op   1  0 127 31 15 10 15 15
+  op   1  0  28 31 24  0 15 15
+  op   1  0   0 31 13  8 15 15
+
+patch snare alg=4 fb=7
+  op  15  0   0 31  0  0  0 15
+  op   1  0   6 31 15 10 15 15
+  op   1  0 127 31 24  0 15 15
+  op   1  0  10 31 18 12 15 15
+
+# FM drums: patch + start pitch (block, fnum) + per-frame fnum sweep down to floor
+drum k  patch=kick  block=2 fnum=1700 sweep=-260 floor=500
+drum s  patch=snare block=4 fnum=700  sweep=-25  floor=560
+
+# PSG noise hi-hats: mode (w=white, p=periodic; clock 0..2), start attenuation, fade frames
+hat h   mode=w0 att=10 len=3

@@ -1,0 +1,72 @@
+# SlopPipe: app + PostgreSQL 18. Install-level values come from .env (see
+# .env.example); app settings live in the database and the UI.
+# The repo checkout is the content root, mounted READ-ONLY; only its content/
+# directory is mounted read-write over it (review B1: the app must never be
+# able to change the CLI, kits, docs, .gitattributes or git). Everything the
+# app writes lives under content/ (its temp dir is content/.sloppipe-tmp/) or
+# in ./run (commit requests; the host committer's status file).
+name: sloppipe
+
+services:
+  sloppipe-db:
+    image: postgres:18.7-alpine@sha256:274016f9d7fc08c22eee9e3bee2d669672be5e1bce176346ba2d6f85e662ec25
+    container_name: sloppipe-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sloppipe
+      POSTGRES_USER: sloppipe
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - sloppipe-db-data:/var/lib/postgresql
+    networks: [sloppipe]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sloppipe -d sloppipe"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Migrates the database itself on start (scripts/start.mjs); no separate
+  # migrations container.
+  sloppipe:
+    image: ${SLOPPIPE_IMAGE:?set SLOPPIPE_IMAGE in .env}
+    container_name: sloppipe
+    restart: unless-stopped
+    init: true
+    user: "${SLOPPIPE_UID:?set SLOPPIPE_UID in .env}:${SLOPPIPE_GID:?set SLOPPIPE_GID in .env}"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    stop_grace_period: 20s
+    depends_on:
+      sloppipe-db:
+        condition: service_healthy
+    environment:
+      HOME: /tmp
+      DATABASE_URL: postgresql://sloppipe:${POSTGRES_PASSWORD}@sloppipe-db:5432/sloppipe
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
+      SLOPPIPE_LAN_ORIGINS: ${SLOPPIPE_LAN_ORIGINS:?set SLOPPIPE_LAN_ORIGINS in .env}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      OIDC_DISCOVERY_URL: ${OIDC_DISCOVERY_URL:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      CONTENT_ROOT: /content
+      COMMIT_REQUEST_DIR: /run/sloppipe
+      # The CLI's hash cache (default .cache/state/ in the read-only checkout).
+      GAMETIME_STATE_DIR: /tmp/gametime-state
+    volumes:
+      - ${SLOPPIPE_REPO_DIR:?set SLOPPIPE_REPO_DIR in .env}:/content:ro
+      - ${SLOPPIPE_REPO_DIR}/content:/content/content
+      - ./run:/run/sloppipe
+    ports:
+      - "0.0.0.0:3230:3000"
+    networks: [sloppipe]
+
+networks:
+  sloppipe:
+    name: sloppipe
+    driver: bridge
+
+volumes:
+  sloppipe-db-data:
+    name: sloppipe-db-data

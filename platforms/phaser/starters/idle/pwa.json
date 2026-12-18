@@ -1,0 +1,27 @@
+{
+  "name": "Lumenfold",
+  "short_name": "Lumenfold",
+  "description": "A small idle game: gather glow in a night meadow until the moon rises.",
+  "theme_color": "#0b1033",
+  "background_color": "#0b1033",
+  "orientation": "portrait",
+  "icon": {
+    "background": ["#26205a", "#0b1033"],
+    "shapes": [
+      { "circle": [72, 24, 10], "fill": "#fff6d8" },
+      { "circle": [76, 21, 9], "fill": "#201d52" },
+      { "poly": [[0, 74], [20, 66], [42, 70], [64, 62], [86, 68], [100, 64], [100, 100], [0, 100]], "fill": "#121a2e" },
+      { "glow": [50, 52, 34], "fill": "#ffd27acc" },
+      { "rect": [48, 58, 4, 30], "fill": "#2c2238" },
+      { "poly": [[38, 40], [62, 40], [50, 30]], "fill": "#3a2e4a" },
+      { "rect": [40, 40, 20, 22, 2], "fill": "#3a2e4a" },
+      { "ellipse": [50, 51, 7, 9], "fill": "#ffd27a" },
+      { "ellipse": [50, 53, 3, 5], "fill": "#fff6d8" },
+      { "glow": [24, 42, 7], "fill": "#d8ff6a" },
+      { "glow": [78, 50, 6], "fill": "#d8ff6a" },
+      { "glow": [30, 60, 5], "fill": "#7dffb0" },
+      { "glow": [70, 36, 5], "fill": "#d8ff6a" }
+    ]
+  },
+  "probe": { "ready": "s.screen === 'play'", "start": { "key": "g" }, "playing": "s.game.taps >= 1" }
+}

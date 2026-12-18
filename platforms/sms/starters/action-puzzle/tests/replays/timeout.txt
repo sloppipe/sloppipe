@@ -1,0 +1,24 @@
+# The other way to fail: stand still on level 1 until the 45-second timer runs out, then retry.
+until scene == 0 600
+wait 30
+press 1
+until scene == 1 120
+expect time_left == 45
+# the last ten seconds tick, and the HUD time turns to the accent colour
+until time_left == 10 3000
+expect last_sfx == 5
+expect scene == 1
+shot3x hurry
+until scene == 2 700
+expect fail_reason == 2
+expect time_left == 0
+expect fails == 1
+expect last_sfx == 7
+wait 20
+shot3x timeout
+wait 30
+press 1
+until scene == 1 60
+expect retries == 1
+expect time_left == 45
+expect orbs_left == 1

@@ -1,0 +1,5 @@
+# Deliberately wrong: after boot the title scene is 1, never 99. The kit selftest requires this
+# replay to make the harness exit nonzero and `kit test` exit 1.
+until 300 scene == 1
+wait 30
+expect scene == 99

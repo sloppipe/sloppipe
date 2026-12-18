@@ -1,0 +1,10 @@
+[
+  {"id": "firefly", "name": "Firefly", "blurb": "Drifts in, blinks, stays.", "cost": 10, "growth": 1.12, "rate": 0.5, "colour": "#d8ff6a"},
+  {"id": "glowworm", "name": "Glowworm", "blurb": "Threads light through the grass.", "cost": 120, "growth": 1.125, "rate": 4, "colour": "#7dffb0"},
+  {"id": "moth", "name": "Moon Moth", "blurb": "Carries moon-dust on its wings.", "cost": 1500, "growth": 1.13, "rate": 30, "colour": "#c9b8ff"},
+  {"id": "lily", "name": "Lantern Lily", "blurb": "Opens at dusk, lit from inside.", "cost": 18000, "growth": 1.135, "rate": 210, "colour": "#ffb3d9"},
+  {"id": "wisp", "name": "Wisp", "blurb": "A curl of cold blue fire.", "cost": 220000, "growth": 1.14, "rate": 1500, "colour": "#7fd6ff"},
+  {"id": "pond", "name": "Star Pond", "blurb": "Holds a second sky.", "cost": 2800000, "growth": 1.145, "rate": 10500, "colour": "#6f9bff"},
+  {"id": "aurora", "name": "Aurora Loom", "blurb": "Weaves green ribbons overhead.", "cost": 36000000, "growth": 1.15, "rate": 75000, "colour": "#8affd0"},
+  {"id": "comet", "name": "Comet Kiln", "blurb": "Fires falling stars, slowly.", "cost": 500000000, "growth": 1.155, "rate": 520000, "colour": "#ffd27a"}
+]

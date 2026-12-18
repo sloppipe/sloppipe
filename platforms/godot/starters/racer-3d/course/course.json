@@ -1,0 +1,11 @@
+{
+ "name": "Lagoon Loop",
+ "about": "Closed centerline through control points (x, z in metres, y up). Catmull-Rom smoothed. checkpoints are control-point indices passed in order; the last entry is the finish line. open lists [from, to] control-point spans with no barriers (fall in the lagoon and you reset).",
+ "width": 12.0,
+ "samples_per_segment": 12,
+ "points": [[0, 0], [0, -60], [10, -110], [45, -140], [90, -130], [105, -95], [85, -65], [80, -35], [110, -10], [115, 30], [85, 55], [40, 50], [15, 30]],
+ "start": 0,
+ "checkpoints": [3, 6, 9, 11, 0],
+ "open": [[7, 8]],
+ "seed": 11
+}

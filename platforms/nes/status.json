@@ -1,0 +1,249 @@
+{
+ "contract": 1,
+ "kit": "nes",
+ "target": "nes",
+ "recipe": "platformer",
+ "game": ".cache/scratch/nes-selftest/my games/leafhop",
+ "paths": "relative to the repo root (scratch lives in the ignored .cache/)",
+ "source": {
+  "rev": "74e259f59846",
+  "dirty": false
+ },
+ "tools": {
+  "cc65": "2.19",
+  "fceumm-libretro": "fb919fb6fa88",
+  "mesen-libretro": "db07fcfce64c",
+  "pillow": "13.0.0"
+ },
+ "commands": [
+  [
+   "platforms/nes/kit",
+   "selftest"
+  ]
+ ],
+ "artifact": {
+  "path": ".cache/scratch/nes-selftest/my games/leafhop/build/out/leafhop.nes",
+  "sha256": "060123abb53fa1b9fd1bbc56d45974b6ba516b25de2e4ab1889d574365e8ee35",
+  "bytes": 40976,
+  "mapper": 0,
+  "prg_kib": 32,
+  "chr_kib": 8,
+  "mirroring": "vertical"
+ },
+ "launch": "Open the .nes in any NES emulator (Mesen, FCEUX, Nestopia); D-pad run, A jump, SELECT restart, START.",
+ "scenarios": [
+  {
+   "name": "doctor",
+   "ok": true,
+   "detail": "exit 0, missing []"
+  },
+  {
+   "name": "setup-idempotent",
+   "ok": true,
+   "detail": "second setup: exit 0, 4/4 components reused (cc65, venv, FCEUmm, Mesen), no downloads"
+  },
+  {
+   "name": "refuse-bad-slug",
+   "ok": true,
+   "detail": "exit 2 (want 2)"
+  },
+  {
+   "name": "refuse-dotdot",
+   "ok": true,
+   "detail": "exit 2 (want 2)"
+  },
+  {
+   "name": "new",
+   "ok": true,
+   "detail": "exit 0, game.json ok, path has a space: True"
+  },
+  {
+   "name": "refuse-overwrite",
+   "ok": true,
+   "detail": "exit 2 (want 2)"
+  },
+  {
+   "name": "refuse-bad-metadata",
+   "ok": true,
+   "detail": "build with kit=genesis in game.json: exit 2 (want 2)"
+  },
+  {
+   "name": "missing-dependency",
+   "ok": true,
+   "detail": "build exit 4, doctor exit 4 with an empty tool cache (want 4)"
+  },
+  {
+   "name": "build",
+   "ok": true,
+   "detail": "exit 0, .cache/scratch/nes-selftest/my games/leafhop/build/out/leafhop.nes 40976 bytes sha256 060123abb53fa1b9fd1bbc56d45974b6ba516b25de2e4ab1889d574365e8ee35; iNES: mapper 0, PRG 32 KiB, CHR 8 KiB, vertical mirroring, vectors {'nmi': '$8054', 'reset': '$8000', 'irq': '$80C8'}"
+  },
+  {
+   "name": "test",
+   "ok": true,
+   "detail": "exit 0, 11/11 scenarios (replays on FCEUmm and Mesen)"
+  },
+  {
+   "name": "failing-replay-exits-nonzero",
+   "ok": true,
+   "detail": "exit 1 (want 1), failing scenarios ['zz_fail.fceumm', 'zz_fail.fceumm.visual', 'zz_fail.mesen', 'zz_fail.mesen.visual']"
+  },
+  {
+   "name": "budget-violation-refused",
+   "ok": true,
+   "detail": "a level with 4 beetles in one row: build exit 1 (want 1), names the sprites-per-scanline limit"
+  },
+  {
+   "name": "clean-rebuild-identical",
+   "ok": true,
+   "detail": "rebuilt from scratch in a different path (no spaces): identical sha256 060123abb53fa1b9fd1bbc56d45974b6ba516b25de2e4ab1889d574365e8ee35"
+  },
+  {
+   "name": "level-edit-rebuild-replay",
+   "ok": true,
+   "detail": "level 1 hash 0xCD13 -> 0xB04A; `kit test` exit 0; on FCEUmm and Mesen the ROM reported the edited hash and the hero walked across where the thorns were without dying; capture .cache/scratch/nes-selftest/level-edit/leafhop/build/test/nes/edit_check.mesen/edited_level1@3x.png"
+  }
+ ],
+ "scope": "Fresh project from the starter, built with cc65 into an NROM-256 iNES ROM, header- and budget-checked, replayed headless on FCEUmm and Mesen with read-only debug-block observation, sprites per scanline from shadow OAM, screenshots and APU peaks/clipping. Not covered: real hardware, PAL, CRT overscan.",
+ "captures": [
+  ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/feel.fceumm/coyote_clear@3x.png",
+  ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/feel.mesen/coyote_clear@3x.png",
+  ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.fceumm/title@3x.png",
+  ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.fceumm/level1_start@3x.png",
+  ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.fceumm/thorns_death@3x.png",
+  ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.fceumm/on_ledge@3x.png",
+  ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.fceumm/level1_clear@3x.png",
+  ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.fceumm/level1.gif",
+  ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.fceumm/level2_start@3x.png",
+  ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.fceumm/level2_clear@3x.png",
+  ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.fceumm/end@3x.png",
+  ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.fceumm/audio.wav",
+  ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.mesen/title@3x.png",
+  ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.mesen/level1_start@3x.png",
+  ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.mesen/thorns_death@3x.png",
+  ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.mesen/on_ledge@3x.png",
+  ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.mesen/level1_clear@3x.png",
+  ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.mesen/level1.gif",
+  ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.mesen/level2_start@3x.png",
+  ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.mesen/level2_clear@3x.png",
+  ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.mesen/end@3x.png",
+  ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.mesen/audio.wav"
+ ],
+ "audio": {
+  "checked": true,
+  "detail": "APU peaks and clipping checked per replay run (see the test result)"
+ },
+ "blockers": [],
+ "targets": {
+  "nes": {
+   "ok": true,
+   "scenarios": "11/11",
+   "artifact": {
+    "path": ".cache/scratch/nes-selftest/my games/leafhop/build/out/leafhop.nes",
+    "sha256": "060123abb53fa1b9fd1bbc56d45974b6ba516b25de2e4ab1889d574365e8ee35",
+    "bytes": 40976,
+    "mapper": 0,
+    "prg_kib": 32,
+    "chr_kib": 8,
+    "mirroring": "vertical"
+   },
+   "result": ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/result.json",
+   "captures": [
+    ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/feel.fceumm/coyote_clear@3x.png",
+    ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/feel.mesen/coyote_clear@3x.png",
+    ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.fceumm/title@3x.png",
+    ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.fceumm/level1_start@3x.png",
+    ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.fceumm/thorns_death@3x.png",
+    ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.fceumm/on_ledge@3x.png",
+    ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.fceumm/level1_clear@3x.png",
+    ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.fceumm/level1.gif",
+    ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.fceumm/level2_start@3x.png",
+    ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.fceumm/level2_clear@3x.png",
+    ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.fceumm/end@3x.png",
+    ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.fceumm/audio.wav",
+    ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.mesen/title@3x.png",
+    ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.mesen/level1_start@3x.png",
+    ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.mesen/thorns_death@3x.png",
+    ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.mesen/on_ledge@3x.png",
+    ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.mesen/level1_clear@3x.png",
+    ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.mesen/level1.gif",
+    ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.mesen/level2_start@3x.png",
+    ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.mesen/level2_clear@3x.png",
+    ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.mesen/end@3x.png",
+    ".cache/scratch/nes-selftest/my games/leafhop/build/test/nes/play.mesen/audio.wav"
+   ],
+   "budget": {
+    "prg": {
+     "used": 9902,
+     "size": 32762,
+     "pct": 30.2
+    },
+    "ram": {
+     "used": 224,
+     "size": 768,
+     "pct": 29.2
+    },
+    "chr": {
+     "bg_tiles": 97,
+     "spr_tiles": 34,
+     "bg_nonblank": 95,
+     "spr_nonblank": 34
+    },
+    "palettes": {
+     "bg": 4,
+     "spr": 4,
+     "backdrop": 1
+    },
+    "sprites_per_line_worst": 4
+   },
+   "scenario_results": [
+    {
+     "name": "rom-header",
+     "ok": true
+    },
+    {
+     "name": "nes-budget",
+     "ok": true
+    },
+    {
+     "name": "feel.fceumm",
+     "ok": true
+    },
+    {
+     "name": "feel.fceumm.visual",
+     "ok": true
+    },
+    {
+     "name": "feel.mesen",
+     "ok": true
+    },
+    {
+     "name": "feel.mesen.visual",
+     "ok": true
+    },
+    {
+     "name": "play.fceumm",
+     "ok": true
+    },
+    {
+     "name": "play.fceumm.visual",
+     "ok": true
+    },
+    {
+     "name": "play.mesen",
+     "ok": true
+    },
+    {
+     "name": "play.mesen.visual",
+     "ok": true
+    },
+    {
+     "name": "audio",
+     "ok": true
+    }
+   ]
+  }
+ },
+ "seconds": 12.1,
+ "ok": true,
+ "timestamp": "2026-12-18T03:32:53+00:00"
+}

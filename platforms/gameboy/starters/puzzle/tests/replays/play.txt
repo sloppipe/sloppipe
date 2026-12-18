@@ -1,0 +1,86 @@
+# Interactive scenario on level 1 (FIRST LIGHT: gardener at x=2 y=2, pot at x=5, sun patch at x=7;
+# 0-based cells as in the debug block). Event-synchronised with `until`,
+# so it does not depend on boot timing. Scenes: 0 title, 1 play, 2 win, 3 end.
+# Sounds (last_sfx): 1 step, 2 push, 3 bump, 4 sun, 5 undo, 6 restart, 7 win, 8 start.
+idle busy == 0
+until scene == 0 600
+wait 20
+expect screen.colors >= 4
+shot3x title
+press START
+until scene == 1 120
+wait 2
+expect level == 1
+expect px == 2
+expect py == 2
+expect moves == 0
+shot3x level1_start
+
+log real interaction: walk up one cell
+moves U
+expect py == 1
+expect moves == 1
+
+log invalid move: walk into the top wall (refused, counted as a bump, no move)
+audio mark
+moves U
+expect py == 1
+expect moves == 1
+expect bumps == 1
+expect last_sfx == 3
+expect audio.peak > 1000
+
+log recovery: undo the step with B, then walk right and push the pot once
+press B
+until busy == 0 30
+expect py == 2
+expect moves == 0
+expect undos == 1
+moves RRR
+expect px == 5
+expect pushes == 1
+expect last_sfx == 2
+shot3x pushed
+
+log restart mid-level with SELECT: everything returns to the start state
+press SELECT
+until restarts == 1 30
+expect px == 2
+expect py == 2
+expect moves == 0
+expect pushes == 0
+expect last_sfx == 6
+
+log solve: shortest route
+audio mark
+moves RRRR
+until scene == 2 30
+expect pots_left == 0
+expect solved == 1
+wait 30
+shot3x level1_clear
+expect audio.peak > 1000
+until scene == 1 200
+expect level == 2
+wait 2
+shot3x level2_start
+
+log level 2: push the right-hand pot into the wall (refused), which also leaves it stuck,
+log so restart with SELECT and play the shortest route
+moves R
+expect px == 5
+moves R
+expect px == 6
+expect pushes == 1
+moves R
+expect px == 6
+expect pushes == 1
+expect bumps == 1
+shot3x level2_stuck
+press SELECT
+until restarts == 2 30
+expect moves == 0
+expect pushes == 0
+moves @2
+until scene == 2 30
+expect solved == 2

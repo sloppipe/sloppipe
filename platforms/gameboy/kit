@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Game Boy / Game Boy Color kit entry point (contract: docs/KIT-CONTRACT.md). Help: kit --help
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec python3 -I "$HERE/tools/kit.py" "$@"

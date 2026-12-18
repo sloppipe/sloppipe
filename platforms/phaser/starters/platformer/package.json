@@ -1,0 +1,29 @@
+{
+  "name": "kindle",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Kindle: a tiny Phaser 4 platformer starter (gametime phaser kit).",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "levels": "node tools/check-levels.ts",
+    "test:logic": "vitest run",
+    "test:e2e": "playwright test",
+    "serve": "node tools/serve.mjs --dir dist"
+  },
+  "dependencies": {
+    "phaser": "4.3.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/node": "24.19.5",
+    "typescript": "7.0.2",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

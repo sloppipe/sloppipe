@@ -1,0 +1,48 @@
+# Jump feel on level 1: variable height, jump buffering and coyote time.
+# Every jump is driven by real pad input; the checks only read the debug block.
+until scene == 0 600
+wait 10
+press START
+until scene == 1 120
+wait 2
+
+log tap jump: releasing A at once gives a short hop (cut to 2 px/frame)
+holdu A vy < 0 10
+until ground == 1 60
+expect jumps == 1
+expect py == 208
+
+log jump buffer: press A just before landing; the jump fires on touchdown with no new press
+holdu A vy < 0 10
+holdu A vy >= 0 60
+until py >= 200 60
+expect ground == 0
+press A
+until jumps == 3 10
+expect jumps == 3
+until ground == 1 90
+
+log coyote time: run off the ledge's edge and jump after leaving it
+holdu RIGHT px >= 56 120
+holdu RIGHT+A vy < 0 10
+holdu RIGHT+A vy >= 0 60
+holdu RIGHT ground == 1 90
+expect py == 160
+holdu RIGHT ground == 0 60
+hold 2 RIGHT
+expect ground == 0
+expect vy > 0
+expect coyote >= 1
+expect jumps == 4
+log already falling, A still jumps (coyote frames left)
+holdu RIGHT+A jumps == 5 6
+expect vy < 0
+holdu RIGHT+A vy >= 0 60
+log no input after the apex: air momentum carries the hero onto the mound
+until ground == 1 90
+expect py == 144
+expect deaths == 0
+holdu LEFT scene == 3 120
+expect cleared == 1
+wait 20
+shot3x coyote_clear

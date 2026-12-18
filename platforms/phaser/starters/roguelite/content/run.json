@@ -1,0 +1,148 @@
+{
+  "title": "Rootdeep",
+  "player": {
+    "hp": 5,
+    "speed": 1.5,
+    "radius": 5,
+    "fireCooldown": 16,
+    "damage": 2,
+    "shotSpeed": 3.6,
+    "range": 150,
+    "dashSpeed": 4.4,
+    "dashTicks": 10,
+    "dashCooldown": 54,
+    "iframes": 60
+  },
+  "choices": 3,
+  "drops": {
+    "heartChance": 0.07,
+    "clearHeartChance": 0.25
+  },
+  "spawnGrace": 45,
+  "modes": [
+    {
+      "id": "descent",
+      "name": "Descent",
+      "text": "Four floors down to the Blight Mother.",
+      "floors": [
+        "upper",
+        "middle",
+        "lower",
+        "heart"
+      ],
+      "bossHpScale": 1
+    },
+    {
+      "id": "short",
+      "name": "Short run",
+      "text": "One floor, then the Blight Mother. A few minutes.",
+      "floors": [
+        "sprint"
+      ],
+      "bossHpScale": 0.4
+    }
+  ],
+  "floors": [
+    {
+      "id": "upper",
+      "name": "Upper Roots",
+      "rooms": 9,
+      "points": [
+        5,
+        7
+      ],
+      "waves": 1,
+      "pool": [
+        "mite",
+        "spitter",
+        "bloater"
+      ],
+      "hpScale": 1,
+      "speedScale": 1,
+      "exit": "stairs",
+      "palette": 0
+    },
+    {
+      "id": "middle",
+      "name": "Tangled Middle",
+      "rooms": 10,
+      "points": [
+        6,
+        9
+      ],
+      "waves": 2,
+      "pool": [
+        "mite",
+        "spitter",
+        "bloater",
+        "beetle"
+      ],
+      "hpScale": 1.35,
+      "speedScale": 1.05,
+      "exit": "stairs",
+      "palette": 1
+    },
+    {
+      "id": "lower",
+      "name": "Sunless Hollow",
+      "rooms": 10,
+      "points": [
+        7,
+        10
+      ],
+      "waves": 2,
+      "pool": [
+        "mite",
+        "spitter",
+        "bloater",
+        "beetle"
+      ],
+      "hpScale": 1.75,
+      "speedScale": 1.1,
+      "exit": "stairs",
+      "palette": 2
+    },
+    {
+      "id": "heart",
+      "name": "Rotting Heart",
+      "rooms": 8,
+      "points": [
+        8,
+        11
+      ],
+      "waves": 2,
+      "pool": [
+        "mite",
+        "spitter",
+        "bloater",
+        "beetle"
+      ],
+      "hpScale": 2.2,
+      "speedScale": 1.15,
+      "exit": "boss",
+      "boss": "mother",
+      "palette": 3
+    },
+    {
+      "id": "sprint",
+      "name": "Root Hollow",
+      "rooms": 6,
+      "points": [
+        4,
+        6
+      ],
+      "waves": 1,
+      "pool": [
+        "mite",
+        "spitter",
+        "bloater",
+        "beetle"
+      ],
+      "hpScale": 1,
+      "speedScale": 1,
+      "exit": "boss",
+      "boss": "mother",
+      "palette": 3
+    }
+  ]
+}

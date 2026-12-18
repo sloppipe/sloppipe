@@ -1,0 +1,5 @@
+# Paths the host committer may stage and commit: git pathspecs, one per line.
+# CONTENT.md section 11: the SlopPipe content paths are exactly content/.
+# Each `dir/` here must match a `dir/**` in WRITE_GLOBS
+# (src/server/content/allowlist.ts); allowlist.test.ts checks.
+content/

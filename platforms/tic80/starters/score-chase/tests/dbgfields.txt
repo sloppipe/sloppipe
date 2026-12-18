@@ -1,0 +1,32 @@
+# Debug block the game writes every frame (write_dbg in cart.lua) and the kit harness only reads.
+# Same order and sizes as DBGF in cart.lua. Sizes: 1, 2 or 4 bytes, little-endian; 's' = signed.
+magic SKM1
+addr 0x17F00      # TIC-80 free RAM (0x14EA4-0x17FFF); cart.lua DBG
+scene 1           # 0 title, 1 playing, 2 game over
+score 4
+best 4            # session high score
+mult 1            # chain multiplier 1..MAX_MULT
+shields 1
+tleft 2           # frames left in the round
+px 2              # Skim's centre
+py 2
+sx 2              # nearest spark (0xFFFF = none)
+sy 2
+mx 2              # nearest live mine (0xFFFF = none)
+my 2
+mines 1
+tier 1            # difficulty tier: +1 every TIER_SECONDS
+taken 2           # sparks taken this round
+hits 1            # mine hits this round
+rounds 1          # rounds started this session
+dashing 1
+newbest 1
+last_sfx 1        # id of the last sound effect started
+sfx_count 2       # sound effects started this session
+round_len 1       # ROUND_SECONDS from the source
+combo_max 1       # best chain this round
+gold 1            # gold sparks taken this round
+reason 1          # why the round ended: 1 time, 2 wrecked
+gframe 2          # frames in the current scene
+gx 2              # gold spark (0xFFFF = none)
+gy 2

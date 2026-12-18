@@ -1,0 +1,26 @@
+# Full lap: title, countdown, first gate, a barrier bump (invalid move, speed loss), finish, retry.
+# `kit record` turns this into ../full_run.replay (fixed key timeline + the same checks).
+20 capture title
+30 expect phase == title
+40 tap Enter
++0 note countdown
++60 capture countdown
+sync phase == racing within 240
+0 expect next_cp == 0
+30 capture racing
+auto gate 0 within 900
+0 expect next_cp == 1
+auto wall within 600
+0 expect wall_hits >= 1
+4 capture bump
+auto race within 4200
+0 expect phase == finished
+0 expect next_cp == 5
+0 expect finish_frames > 600
+30 capture finish
+60 tap Enter
+sync phase == countdown within 30
+0 expect next_cp == 0
+0 expect race_frames == 0
+0 expect attempts == 2
+10 end

@@ -1,0 +1,72 @@
+# Stage 1 rules, frame-exact: a press one frame past the coyote window does not jump but is
+# buffered and fires on landing; a press on the last coyote frame jumps; a press 3 frames
+# before landing jumps on landing; checkpoint respawn, pause, settings (volume, shake, reduced motion,
+# colour-safe), and restart.
+40 tap Enter
+sync phase == playing within 30
++0 press Right
+sync air_frames == 7 within 120
++0 tap Space
++2 expect jumps == 0
++0 expect coyote_jumps == 0
+sync buffered_jumps == 1 within 30
++0 expect jumps == 1
+sync grounded == true within 60
+sync air_frames == 6 within 120
++0 tap Space
++2 expect jumps == 2
++0 expect coyote_jumps == 1
++0 release Right
+sync grounded == true within 120
++20 press Space
+sync vy > 0 within 60
++0 release Space
+sync land_in == 3 within 60
++0 press Space
++8 expect buffered_jumps == 2
++0 expect jumps == 4
++0 capture buffered
++2 release Space
+sync grounded == true within 120
+auto reach 51 17 within 1200
++0 expect checkpoints == 1
++0 expect cp_x == 51
++0 capture checkpoint
+auto die within 1200
++0 expect deaths == 1
++0 capture died
+sync phase == playing within 60
++0 expect cell_x == 51
++0 expect grounded == true
+6 capture respawned
+10 tap Escape
++2 expect phase == paused
++0 capture paused
++4 tap Down
++4 tap Down
++4 tap Enter
++2 expect phase == settings
++4 tap Left
++2 expect volume == 7
++4 tap Down
++4 tap Enter
++2 expect shake == false
++4 tap Down
++4 tap Enter
++2 expect reduced_motion == true
++4 tap Down
++4 tap Enter
++2 expect colour_safe == true
++0 capture settings
++4 tap Escape
++2 expect phase == paused
++4 tap Escape
++2 expect phase == playing
++0 expect deaths == 1
++40 capture colour_safe
++4 tap R
++2 expect restarts == 1
++0 expect deaths == 0
++0 expect frames <= 1
++0 expect cp_x == 3
++20 end

@@ -1,0 +1,25 @@
+{
+  "name": "Pulse Relay",
+  "short_name": "Pulse Relay",
+  "description": "Four-lane rhythm game on a synthesized song.",
+  "theme_color": "#07031a",
+  "background_color": "#07031a",
+  "orientation": "any",
+  "icon": {
+    "background": ["#2a0c55", "#07031a"],
+    "shapes": [
+      { "glow": [50, 50, 46], "fill": "#ff3fd255" },
+      { "rect": [18, 16, 12, 68, 6], "fill": "#ffffff14" },
+      { "rect": [34, 16, 12, 68, 6], "fill": "#ffffff14" },
+      { "rect": [50, 16, 12, 68, 6], "fill": "#ffffff14" },
+      { "rect": [66, 16, 12, 68, 6], "fill": "#ffffff14" },
+      { "rect": [12, 70, 72, 4, 2], "fill": "#ffffffcc" },
+      { "rect": [18, 26, 12, 8, 3], "fill": "#3ff0ff" },
+      { "rect": [50, 40, 12, 8, 3], "fill": "#ffd23f" },
+      { "rect": [34, 54, 12, 8, 3], "fill": "#ff3fd2" },
+      { "rect": [66, 64, 12, 8, 3], "fill": "#7cff6b" },
+      { "ring": [72, 68, 12, 3], "fill": "#7cff6bcc" }
+    ]
+  },
+  "probe": { "ready": "s.mode === 'title'", "start": { "key": "Enter" }, "playing": "s.mode === 'playing'" }
+}

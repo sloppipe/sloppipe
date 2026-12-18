@@ -1,0 +1,37 @@
+{
+  "about": "The run: the player, the starting deck, three acts and their encounters, the map, rewards and prices.",
+  "title": "Tidewright",
+  "tagline": "Three storm seas. One deck of tide-spells. Quiet the Maelstrom.",
+  "player": { "name": "The Tidewright", "hp": 80, "energy": 3, "hand": 5, "maxHand": 10 },
+  "startDeck": ["oar-strike", "oar-strike", "oar-strike", "oar-strike", "oar-strike", "brace", "brace", "brace", "brace", "salt-spray"],
+  "startCharms": ["cork-float"],
+  "map": { "rows": 6, "columns": 4, "paths": 4, "weights": { "fight": 50, "event": 18, "shop": 10, "elite": 14, "rest": 8 }, "eliteFrom": 2, "restFrom": 3 },
+  "acts": [
+    { "id": "shallows", "name": "The Shallows", "palette": 0,
+      "easy": [["rust-crab"], ["gale-gull", "gale-gull"], ["spiny-urchin"], ["moon-jelly", "gale-gull"]],
+      "fights": [["rust-crab", "gale-gull"], ["moon-jelly", "spiny-urchin"], ["gale-gull", "gale-gull", "gale-gull"], ["rust-crab", "moon-jelly"], ["spiny-urchin", "spiny-urchin"]],
+      "elites": [["lantern-eel"]],
+      "boss": ["wreck-warden"] },
+    { "id": "kelp-deep", "name": "The Kelp Deep", "palette": 1,
+      "easy": [["kelp-wraith"], ["ink-squid"]],
+      "fights": [["kelp-wraith", "ink-squid"], ["siren-shell", "barnacle-brute"], ["ink-squid", "ink-squid"], ["siren-shell", "kelp-wraith"], ["barnacle-brute"]],
+      "elites": [["ink-matron"]],
+      "boss": ["drowned-admiral"] },
+    { "id": "maelstrom", "name": "The Maelstrom", "palette": 2,
+      "easy": [["storm-ray"], ["brine-hag"]],
+      "fights": [["storm-ray", "whirl-imp"], ["brine-hag", "ghost-crew"], ["ghost-crew", "ghost-crew", "ghost-crew"], ["whirl-imp", "whirl-imp"], ["storm-ray", "brine-hag"]],
+      "elites": [["thunder-turtle"]],
+      "boss": ["maelstrom-heart"] }
+  ],
+  "rewards": {
+    "fightGold": [12, 18], "eliteGold": [28, 36], "bossGold": [70, 80],
+    "cardChoices": 3,
+    "fightRarity": { "common": 62, "uncommon": 32, "rare": 6 },
+    "eliteRarity": { "common": 40, "uncommon": 45, "rare": 15 },
+    "bossCharmChoices": 3,
+    "bossHealPercent": 100
+  },
+  "rest": { "healPercent": 35 },
+  "shop": { "cards": 5, "charms": 2, "prices": { "common": 45, "uncommon": 70, "rare": 110, "charm": 130 }, "removeBase": 60, "removeStep": 25 },
+  "startGold": 60
+}

@@ -1,0 +1,144 @@
+{
+ "godot": {
+  "version": "4.8-stable",
+  "version_string_prefix": "4.8.stable.official",
+  "template_dir": "4.8.stable",
+  "base_url": "https://github.com/godotengine/godot/releases/download/4.8-stable",
+  "sums_file": "SHA512-SUMS.txt",
+  "editor": {
+   "file": "Godot_v4.8-stable_linux.x86_64.zip",
+   "member": "Godot_v4.8-stable_linux.x86_64",
+   "sha512": "3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b"
+  },
+  "templates": {
+   "file": "Godot_v4.8-stable_export_templates.tpz",
+   "sha512": "1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307",
+   "members": [
+    "version.txt",
+    "icudt_godot.dat",
+    "linux_release.x86_64",
+    "linux_debug.x86_64",
+    "windows_release_x86_64.exe",
+    "windows_debug_x86_64.exe",
+    "windows_release_x86_64_console.exe",
+    "windows_debug_x86_64_console.exe"
+   ]
+  }
+ },
+ "render_sysroot": {
+  "why": "User-space Xvfb + Mesa llvmpipe for rendered tests on a headless host without sudo. Extracted with apt-get download + dpkg -x; nothing is installed system-wide.",
+  "xvfb_patch": {
+   "binary": "usr/bin/Xvfb",
+   "output": "usr/bin/Xvfb-gt",
+   "find": "-ar2\u0000/usr/bin\u0000",
+   "replace_dir": "xkbbin"
+  },
+  "debs": [
+   {
+    "package": "libegl-mesa0",
+    "version": "26.2.4-1ubuntu1~26.04.1",
+    "sha256": "27b9681671621096e8f39f0a7ae2b1608e3e359ed0b47d6dfa62fe3174fdea21"
+   },
+   {
+    "package": "libegl1",
+    "version": "1.7.0-3",
+    "sha256": "cf2a6549bbc4339671901bde97c0ca41c380c5783179ef68977bf86151f03766"
+   },
+   {
+    "package": "libfontenc1",
+    "version": "1:1.1.8-1build2",
+    "sha256": "1fab0e125d793da45d91b346c334c496776d69709a7ea78c3b34d5db6db69eab"
+   },
+   {
+    "package": "libgl1-mesa-dri",
+    "version": "26.2.4-1ubuntu1~26.04.1",
+    "sha256": "842e0e0329dbf48e3a81c87c054828f8667ebac130f650f8154699c7827d7548"
+   },
+   {
+    "package": "libgl1",
+    "version": "1.7.0-3",
+    "sha256": "83ec3a454b28e947a6886e9ae8167e129e25d7a2fd741aaffcdca76eddff5955"
+   },
+   {
+    "package": "libglvnd0",
+    "version": "1.7.0-3",
+    "sha256": "db2cd8cff67e3e210f5223dfe41f000efd4d3d887ab05bda2e88c4a622f12b36"
+   },
+   {
+    "package": "libglx-mesa0",
+    "version": "26.2.4-1ubuntu1~26.04.1",
+    "sha256": "a45ed187c5d67b840b81f9511603fb0eae341efdae4f70c600b19a1a6f48b3d6"
+   },
+   {
+    "package": "libglx0",
+    "version": "1.7.0-3",
+    "sha256": "e0b75c32f773201ebca2184d94dfc34f6e09470c7cf6e425d48b270e516fd909"
+   },
+   {
+    "package": "libpixman-1-0",
+    "version": "0.46.4-1",
+    "sha256": "55a274db32d4824a1f1a48c42e959fe4293a4e4b545d400d89949cfabe160cc3"
+   },
+   {
+    "package": "libxcb-glx0",
+    "version": "1.17.0-2ubuntu1",
+    "sha256": "857c34618ae56b2577d8d439cf86f80375582626193efaa3229c6767106a1a20"
+   },
+   {
+    "package": "libxcb-shm0",
+    "version": "1.17.0-2ubuntu1",
+    "sha256": "e70d52936aabd7a90e9cd8af0f54ca050cde244f8382ffc5524ba65117c199c4"
+   },
+   {
+    "package": "libxcursor1",
+    "version": "1:1.2.3-1build1",
+    "sha256": "0f3d9816a3a557590ca1b31f2548b1988ad7ec9de976bad07cc24cc7d69b4ee7"
+   },
+   {
+    "package": "libxcvt0",
+    "version": "0.1.3-1build1",
+    "sha256": "3660c17f9a96c3fe1edd81b2795a17d273b3da39444f2d39f715ebd85cabe6ff"
+   },
+   {
+    "package": "libxfont2",
+    "version": "1:2.0.6-2ubuntu0.2",
+    "sha256": "eeca46a661876466a8f96469054427f0b18a10a758c4c69d2c5f20b290f6f056"
+   },
+   {
+    "package": "libxinerama1",
+    "version": "2:1.1.4-3build2",
+    "sha256": "02d3dce422acc3ac9b5491f47acdd07bc7c3f78ce193865f2920d38b10fbadf5"
+   },
+   {
+    "package": "libxkbfile1",
+    "version": "1:1.1.0-1build5",
+    "sha256": "40bf42bc549b5d1f848e2ce8c1bafc9777e0fd4b943bbff922dd340f7ab3f5d7"
+   },
+   {
+    "package": "libxxf86vm1",
+    "version": "1:1.1.4-2",
+    "sha256": "ff01ae50526c23c6c747e1efd98ee3785a1d28458e865277fc367c565bb94703"
+   },
+   {
+    "package": "mesa-libgallium",
+    "version": "26.2.4-1ubuntu1~26.04.1",
+    "sha256": "1fbcda09c805ddab93cb727d635ef9d7ee6baa5b0e0e6e942819de9905b9ddf9"
+   },
+   {
+    "package": "x11-xkb-utils",
+    "version": "7.7+9build1",
+    "sha256": "f17d61317a9f0db99db7a2c7b81d462a35008c85089fb573d2175ed504f6157b"
+   },
+   {
+    "package": "xserver-common",
+    "version": "2:21.1.22-1ubuntu1.3",
+    "sha256": "d4ea6392708347a8e89c3cb0421820ae0fbf45d47e78c49876e119db3225aa07"
+   },
+   {
+    "package": "xvfb",
+    "version": "2:21.1.22-1ubuntu1.3",
+    "sha256": "e46d389ef552dfd557df22a49a1071fef2ab499951633e9857ebb763d7ae7d24"
+   }
+  ]
+ }
+}

@@ -1,0 +1,23 @@
+{
+  "_doc": "Video and sound memory plan, checked by tools/budget.py on every build and exported to res/layout.h. VRAM addresses are in 16-bit words (0x0000-0x7FFF = 64 KiB). Tile bases must be 0x1000-aligned (BG) or 0x2000-aligned (OBJ), maps 0x0400-aligned. `size` is the region reserved; the converted data must fit inside it. CGRAM: 2bpp BG3 palettes use colours 4n..4n+3, so the HUD lives in palettes 0-1 and the 4bpp layers start at palette 2.",
+  "vram": {
+    "obj_tiles":  {"addr": "0x0000", "size": "0x2000", "align": "0x2000", "holds": "res/sprites.pic"},
+    "bg1_tiles":  {"addr": "0x2000", "size": "0x1000", "align": "0x1000", "holds": "res/tiles.pic"},
+    "bg2_tiles":  {"addr": "0x3000", "size": "0x2000", "align": "0x1000", "holds": "res/backdrop.pic"},
+    "bg3_tiles":  {"addr": "0x5000", "size": "0x1000", "align": "0x1000", "holds": "res/font.pic"},
+    "bg1_map":    {"addr": "0x6000", "size": "0x0800", "align": "0x0400", "holds": "res/level_map.bin"},
+    "bg2_map":    {"addr": "0x6800", "size": "0x0400", "align": "0x0400", "holds": "res/backdrop.map"},
+    "bg3_map":    {"addr": "0x6C00", "size": "0x0400", "align": "0x0400", "holds": "(HUD buffer, 32x32 entries, written by the game)"}
+  },
+  "cgram": {
+    "hud":    {"first": 0,   "count": 8,  "palette": 0, "bpp": 2, "holds": "res/hud.pal (2 palettes of 4: white text, gold text; colour 0 doubles as the backdrop)"},
+    "bg1":    {"first": 32,  "count": 16, "palette": 2, "bpp": 4, "holds": "res/tiles.pal"},
+    "bg2":    {"first": 48,  "count": 16, "palette": 3, "bpp": 4, "holds": "res/backdrop.pal"},
+    "obj0":   {"first": 128, "count": 16, "palette": 0, "bpp": 4, "holds": "res/sprites.pal"}
+  },
+  "hud_palettes": [
+    [[40, 32, 88], [24, 16, 40], [248, 248, 240], [176, 208, 255]],
+    [[40, 32, 88], [24, 16, 40], [248, 216, 72], [240, 144, 48]]
+  ],
+  "spc": {"sound_region_blocks": 24, "_doc": "SPC RAM for streamed BRR effects (256-byte blocks); every effect must fit. PVSnesLib also caps one effect at 4 KiB."}
+}

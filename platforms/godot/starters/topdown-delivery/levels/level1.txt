@@ -1,0 +1,16 @@
+##############################
+#............................#
+#.HH1HHH..HHHH2H...HH3HHHH...#
+#.HHHHHH..HHHHHH.T.HHHHHHH...#
+#.HHHH4H..HHHHHH...HHHHHHH.T.#
+#C...........................#
+#.......xx......xx...........#
+#.HHHHHH..DDDD....HHHHH5H....#
+#.H6HHHH..DDDD..T.HHHHHHH..x.#
+#...........P................#
+#...........................C#
+#.HHH7HH..HHHHHH..HHHHHH8HH..#
+#.HHHHHH..HHHHHH..HHHHHHHHH..#
+#.HHHHHH..HH9HHH..HHHHHHHHH..#
+#............................#
+##############################

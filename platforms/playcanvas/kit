@@ -1,0 +1,998 @@
+#!/usr/bin/env python3
+"""PlayCanvas (Web 3D) kit entry point for ./gametime (contract v1, docs/KIT-CONTRACT.md).
+
+Games are plain Vite + TypeScript + PlayCanvas Engine projects copied from starters/<recipe>/ (no
+hosted editor, no account). This script wraps their npm scripts with a pinned Node, a primed
+offline npm cache and a kit-local Chromium. Only `setup` downloads anything.
+Exit codes: 0 ok, 1 failed, 2 usage, 3 unsupported, 4 missing.
+
+Adapted from platforms/phaser/kit (same contract, same Node/npm/Playwright approach).
+"""
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import platform
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import urllib.request
+
+KIT = os.path.dirname(os.path.realpath(__file__))
+ROOT = os.path.dirname(os.path.dirname(KIT))
+CACHE = os.path.join(ROOT, ".cache", "kits", "playcanvas")
+SCRATCH = os.path.join(ROOT, ".cache", "scratch")
+OK, FAILED, USAGE, UNSUPPORTED, MISSING = 0, 1, 2, 3, 4
+TARGETS = ["web"]
+STARTERS = {"collectathon-3d": "starters/collectathon-3d"}
+DEFAULT_RECIPE = "collectathon-3d"
+# Chromium already verified by the phaser kit: hard-linked (not downloaded) when the build matches.
+PHASER_BROWSERS = os.path.join(ROOT, ".cache", "kits", "phaser", "ms-playwright")
+GLBS = ("rover.glb", "sprocket.glb")
+SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")
+NODE_VERSION = "24.21.0"
+NODE_DIR = os.path.join(CACHE, "node")
+PW_BROWSERS = os.path.join(CACHE, "ms-playwright")
+NPM_CACHE = os.path.join(CACHE, "npm-cache")
+SETUP_JSON = os.path.join(CACHE, "setup.json")
+COPY_IGNORE = shutil.ignore_patterns("node_modules", "dist", "release", "test-results", "playwright-report", ".out", "preview")
+SETUP_HINT = "run: ./gametime setup --kit playcanvas"
+
+
+def log(msg):
+    print("playcanvas kit: %s" % msg, file=sys.stderr, flush=True)
+
+
+def die(code, msg):
+    log(msg)
+    sys.exit(code)
+
+
+def rel(path):
+    path = os.path.abspath(path)
+    r = os.path.relpath(path, ROOT)
+    return path if r == ".." or r.startswith(".." + os.sep) else r
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).astimezone().isoformat(timespec="seconds")
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def tree_manifest(d):
+    """(sha256 over 'relpath sha' lines, total bytes, {relpath: sha}) for every file under d."""
+    files = {}
+    total = 0
+    for base, dirs, names in os.walk(d):
+        dirs.sort()
+        for n in sorted(names):
+            p = os.path.join(base, n)
+            files[os.path.relpath(p, d)] = sha256_file(p)
+            total += os.path.getsize(p)
+    text = "".join("%s %s\n" % (k, files[k]) for k in sorted(files))
+    return hashlib.sha256(text.encode()).hexdigest(), total, files
+
+
+def env():
+    e = dict(os.environ)
+    e["PATH"] = os.path.join(NODE_DIR, "bin") + os.pathsep + e.get("PATH", "")
+    e["PLAYWRIGHT_BROWSERS_PATH"] = PW_BROWSERS
+    e["npm_config_cache"] = NPM_CACHE
+    e["npm_config_update_notifier"] = "false"
+    e["npm_config_fund"] = "false"
+    e["npm_config_audit"] = "false"
+    e.pop("NODE_OPTIONS", None)
+    return e
+
+
+def run(argv, cwd=None, logfile=None, extra_env=None, timeout=None):
+    """Run argv (list), output to logfile (or stderr). Returns rc."""
+    e = env()
+    e.update(extra_env or {})
+    sys.stderr.flush()
+    if logfile:
+        os.makedirs(os.path.dirname(logfile), exist_ok=True)
+        with open(logfile, "ab") as f:
+            f.write(("$ %s\n" % " ".join(argv)).encode())
+            f.flush()
+            try:
+                return subprocess.run(argv, cwd=cwd, env=e, stdout=f, stderr=subprocess.STDOUT, timeout=timeout).returncode
+            except subprocess.TimeoutExpired:
+                f.write(b"\n[timed out]\n")
+                return 124
+    try:
+        return subprocess.run(argv, cwd=cwd, env=e, stdout=sys.stderr, stderr=sys.stderr, timeout=timeout).returncode
+    except subprocess.TimeoutExpired:
+        return 124
+
+
+def capture_out(argv, cwd=None):
+    try:
+        return subprocess.run(argv, cwd=cwd, env=env(), capture_output=True, text=True, timeout=60).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+# ---------------------------------------------------------------- tool checks
+
+def node_version():
+    node = os.path.join(NODE_DIR, "bin", "node")
+    if not os.path.exists(node):
+        return None
+    return capture_out([node, "--version"]).lstrip("v") or None
+
+
+def chromium_dirs():
+    if not os.path.isdir(PW_BROWSERS):
+        return []
+    return sorted(d for d in os.listdir(PW_BROWSERS) if d.startswith("chromium_headless_shell-"))
+
+
+def read_setup():
+    try:
+        with open(SETUP_JSON) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def lock_hash(starter_dir):
+    return sha256_file(os.path.join(starter_dir, "package-lock.json"))
+
+
+def doctor_report():
+    tools, missing = [], []
+    nv = node_version()
+    ok = nv == NODE_VERSION
+    tools.append({"name": "node", "version": nv or "", "ok": ok, "detail": rel(NODE_DIR) if ok else "need %s in %s" % (NODE_VERSION, rel(NODE_DIR))})
+    if not ok:
+        missing.append("node")
+    npm_v = capture_out([os.path.join(NODE_DIR, "bin", "npm"), "--version"]) if ok else ""
+    tools.append({"name": "npm", "version": npm_v, "ok": bool(npm_v), "detail": "bundled with node"})
+    if not npm_v:
+        missing.append("npm")
+    st = read_setup()
+    for recipe, sub in STARTERS.items():
+        want = lock_hash(os.path.join(KIT, sub))
+        have = st.get("primed", {}).get(recipe)
+        good = have == want
+        tools.append({"name": "npm-cache:%s" % recipe, "version": want[:12], "ok": good, "detail": "offline cache primed from the starter lockfile" if good else "starter lockfile not primed"})
+        if not good:
+            missing.append("npm-cache:%s" % recipe)
+    cds = chromium_dirs()
+    want_rev = st.get("chromium")
+    cok = bool(cds) and (want_rev in cds)
+    tools.append({"name": "chromium-headless-shell", "version": want_rev or (cds[-1] if cds else ""), "ok": cok, "detail": rel(PW_BROWSERS)})
+    if not cok:
+        missing.append("chromium-headless-shell")
+    tools.append({"name": "playwright", "version": st.get("playwright", ""), "ok": bool(st.get("playwright")), "detail": "from the starter lockfile"})
+    wok = st.get("webgl2", False)
+    tools.append({"name": "webgl2", "version": st.get("webgl", "")[:60], "ok": wok, "detail": "headless Chromium must offer WebGL2 (SwiftShader is fine)" if wok else "no WebGL2 context at setup"})
+    if not wok:
+        missing.append("webgl2")
+    return {"kit": "playcanvas", "ok": not missing, "tools": tools, "missing": missing}
+
+
+def require_tools():
+    r = doctor_report()
+    if not r["ok"]:
+        die(MISSING, "missing: %s; %s" % (", ".join(r["missing"]), SETUP_HINT))
+    return r
+
+
+def tool_versions(game=None):
+    st = read_setup()
+    v = {"node": node_version() or "", "chromium": st.get("chromium", "")}
+    if game:
+        for pkg in ("playcanvas", "vite", "vitest", "typescript", "@playwright/test"):
+            try:
+                with open(os.path.join(game, "node_modules", pkg, "package.json")) as f:
+                    v[pkg] = json.load(f)["version"]
+            except (OSError, ValueError, KeyError):
+                v[pkg] = ""
+    return v
+
+
+# ---------------------------------------------------------------- setup
+
+def node_platform():
+    m = platform.machine().lower()
+    arch = {"x86_64": "x64", "amd64": "x64", "aarch64": "arm64", "arm64": "arm64"}.get(m)
+    if sys.platform != "linux" or not arch:
+        die(UNSUPPORTED, "setup knows Linux x64/arm64 only (found %s %s)" % (sys.platform, m))
+    return "node-v%s-linux-%s" % (NODE_VERSION, arch)
+
+
+def setup_node():
+    if node_version() == NODE_VERSION:
+        log("node %s: reuse %s" % (NODE_VERSION, rel(NODE_DIR)))
+        return
+    name = node_platform()
+    # Reuse an identical install that already exists on this host (no download).
+    candidates = [os.path.join(os.path.expanduser("~"), ".local", "opt", name)]
+    which = shutil.which("node")
+    if which:
+        candidates.append(os.path.dirname(os.path.dirname(os.path.realpath(which))))
+    for c in candidates:
+        node = os.path.join(c, "bin", "node")
+        if os.path.exists(node) and capture_out([node, "--version"]) == "v" + NODE_VERSION:
+            if os.path.islink(NODE_DIR) or os.path.exists(NODE_DIR):
+                os.remove(NODE_DIR) if os.path.islink(NODE_DIR) else shutil.rmtree(NODE_DIR)
+            os.symlink(c, NODE_DIR)
+            log("node %s: linked existing install %s" % (NODE_VERSION, c))
+            return
+    base = "https://nodejs.org/dist/v%s/" % NODE_VERSION
+    tarname = name + ".tar.xz"
+    dl = os.path.join(CACHE, "downloads")
+    os.makedirs(dl, exist_ok=True)
+    sums = urllib.request.urlopen(base + "SHASUMS256.txt", timeout=60).read().decode()
+    want = next((l.split()[0] for l in sums.splitlines() if l.endswith("  " + tarname)), None)
+    if not want:
+        die(FAILED, "no checksum for %s in SHASUMS256.txt" % tarname)
+    path = os.path.join(dl, tarname)
+    if not (os.path.exists(path) and sha256_file(path) == want):
+        log("downloading %s" % (base + tarname))
+        urllib.request.urlretrieve(base + tarname, path + ".part")
+        os.replace(path + ".part", path)
+    if sha256_file(path) != want:
+        die(FAILED, "checksum mismatch for %s" % tarname)
+    with tarfile.open(path) as t:
+        t.extractall(CACHE, filter="data")
+    if os.path.islink(NODE_DIR):
+        os.remove(NODE_DIR)
+    os.symlink(os.path.join(CACHE, name), NODE_DIR)
+    log("node %s installed (sha256 verified against nodejs.org SHASUMS256.txt)" % NODE_VERSION)
+
+
+def link_phaser_chromium(prime):
+    """If the phaser kit already holds the exact browser builds this Playwright wants, hard-link
+    them (same bytes, no download, and no run-time dependency: the links survive removing the
+    phaser cache). `playwright install` afterwards fills anything still missing."""
+    try:
+        with open(os.path.join(prime, "node_modules", "playwright-core", "browsers.json")) as f:
+            browsers = json.load(f)["browsers"]
+    except (OSError, ValueError, KeyError):
+        return
+    want = ["%s-%s" % (b["name"].replace("-", "_"), b["revision"]) for b in browsers if b.get("name") in ("chromium-headless-shell", "ffmpeg")]
+    for name in want:
+        src = os.path.join(PHASER_BROWSERS, name)
+        dst = os.path.join(PW_BROWSERS, name)
+        if os.path.isdir(dst) or not os.path.isfile(os.path.join(src, "INSTALLATION_COMPLETE")):
+            continue
+        os.makedirs(PW_BROWSERS, exist_ok=True)
+        tmp = dst + ".tmp"
+        if os.path.exists(tmp):
+            shutil.rmtree(tmp)
+        if subprocess.run(["cp", "-al", src, tmp]).returncode == 0:
+            os.replace(tmp, dst)
+            log("%s: hard-linked from %s (same build, no download)" % (name, rel(src)))
+        else:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+def cmd_setup(a):
+    os.makedirs(CACHE, exist_ok=True)
+    setup_node()
+    st = read_setup()
+    st.setdefault("primed", {})
+    for recipe, sub in STARTERS.items():
+        starter = os.path.join(KIT, sub)
+        want = lock_hash(starter)
+        prime = os.path.join(CACHE, "prime", recipe)
+        marker = os.path.join(prime, "node_modules", ".gametime-lock")
+        if st["primed"].get(recipe) == want and os.path.exists(marker):
+            log("npm cache for %s: reuse (lockfile %s)" % (recipe, want[:12]))
+        else:
+            os.makedirs(prime, exist_ok=True)
+            for f in ("package.json", "package-lock.json", ".npmrc"):
+                shutil.copy2(os.path.join(starter, f), os.path.join(prime, f))
+            log("priming npm cache from %s/package-lock.json" % sub)
+            if run(["npm", "ci", "--no-audit", "--no-fund"], cwd=prime) != 0:
+                die(FAILED, "npm ci failed while priming (network?)")
+            with open(marker, "w") as f:
+                f.write(want)
+            st["primed"][recipe] = want
+        pw = os.path.join(prime, "node_modules", "@playwright", "test", "package.json")
+        with open(pw) as f:
+            st["playwright"] = json.load(f)["version"]
+        link_phaser_chromium(prime)
+        log("installing Chromium headless shell into %s (no-op when already present)" % rel(PW_BROWSERS))
+        if run(["npx", "--no-install", "playwright", "install", "chromium", "--only-shell"], cwd=prime) != 0:
+            die(FAILED, "playwright install failed")
+        probe = (
+            "const {chromium}=require('@playwright/test');(async()=>{const b=await chromium.launch();"
+            "const p=await b.newPage();const r=await p.evaluate(()=>{const c=document.createElement('canvas');"
+            "const g=c.getContext('webgl2');if(!g)return 'none';"
+            "const d=g.getExtension('WEBGL_debug_renderer_info');return 'webgl2 '+(d?g.getParameter(d.UNMASKED_RENDERER_WEBGL):'')});"
+            "console.log(b.version()+'|'+r);await b.close()})().catch(e=>{console.error(e);process.exit(1)})"
+        )
+        out = capture_out(["node", "-e", probe], cwd=prime)
+        if "|" not in out:
+            die(FAILED, "Chromium did not launch headless (missing system libraries?); see `npx playwright install-deps --dry-run`")
+        ver, webgl = out.split("|", 1)
+        st["chromium"] = (chromium_dirs() or [""])[-1]
+        st["chromium_version"] = ver
+        st["webgl"] = webgl
+        st["webgl2"] = webgl.startswith("webgl2")
+        if not st["webgl2"]:
+            die(FAILED, "headless Chromium has no WebGL2 context (%s); the PlayCanvas starter needs it" % webgl)
+    st["node"] = NODE_VERSION
+    st["updated"] = now()
+    with open(SETUP_JSON, "w") as f:
+        json.dump(st, f, indent=2)
+    log("ready: node %s, playwright %s, %s (%s), WebGL: %s" % (NODE_VERSION, st["playwright"], st["chromium"], st["chromium_version"], st["webgl"]))
+    return OK
+
+
+def cmd_doctor(a):
+    r = doctor_report()
+    if a.json:
+        print(json.dumps(r, indent=2))
+    else:
+        for t in r["tools"]:
+            print("%-26s %-4s %-14s %s" % (t["name"], "ok" if t["ok"] else "MISS", t["version"][:14], t["detail"]))
+        if not r["ok"]:
+            print(SETUP_HINT)
+    return OK if r["ok"] else MISSING
+
+
+# ---------------------------------------------------------------- games
+
+def game_dir(p):
+    g = os.path.abspath(p)
+    if not os.path.isfile(os.path.join(g, "package.json")) or not os.path.isfile(os.path.join(g, "game.json")):
+        die(USAGE, "%s is not a playcanvas game (needs package.json and game.json)" % p)
+    return g
+
+
+def read_game(g):
+    with open(os.path.join(g, "game.json")) as f:
+        return json.load(f)
+
+
+def check_target(t):
+    if t and t not in TARGETS:
+        die(USAGE, "unknown target %r (playcanvas targets: %s)" % (t, ", ".join(TARGETS)))
+    return t or "web"
+
+
+def git(*args):
+    try:
+        return subprocess.run(["git", "-C", ROOT] + list(args), capture_output=True, text=True, timeout=30).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def source_rev():
+    return {"rev": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain"))}
+
+
+def cmd_new(a):
+    if not SLUG_RE.match(a.slug or ""):
+        die(USAGE, "bad slug %r (lowercase letters, digits, dashes; 2-41 chars)" % a.slug)
+    check_target(a.target)
+    recipe = a.recipe or DEFAULT_RECIPE
+    if recipe not in STARTERS:
+        die(USAGE, "unknown recipe %r (playcanvas recipes: %s)" % (recipe, ", ".join(STARTERS)))
+    dest = os.path.abspath(a.dest)
+    if os.path.lexists(dest):
+        die(USAGE, "%s already exists; refusing to overwrite" % a.dest)
+    src = os.path.join(KIT, STARTERS[recipe])
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    shutil.copytree(src, dest, ignore=COPY_IGNORE, symlinks=False)
+    pj = os.path.join(dest, "package.json")
+    with open(pj) as f:
+        pkg = json.load(f)
+    pkg["name"] = a.slug
+    with open(pj, "w") as f:
+        json.dump(pkg, f, indent=2)
+        f.write("\n")
+    lock = os.path.join(dest, "package-lock.json")
+    with open(lock) as f:
+        lk = json.load(f)
+    lk["name"] = a.slug
+    lk.get("packages", {}).get("", {})["name"] = a.slug
+    with open(lock, "w") as f:
+        json.dump(lk, f, indent=2)
+        f.write("\n")
+    sub = "platforms/playcanvas/" + STARTERS[recipe]
+    game = {
+        "contract": 1,
+        "slug": a.slug,
+        "kit": "playcanvas",
+        "target": "web",
+        "recipe": recipe,
+        "created": datetime.date.today().isoformat(),
+        "starter": {
+            "kit": "playcanvas",
+            "path": STARTERS[recipe],
+            "version": git("log", "-1", "--format=%H", "--", sub) or "untracked",
+            "dirty": bool(git("status", "--porcelain", "--", sub)),
+            "update": "Diff %s at a newer revision against this game's copy and merge by hand; rerun ./gametime test." % sub,
+        },
+    }
+    with open(os.path.join(dest, "game.json"), "w") as f:
+        json.dump(game, f, indent=2)
+        f.write("\n")
+    print(rel(dest))
+    return OK
+
+
+def ensure_deps(g, logfile=None):
+    """Install the game's locked deps from the primed cache, offline. Never touches the network."""
+    want = sha256_file(os.path.join(g, "package-lock.json"))
+    marker = os.path.join(g, "node_modules", ".gametime-lock")
+    try:
+        with open(marker) as f:
+            if f.read().strip() == want:
+                return
+    except OSError:
+        pass
+    log("installing locked dependencies offline from the kit cache")
+    rc = run(["npm", "ci", "--offline", "--no-audit", "--no-fund"], cwd=g, logfile=logfile)
+    if rc != 0:
+        die(MISSING, "offline `npm ci` failed: the game's lockfile needs packages the kit cache lacks. "
+                     "If you changed dependencies on purpose, run `npm install` in the game with network; else %s" % SETUP_HINT)
+    with open(marker, "w") as f:
+        f.write(want)
+
+
+def validate_bundle(g):
+    """Check dist/: index.html exists and every local script/style/asset it references exists."""
+    dist = os.path.join(g, "dist")
+    index = os.path.join(dist, "index.html")
+    if not os.path.isfile(index):
+        return False, "dist/index.html missing"
+    html = open(index, encoding="utf-8").read()
+    refs = re.findall(r'(?:src|href)="([^"]+)"', html)
+    local = [r for r in refs if not re.match(r"^(?:[a-z]+:|//|#)", r)]
+    missing = [r for r in local if not os.path.isfile(os.path.normpath(os.path.join(dist, r.lstrip("/"))))]
+    if missing:
+        return False, "index.html references missing files: %s" % ", ".join(missing)
+    if any(r.startswith("/") for r in local):
+        return False, "absolute asset paths (base must be './' so the bundle works from any folder)"
+    if not any(r.endswith(".js") for r in local):
+        return False, "no script in index.html"
+    glb_notes = []
+    for name in GLBS:
+        ok, note = check_glb(os.path.join(dist, "generated", name))
+        if not ok:
+            return False, "generated/%s: %s" % (name, note)
+        glb_notes.append("%s %s" % (name, note))
+    _, total, files = tree_manifest(dist)
+    return True, "%d files, %d bytes, %d local refs resolved, relative base; %s" % (len(files), total, len(local), "; ".join(glb_notes))
+
+
+def check_glb(path):
+    """glTF 2.0 binary: magic, version 2, length field, JSON chunk with meshes and materials."""
+    try:
+        data = open(path, "rb").read()
+    except OSError:
+        return False, "missing"
+    if len(data) < 20 or data[:4] != b"glTF":
+        return False, "bad magic"
+    ver, length = int.from_bytes(data[4:8], "little"), int.from_bytes(data[8:12], "little")
+    if ver != 2 or length != len(data):
+        return False, "version %d, length field %d vs %d bytes" % (ver, length, len(data))
+    jl = int.from_bytes(data[12:16], "little")
+    if data[16:20] != b"JSON":
+        return False, "first chunk is not JSON"
+    try:
+        doc = json.loads(data[20:20 + jl])
+    except ValueError:
+        return False, "JSON chunk does not parse"
+    if not doc.get("meshes") or not doc.get("materials"):
+        return False, "no meshes or materials"
+    return True, "glTF 2.0, %d bytes, %d meshes, %d materials" % (len(data), len(doc["meshes"]), len(doc["materials"]))
+
+
+def build(g, logfile):
+    ensure_deps(g, logfile)
+    rc = run(["npm", "run", "build"], cwd=g, logfile=logfile)
+    return rc
+
+
+def cmd_build(a):
+    g = game_dir(a.game)
+    check_target(a.target)
+    require_tools()
+    rc = build(g, None)
+    if rc != 0:
+        die(FAILED, "build failed (typecheck, level validation or bundling; see output above)")
+    ok, detail = validate_bundle(g)
+    if not ok:
+        die(FAILED, "bundle check failed: %s" % detail)
+    print(rel(os.path.join(g, "dist", "index.html")))
+    log(detail)
+    return OK
+
+
+def play_text(g):
+    r = rel(g)
+    q = r if " " not in r else "'%s'" % r
+    return (
+        "Build:  ./gametime build %s   (or platforms/playcanvas/kit build %s)\n"
+        "Play:   platforms/playcanvas/kit serve %s   -> http://127.0.0.1:4173/  (Ctrl-C stops it)\n"
+        "        keyboard: arrows/WASD drive, Enter start/retry, P pause, R restart, M mute; touch joystick + buttons on phones\n"
+        "        needs WebGL2; add ?quality=low (no shadows) on slow machines, ?quality=high to force shadows\n"
+        "Another machine: ssh -L 4173:127.0.0.1:4173 <this-host>, then open http://127.0.0.1:4173/\n"
+        "Or copy %s/dist/ to any static web host (relative paths). Opening dist/index.html from file:// does not work (ES modules).\n"
+        % (os.path.basename(g), q, q, r)
+    )
+
+
+def cmd_play(a):
+    g = game_dir(a.game)
+    check_target(a.target)
+    print(play_text(g), end="")
+    if not os.path.isfile(os.path.join(g, "dist", "index.html")):
+        print("(not built yet: build first)")
+    return OK
+
+
+def cmd_serve(a):
+    """Blocking local server for a human; not used by tests."""
+    g = game_dir(a.game)
+    require_tools()
+    if not os.path.isfile(os.path.join(g, "dist", "index.html")):
+        die(USAGE, "build first: platforms/playcanvas/kit build %s" % a.game)
+    os.execvpe("node", ["node", os.path.join(g, "tools", "serve.mjs"), "--dir", os.path.join(g, "dist"), "--port", str(a.port)], env())
+
+
+class Server:
+    """The built bundle on an ephemeral 127.0.0.1 port; stopped by PID."""
+
+    def __init__(self, g, logfile):
+        self.g = g
+        self.logfile = logfile
+        self.proc = None
+        self.url = None
+
+    def __enter__(self):
+        self.proc = subprocess.Popen(
+            ["node", os.path.join(self.g, "tools", "serve.mjs"), "--dir", os.path.join(self.g, "dist"), "--port", "0"],
+            cwd=self.g, env=env(), stdout=subprocess.PIPE, stderr=open(self.logfile, "ab"), text=True,
+        )
+        deadline = time.time() + 15
+        line = ""
+        while time.time() < deadline:
+            line = self.proc.stdout.readline()
+            if line.startswith("SERVING "):
+                self.url = line.split()[1]
+                break
+            if self.proc.poll() is not None:
+                break
+        if not self.url:
+            self.__exit__(None, None, None)
+            raise RuntimeError("static server did not start: %r" % line)
+        if not self.url.startswith("http://127.0.0.1:"):
+            self.__exit__(None, None, None)
+            raise RuntimeError("server not on loopback: %s" % self.url)
+        return self
+
+    def __exit__(self, *exc):
+        p = self.proc
+        if p and p.poll() is None:
+            os.kill(p.pid, signal.SIGTERM)
+            try:
+                p.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                os.kill(p.pid, signal.SIGKILL)
+                p.wait()
+        return False
+
+
+def playwright_scenarios(report_path):
+    out = []
+    try:
+        with open(report_path) as f:
+            rep = json.load(f)
+    except (OSError, ValueError):
+        return [{"name": "playwright", "ok": False, "detail": "no JSON report (runner crashed?)"}]
+
+    def walk(suite, prefix):
+        title = suite.get("title", "")
+        here = prefix + ([title] if title and not title.endswith(".ts") else [])
+        for spec in suite.get("specs", []):
+            for t in spec.get("tests", []):
+                res = (t.get("results") or [{}])[-1]
+                status = t.get("status")
+                if status == "skipped":
+                    continue
+                err = (res.get("error") or {}).get("message", "")
+                err = re.sub(r"\x1b\[[0-9;]*m", "", err).strip().splitlines()[:3]
+                caps = [x["description"] for x in t.get("annotations", []) if x.get("type") == "capture"]
+                out.append({
+                    "name": "%s: %s" % (t.get("projectName"), " > ".join(here + [spec.get("title", "")])),
+                    "ok": status == "expected",
+                    "detail": ("%.1fs" % (res.get("duration", 0) / 1000.0)) + ("; " + " | ".join(err) if err else ""),
+                    "last_good_frame": rel(caps[-1]) if caps else "",
+                    "annotations": {x["type"]: x["description"] for x in t.get("annotations", []) if x.get("type") == "audio"},
+                })
+        for s in suite.get("suites", []):
+            walk(s, here)
+
+    for s in rep.get("suites", []):
+        walk(s, [])
+    if not out:
+        out.append({"name": "playwright", "ok": False, "detail": "no tests ran"})
+    return out
+
+
+def run_test(g, out, target="web"):
+    """Build, validate, logic tests, browser tests. Returns (ok, result dict)."""
+    if os.path.isdir(out):
+        shutil.rmtree(out)
+    os.makedirs(out)
+    logf = os.path.join(out, "test.log")
+    cmds = []
+    scenarios = []
+    blockers = []
+
+    def step(argv, cwd, name, extra=None, timeout=None):
+        cmds.append(argv)
+        rc = run(argv, cwd=cwd, logfile=logf, extra_env=extra, timeout=timeout)
+        return rc
+
+    ensure_deps(g, logf)
+    rc = step(["npm", "run", "build"], g, "build", timeout=600)
+    scenarios.append({"name": "build (generate GLB props + typecheck + island validation + vite build)", "ok": rc == 0, "detail": "rc=%d, log %s" % (rc, rel(logf))})
+    artifact = {}
+    if rc == 0:
+        bok, bdetail = validate_bundle(g)
+        scenarios.append({"name": "bundle", "ok": bok, "detail": bdetail})
+        h, total, _ = tree_manifest(os.path.join(g, "dist"))
+        artifact = {"path": rel(os.path.join(g, "dist")), "sha256": h, "bytes": total, "hash_of": "sorted 'path sha256' manifest of dist/"}
+        vjson = os.path.join(out, "vitest.json")
+        rc = step(["npx", "--no-install", "vitest", "run", "--reporter=default", "--reporter=json", "--outputFile.json=" + vjson], g, "vitest", timeout=300)
+        detail = "rc=%d" % rc
+        try:
+            with open(vjson) as f:
+                vj = json.load(f)
+            detail = "%d/%d logic tests passed" % (vj.get("numPassedTests", 0), vj.get("numTotalTests", 0))
+        except (OSError, ValueError):
+            pass
+        scenarios.append({"name": "logic tests (vitest: driving, collection, fall and zapper resets, timer, pause, rank, autopilot clear with input lag, determinism, island validation, GLB scale/orientation/materials)", "ok": rc == 0, "detail": detail})
+        e2e = os.path.join(out, "e2e")
+        try:
+            with Server(g, logf) as srv:
+                argv = ["npx", "--no-install", "playwright", "test"]
+                rc = step(argv, g, "playwright", extra={"GAME_URL": srv.url, "E2E_OUT": e2e, "CAPTURE_DIR": os.path.join(out, "captures")}, timeout=1800)
+                scenarios.append({"name": "browser server", "ok": True, "detail": "served dist/ at %s, stopped by PID %d" % (srv.url, srv.proc.pid)})
+            scenarios.extend(playwright_scenarios(os.path.join(e2e, "playwright.json")))
+            if rc != 0 and all(s["ok"] for s in scenarios):
+                scenarios.append({"name": "playwright", "ok": False, "detail": "runner exited %d" % rc})
+        except RuntimeError as err:
+            scenarios.append({"name": "browser server", "ok": False, "detail": str(err)})
+    caps_dir = os.path.join(out, "captures")
+    captures = sorted(rel(os.path.join(caps_dir, c)) for c in os.listdir(caps_dir)) if os.path.isdir(caps_dir) else []
+    audio = {"checked": False, "detail": "audio test did not run"}
+    for s in scenarios:
+        a = s.pop("annotations", None)
+        if a and a.get("audio"):
+            stats = json.loads(a["audio"])
+            audio = {"checked": s["ok"], "detail": "offline render of %d effects: peak %.2f-%.2f, 0 clipped samples; live playback counted via state.audio" % (
+                len(stats), min(x["peak"] for x in stats), max(x["peak"] for x in stats))}
+    summary = {}
+    try:
+        with open(os.path.join(out, "e2e", "summary-desktop.json")) as f:
+            summary = json.load(f)
+    except (OSError, ValueError):
+        pass
+    if summary.get("audio"):
+        audio["live"] = summary["audio"]
+    ok = all(s["ok"] for s in scenarios)
+    result = {
+        "contract": 1,
+        "kit": "playcanvas",
+        "target": target,
+        "recipe": read_game(g).get("recipe", ""),
+        "game": rel(g),
+        "paths": "relative to the repo root (absolute when outside it)",
+        "source": source_rev(),
+        "tools": tool_versions(g),
+        "commands": cmds,
+        "artifact": artifact,
+        "launch": "platforms/playcanvas/kit serve %s, then open http://127.0.0.1:4173/ (or ./gametime play <slug> for all options)" % rel(g),
+        "scenarios": scenarios,
+        "scope": "Production bundle served on 127.0.0.1 and played in headless Chromium (%s, WebGL2) with real keyboard events "
+                 "(1280x720) and CDP touch events on the joystick and buttons (390x844, isMobile, hasTouch; also 844x390). "
+                 "Read-only state via window.__GAME_STATE__, including measurements of the rendered rover model. Renderer: %s, "
+                 "quality tier '%s' (software GL selects 'low': no shadows or MSAA; one desktop test forces 'high' for captures). "
+                 "Browser touch emulation is not an installed phone build and no real device or GPU was used."
+                 % (read_setup().get("chromium_version", "?"), summary.get("renderer", "?"), summary.get("quality", "?")),
+        "captures": captures,
+        "audio": audio,
+        "run": {k: summary[k] for k in ("finish", "runTicks", "resets", "falls", "zaps", "bumps", "fps", "model") if k in summary},
+        "blockers": blockers,
+        "timestamp": now(),
+    }
+    with open(os.path.join(out, "result.json"), "w") as f:
+        json.dump(result, f, indent=2)
+    return ok, result
+
+
+def default_out(g):
+    return os.path.join(SCRATCH, "playcanvas-test", os.path.basename(g))
+
+
+def print_result(res, out):
+    for s in res["scenarios"]:
+        print("%s  %s  %s" % ("PASS" if s["ok"] else "FAIL", s["name"], s.get("detail", "")))
+    print("result: %s" % rel(os.path.join(out, "result.json")))
+
+
+def cmd_test(a):
+    g = game_dir(a.game)
+    check_target(a.target)
+    require_tools()
+    out = os.path.abspath(a.out) if a.out else default_out(g)
+    ok, res = run_test(g, out)
+    print_result(res, out)
+    return OK if ok else FAILED
+
+
+PREVIEW_PICK = ["desktop-title.png", "desktop-gameplay.png", "desktop-zapped.png", "desktop-finish.png", "desktop-hq-gameplay.png",
+                "phone-title.png", "phone-touch-collect.png", "phone-finish.png", "phone-landscape.png"]
+
+
+def cmd_preview(a):
+    g = game_dir(a.game)
+    check_target(a.target)
+    require_tools()
+    out = default_out(g)
+    ok, res = run_test(g, out)
+    print_result(res, out)
+    if not ok:
+        die(FAILED, "test failed; preview not updated")
+    pv = os.path.join(g, "preview")
+    os.makedirs(pv, exist_ok=True)
+    for n in PREVIEW_PICK:
+        src = os.path.join(out, "captures", n)
+        if os.path.isfile(src):
+            shutil.copy2(src, os.path.join(pv, n))
+            print(rel(os.path.join(pv, n)))
+    return OK
+
+
+def cmd_release(a):
+    g = game_dir(a.game)
+    check_target(a.target)
+    require_tools()
+    out = default_out(g)
+    ok, res = run_test(g, out)
+    print_result(res, out)
+    if not ok:
+        die(FAILED, "gate failed; the existing release (if any) is untouched")
+    rel_dir = os.path.join(g, "release")
+    tmp = rel_dir + ".tmp"
+    if os.path.exists(tmp):
+        shutil.rmtree(tmp)
+    shutil.copytree(os.path.join(g, "dist"), tmp)
+    h, total, files = tree_manifest(tmp)
+    with open(os.path.join(tmp, "RELEASE.json"), "w") as f:
+        json.dump({"slug": read_game(g).get("slug"), "bundle_sha256": h, "bytes": total, "files": files,
+                   "source": res["source"], "tools": res["tools"], "gate": rel(os.path.join(out, "result.json")),
+                   "timestamp": now()}, f, indent=2)
+    old = rel_dir + ".old"
+    if os.path.exists(rel_dir):
+        os.replace(rel_dir, old)
+    os.replace(tmp, rel_dir)
+    if os.path.exists(old):
+        shutil.rmtree(old)
+    print(rel(os.path.join(rel_dir, "index.html")))
+    log("released bundle %s (%d bytes)" % (h[:16], total))
+    return OK
+
+
+# ---------------------------------------------------------------- selftest
+
+def kit_cmd(args, logf):
+    return run([os.path.join(KIT, "kit")] + args, logfile=logf)
+
+
+BLUE = [0.15, 0.45, 0.95]
+
+
+def recolor_rover(game):
+    """Simulate a human asset edit: repaint the rover body blue in its editable source."""
+    path = os.path.join(game, "art", "rover.ts")
+    src = open(path, encoding="utf-8").read()
+    new, n = re.subn(r"body: \[[^\]]*\] as Vec3", "body: [%s] as Vec3" % ", ".join(str(v) for v in BLUE), src, count=1)
+    if n != 1:
+        raise RuntimeError("could not find COLORS.body in art/rover.ts")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(new)
+
+
+def body_color(result_dir):
+    """(RoverBody diffuse as the browser loaded it, share of body-hue pixels around the rover)."""
+    try:
+        with open(os.path.join(result_dir, "e2e", "summary-desktop.json")) as f:
+            model = json.load(f)["model"]
+        return next(m["diffuse"] for m in model["materials"] if m["name"] == "RoverBody"), model.get("bodyHueShare", 0)
+    except (OSError, ValueError, KeyError, StopIteration):
+        return None, 0
+
+
+def cmd_selftest(a):
+    require_tools()
+    scratch = os.path.abspath(a.scratch) if a.scratch else os.path.join(SCRATCH, "playcanvas-selftest")
+    if os.path.realpath(scratch) in (os.path.realpath(ROOT), os.path.realpath(KIT)) or os.path.realpath(scratch).startswith(os.path.realpath(os.path.join(ROOT, "games"))):
+        die(USAGE, "refusing scratch dir %s" % scratch)
+    if os.path.isdir(scratch):
+        shutil.rmtree(scratch)
+    os.makedirs(scratch)
+    logf = os.path.join(scratch, "selftest.log")
+    checks = []
+    cmds = []
+    t0 = time.time()
+
+    def check(name, ok, detail=""):
+        checks.append({"name": name, "ok": bool(ok), "detail": detail})
+        print("%s  %s  %s" % ("PASS" if ok else "FAIL", name, detail), flush=True)
+        return ok
+
+    slug = "isle-selftest"
+    base = os.path.join(scratch, "with space")
+    game_a = os.path.join(base, slug)
+    argv = ["new", game_a, "--slug", slug, "--target", "web", "--recipe", DEFAULT_RECIPE]
+    cmds.append(["platforms/playcanvas/kit"] + [rel(x) if os.path.isabs(x) else x for x in argv])
+    rc = kit_cmd(argv, logf)
+    gj = {}
+    try:
+        gj = read_game(game_a)
+    except (OSError, ValueError):
+        pass
+    check("new (path with a space)", rc == 0 and gj.get("slug") == slug and gj.get("kit") == "playcanvas", "game.json written" if gj else "rc=%d" % rc)
+    check("new refuses overwrite", kit_cmd(argv, logf) == USAGE, "exit 2")
+    check("new rejects bad slug", kit_cmd(["new", os.path.join(base, "x"), "--slug", "Bad_Slug", "--target", "web", "--recipe", DEFAULT_RECIPE], logf) == USAGE, "exit 2")
+    check("new rejects unknown recipe", kit_cmd(["new", os.path.join(base, "y"), "--slug", "yy", "--target", "web", "--recipe", "nope"], logf) == USAGE, "exit 2")
+    check("new rejects unknown target", kit_cmd(["new", os.path.join(base, "z"), "--slug", "zz", "--target", "gbc", "--recipe", DEFAULT_RECIPE], logf) == USAGE, "exit 2")
+
+    out_a = os.path.join(scratch, "run-a")
+    cmds.append(["platforms/playcanvas/kit", "test", rel(game_a), "--target", "web", "--out", rel(out_a)])
+    ok_a, res_a = run_test(game_a, out_a)
+    n_ok = sum(1 for s in res_a["scenarios"] if s["ok"])
+    check("test (desktop + phone)", ok_a, "%d/%d scenarios" % (n_ok, len(res_a["scenarios"])))
+    h1 = res_a["artifact"].get("sha256", "")
+
+    def glb_sha(g):
+        p = os.path.join(g, "dist", "generated", "rover.glb")
+        return sha256_file(p) if os.path.isfile(p) else ""
+
+    glb_a = glb_sha(game_a)
+
+    # Clean rebuild in place (generated props removed too), then a fresh project at another path.
+    shutil.rmtree(os.path.join(game_a, "dist"), ignore_errors=True)
+    shutil.rmtree(os.path.join(game_a, "public", "generated"), ignore_errors=True)
+    rc = build(game_a, logf)
+    h2 = tree_manifest(os.path.join(game_a, "dist"))[0] if rc == 0 else ""
+    check("clean rebuild is byte-identical (bundle + regenerated GLBs)", rc == 0 and h1 and h1 == h2, "dist manifest %s vs %s" % (h1[:12], h2[:12]))
+    game_b = os.path.join(scratch, "copy-b", slug)
+    kit_cmd(["new", game_b, "--slug", slug, "--target", "web", "--recipe", DEFAULT_RECIPE], logf)
+    rc = build(game_b, logf)
+    h3 = tree_manifest(os.path.join(game_b, "dist"))[0] if rc == 0 else ""
+    check("fresh copy at another path builds the same bytes", rc == 0 and h1 == h3, "dist manifest %s vs %s" % (h1[:12], h3[:12]))
+
+    # Human asset edit -> rebuild -> the browser renders the change.
+    recolor_rover(game_b)
+    out_b = os.path.join(scratch, "run-b-asset-edit")
+    cmds.append(["platforms/playcanvas/kit", "test", rel(game_b), "--target", "web", "--out", rel(out_b)])
+    ok_b, res_b = run_test(game_b, out_b)
+    glb_b = glb_sha(game_b)
+    before, _ = body_color(out_a)
+    after, share = body_color(out_b)
+    blue = bool(after) and after[2] > after[0] + 0.3 and after[2] > 0.8
+    edit_ok = bool(ok_b and glb_a and glb_b and glb_a != glb_b and blue)
+    check("asset edit (rover body colour in art/rover.ts) -> rebuild -> loaded model and frame show it", edit_ok,
+          "rover.glb %s -> %s; RoverBody diffuse in the browser %s -> %s; body-hue share around the rover on screen %.2f; full suite %s"
+          % (glb_a[:12], glb_b[:12], before, after, share, "passed" if ok_b else "FAILED"))
+
+    # A broken island must fail the build with a useful message.
+    isl = os.path.join(game_b, "levels", "island.json")
+    good = open(isl, encoding="utf-8").read()
+    doc = json.loads(good)
+    doc["sprockets"].append([60, 0])
+    with open(isl, "w", encoding="utf-8") as f:
+        json.dump(doc, f)
+    blog = os.path.join(scratch, "broken-island.log")
+    rc = run(["npm", "run", "build"], cwd=game_b, logfile=blog)
+    msg = open(blog, encoding="utf-8", errors="replace").read()
+    check("invalid island fails the build", rc != 0 and "is not over ground" in msg, "rc=%d, message names the problem" % rc)
+    with open(isl, "w", encoding="utf-8") as f:
+        f.write(good)
+
+    # A deliberately failing browser assertion must make `kit test` exit nonzero.
+    neg = os.path.join(game_b, "tests", "e2e", "zz-negative.spec.ts")
+    with open(neg, "w") as f:
+        f.write(
+            "import { test } from '@playwright/test';\nimport { waitFor } from './helpers.ts';\n"
+            "test('negative @desktop: the run finishes with no input (must fail)', async ({ page }) => {\n"
+            "  await page.goto('./');\n  await waitFor(page, (s) => s.mode === 'finished', null, 4000);\n});\n"
+        )
+    neg_out = os.path.join(scratch, "run-negative")
+    rc = kit_cmd(["test", game_b, "--target", "web", "--out", neg_out], logf)
+    os.remove(neg)
+    try:
+        with open(os.path.join(neg_out, "result.json")) as f:
+            neg_failed = [s["name"] for s in json.load(f)["scenarios"] if not s["ok"]]
+    except (OSError, ValueError):
+        neg_failed = []
+    # Exactly the planted test must be the failure, so a pass here also proves it actually ran.
+    check("deliberately failing assertion exits nonzero", rc == FAILED and len(neg_failed) == 1 and "must fail" in neg_failed[0],
+          "kit test exit %d; failed: %s" % (rc, "; ".join(neg_failed) or "none"))
+
+    ok = all(c["ok"] for c in checks)
+    status = dict(res_a)
+    status["commands"] = cmds
+    status["scenarios"] = checks + res_a["scenarios"]
+    status["captures"] = res_a.get("captures", []) + [c for c in res_b.get("captures", []) if c.endswith(("desktop-title.png", "desktop-gameplay.png"))]
+    status["targets"] = {"web": {
+        "ok": ok,
+        "scenarios": "%d/%d" % (sum(1 for s in status["scenarios"] if s["ok"]), len(status["scenarios"])),
+        "desktop": all(s["ok"] for s in res_a["scenarios"] if s["name"].startswith("desktop:")),
+        "phone": all(s["ok"] for s in res_a["scenarios"] if s["name"].startswith("phone:")),
+        "clean_rebuild_identical": bool(h1 and h1 == h2),
+        "path_independent_build": bool(h1 and h1 == h3),
+        "asset_edit_proof": edit_ok,
+    }}
+    status["selftest_seconds"] = int(time.time() - t0)
+    status["timestamp"] = now()
+    with open(os.path.join(KIT, "status.json"), "w") as f:
+        json.dump(status, f, indent=2)
+        f.write("\n")
+    print("status: %s" % rel(os.path.join(KIT, "status.json")))
+    return OK if ok else FAILED
+
+
+# ---------------------------------------------------------------- main
+
+def main():
+    p = argparse.ArgumentParser(prog="platforms/playcanvas/kit", description=__doc__.splitlines()[0])
+    sp = p.add_subparsers(dest="cmd", required=True)
+    s = sp.add_parser("doctor")
+    s.add_argument("--json", action="store_true")
+    sp.add_parser("setup")
+    s = sp.add_parser("new")
+    s.add_argument("dest")
+    s.add_argument("--slug", required=True)
+    s.add_argument("--target")
+    s.add_argument("--recipe")
+    for name in ("build", "play", "preview", "release"):
+        s = sp.add_parser(name)
+        s.add_argument("game")
+        s.add_argument("--target")
+    s = sp.add_parser("test")
+    s.add_argument("game")
+    s.add_argument("--target")
+    s.add_argument("--out")
+    s = sp.add_parser("serve", help="blocking 127.0.0.1 server for a human to play the built game")
+    s.add_argument("game")
+    s.add_argument("--port", type=int, default=4173)
+    s = sp.add_parser("selftest")
+    s.add_argument("--scratch")
+    try:
+        a = p.parse_args()
+    except SystemExit as e:
+        sys.exit(USAGE if e.code else 0)
+    fn = {"doctor": cmd_doctor, "setup": cmd_setup, "new": cmd_new, "build": cmd_build, "play": cmd_play,
+          "test": cmd_test, "preview": cmd_preview, "release": cmd_release, "serve": cmd_serve, "selftest": cmd_selftest}[a.cmd]
+    sys.exit(fn(a))
+
+
+if __name__ == "__main__":
+    main()

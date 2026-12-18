@@ -1,0 +1,38 @@
+{
+  "unlocks": [
+    {
+      "id": "deep-roots",
+      "name": "Deep Roots",
+      "text": "Start every run with +1 max heart.",
+      "cost": 60,
+      "effects": {
+        "startMaxHp": 1
+      }
+    },
+    {
+      "id": "old-bloom",
+      "name": "Old Bloom",
+      "text": "Seeking Seeds and Second Bloom can appear at shrines.",
+      "cost": 140,
+      "effects": {}
+    },
+    {
+      "id": "seed-pouch",
+      "name": "Seed Pouch",
+      "text": "Start every run with one random upgrade.",
+      "cost": 220,
+      "effects": {
+        "startUpgrades": 1
+      }
+    },
+    {
+      "id": "wide-choice",
+      "name": "Wide Choice",
+      "text": "Shrines offer four upgrades instead of three.",
+      "cost": 320,
+      "effects": {
+        "extraChoices": 1
+      }
+    }
+  ]
+}

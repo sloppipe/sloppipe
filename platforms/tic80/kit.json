@@ -1,0 +1,11 @@
+{
+  "contract": 1,
+  "kit": "tic80",
+  "title": "TIC-80 fantasy console (Lua carts)",
+  "targets": [{"id": "tic80", "title": "TIC-80 1.4 cart (.tic): 240x136, 16 colours, 4 sound channels, Lua", "artifact": "cart"}],
+  "recipes": ["score-chase"],
+  "default_target": "tic80",
+  "default_recipe": "score-chase",
+  "capabilities": ["setup", "doctor", "new", "build", "play", "test", "preview", "release", "selftest"],
+  "play_note": "Open dist/<slug>.tic (after release) or build/<slug>.tic in TIC-80 1.4 (`tic80 <cart>`, or load it in RetroArch's TIC-80 core). Arrows move, Z (A) starts and dashes."
+}

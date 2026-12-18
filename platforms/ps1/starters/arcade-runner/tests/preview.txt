@@ -1,0 +1,19 @@
+# `./gametime preview` capture script: title, play, pickup, hit, game over, at 3x.
+until 180 scene == 1
+wait 40
+shot3x title
+press START
+until 10 scene == 2
+until 200 resolved >= 1
+wait 4
+shot3x pickup
+press LEFT
+until 120 resolved >= 3
+wait 6
+shot3x hit
+press LEFT
+until 400 resolved >= 6
+shot3x play
+until 600 scene == 3
+wait 30
+shot3x gameover

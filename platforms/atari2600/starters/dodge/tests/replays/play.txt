@@ -1,0 +1,107 @@
+# Full loop with failure and recoveries, event-synchronised on RAM fields (dbgfields.txt), so one
+# script passes on both Stella cores although their boot timing differs by a frame.
+# States: 0 title, 1 playing, 2 hit flash, 3 game over. lastsfx: 1 start, 2 hit, 3 game over,
+# 11 tick (hail landed), 13 level up, 14 select. The RAM a frame shows is one logic step ahead of
+# the picture (bB runs game logic in overscan, after the frame is drawn).
+until state == 0 600
+wait 40
+expect storm == 1
+expect games == 0
+expect screen.colors >= 6
+shot3x title
+
+log console SELECT on the title picks the storm: 1 -> 2 -> 3, and the right-hand bar grows
+press SELECT
+wait 4
+expect storm == 2
+expect lastsfx == 14
+press SELECT
+wait 4
+expect storm == 3
+wait 2
+shot3x storm3
+press SELECT
+wait 4
+expect storm == 1
+
+log fire starts a game: 3 lives, empty score, a moment of invulnerability
+audio mark
+press FIRE
+until state == 1 60
+expect hp == 3
+expect games == 1
+expect score == 0
+expect hits == 0
+expect inv > 0
+expect lastsfx == 1
+wait 8
+expect audio.peak > 1000
+shot3x play_start
+gif start play 3
+
+log real interaction: walk left, then right (2 px per frame, walls at 16 and 136)
+holdu LEFT px <= 30 60
+expect px <= 30
+hold 40 LEFT
+expect px == 16
+holdu RIGHT px >= 120 80
+expect px >= 120
+
+log dodge the hail by watching it fall (joystick steered from read-only RAM) until level 2
+dodge dodged >= 14 2400
+expect hits == 0
+expect hp == 3
+expect level >= 2
+expect score >= 14
+wait 2
+shot3x dodging
+
+log failure: walk under the hail on purpose
+audio mark
+chase hits >= 1 900
+expect state == 2
+expect hp == 2
+expect lastsfx == 2
+wait 6
+shot3x hit
+gif stop
+expect audio.peak > 1000
+expect audio.clip == 0
+
+log recovery: the sky clears and play resumes with a short invulnerability
+until state == 1 90
+expect inv > 0
+expect hp == 2
+
+log two more hits end the game
+chase state == 3 2400
+expect hp == 0
+expect hits == 3
+expect lastsfx == 3
+wait 30
+shot3x game_over
+
+log fire right away is ignored (a short wait guards against a held button), then fire restarts
+press FIRE
+wait 2
+expect state == 3
+until timer >= 40 120
+press FIRE
+until state == 1 10
+expect games == 2
+expect hp == 3
+expect hits == 0
+expect score == 0
+expect dodged == 0
+expect level == 1
+
+log the console RESET switch restarts mid-game
+dodge dodged >= 4 1200
+expect score >= 4
+press RESET
+until games == 3 10
+expect state == 1
+expect score == 0
+expect dodged == 0
+wait 10
+shot3x restart

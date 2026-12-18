@@ -1,0 +1,7 @@
+; name: FIRST LIGHT
+; One pot, one sunny patch. Push the pot right, into the sun.
+##########
+#        #
+# @  $ . #
+#        #
+##########

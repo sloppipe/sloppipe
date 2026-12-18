@@ -1,0 +1,4 @@
+# Deliberately failing replay. `kit selftest` copies it into a scratch game and requires
+# `kit test` to exit 1 with only this replay's scenarios failing. Do not "fix" it.
+until scene == 0 600
+expect level == 9

@@ -1,0 +1,13 @@
+{
+  "_doc": "Procedural parallax backdrop (BG2, 256x224, wraps horizontally): dusk sky bands, clouds, distant mountains and near hills with round trees. tools/make_assets.py draws it with Pillow from these numbers; colours are palette indexes into `palette` (16 RGB colours, index 0 unused/transparent). Change `seed` for a different skyline.",
+  "seed": 7,
+  "palette": [[0, 0, 0], [52, 40, 104], [84, 64, 144], [128, 88, 168], [192, 112, 160], [240, 160, 136],
+              [248, 208, 152], [248, 240, 224], [208, 192, 216], [96, 88, 152], [64, 56, 120], [232, 232, 248],
+              [56, 120, 112], [40, 88, 88], [104, 168, 120], [32, 64, 72]],
+  "sky": [1, 2, 3, 4, 5, 6],
+  "horizon": 150,
+  "clouds": [[40, 40, 26], [150, 62, 34], [222, 28, 20]],
+  "cloud": 7, "cloud_shade": 8,
+  "mountains": {"base": 118, "amp": 22, "color": 9, "shade": 10, "snow": 11, "snow_line": 112},
+  "hills": {"base": 160, "amp": 9, "color": 13, "light": 14, "shade": 15, "tree": 12}
+}

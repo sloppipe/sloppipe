@@ -1,0 +1,42 @@
+# Capture script for `./gametime preview`: title, gameplay, level clear (3x PNGs).
+until 300 scene == 1
+wait 70
+shot3x 1-title
+press START
+until 60 scene == 2
+until 120 player_x >= 96 RIGHT+Y
+hold 20 RIGHT+Y+B
+until 60 on_ground == 1 RIGHT+Y
+until 120 player_x >= 222 RIGHT+Y
+hold 12 RIGHT+Y+B
+shot3x 2-gameplay
+until 60 on_ground == 1 RIGHT+Y
+until 60 vx == 0
+until 400 beetle_dx <= 24
+hold 18 B
+until 60 stomps >= 1
+until 60 on_ground == 1
+until 120 player_x >= 340 RIGHT
+hold 24 RIGHT+B
+until 60 on_ground == 1 RIGHT
+until 60 player_x >= 402 RIGHT+Y
+hold 24 RIGHT+Y+B
+until 60 on_ground == 1 RIGHT+Y
+until 120 player_x >= 470 RIGHT
+hold 24 RIGHT+B
+until 60 on_ground == 1 RIGHT
+until 60 vx == 0
+until 400 beetle_dx <= 24
+hold 18 B
+until 60 stomps >= 2
+until 60 on_ground == 1
+until 200 player_x >= 690 RIGHT+Y
+hold 24 RIGHT+Y+B
+until 60 on_ground == 1 RIGHT+Y
+until 200 player_x >= 800 RIGHT
+hold 24 RIGHT+B
+until 60 on_ground == 1 RIGHT
+hold 24 RIGHT+B
+until 120 scene == 3 RIGHT+Y
+wait 40
+shot3x 3-clear

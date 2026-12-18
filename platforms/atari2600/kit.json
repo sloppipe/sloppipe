@@ -1,0 +1,11 @@
+{
+  "contract": 1,
+  "kit": "atari2600",
+  "title": "Atari 2600 / VCS (batari Basic 1.8 + DASM)",
+  "targets": [{"id": "a2600", "title": "Atari 2600, NTSC, 4 KiB cartridge (no bankswitching)", "artifact": "rom"}],
+  "recipes": ["dodge"],
+  "default_target": "a2600",
+  "default_recipe": "dodge",
+  "capabilities": ["setup", "doctor", "new", "build", "play", "test", "preview", "release", "selftest"],
+  "play_note": "Open dist/<slug>.bin (after release) or build/out/<slug>.bin in any Atari 2600 emulator (Stella, Javatari, RetroArch). NTSC, no BIOS."
+}

@@ -1,0 +1,49 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 10,
+            "command": "f=\"$(git rev-parse --show-toplevel)/.agents/hooks/run.sh\"; [ -f \"$f\" ] || exit 0; exec sh \"$f\" session codex"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "apply_patch|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 10,
+            "command": "f=\"$(git rev-parse --show-toplevel)/.agents/hooks/run.sh\"; [ -f \"$f\" ] || exit 0; exec sh \"$f\" guard codex"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 10,
+            "command": "f=\"$(git rev-parse --show-toplevel)/.agents/hooks/run.sh\"; [ -f \"$f\" ] || exit 0; exec sh \"$f\" bash codex"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "timeout": 20,
+            "command": "f=\"$(git rev-parse --show-toplevel)/.agents/hooks/run.sh\"; [ -f \"$f\" ] || exit 0; exec sh \"$f\" stop codex"
+          }
+        ]
+      }
+    ]
+  }
+}

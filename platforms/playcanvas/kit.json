@@ -1,0 +1,11 @@
+{
+  "contract": 1,
+  "kit": "playcanvas",
+  "title": "Web 3D (PlayCanvas Engine, TypeScript, Vite)",
+  "targets": [{"id": "web", "title": "Browser (static WebGL2 bundle, desktop + touch)", "artifact": "web-bundle"}],
+  "recipes": ["collectathon-3d"],
+  "default_target": "web",
+  "default_recipe": "collectathon-3d",
+  "capabilities": ["setup", "doctor", "new", "build", "play", "test", "preview", "release", "selftest"],
+  "play_note": "Serve dist/ on 127.0.0.1 (`./gametime play <slug>` prints the exact command and URL) and open it in a WebGL2 browser; keyboard or touch joystick."
+}

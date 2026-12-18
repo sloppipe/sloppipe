@@ -1,0 +1,4 @@
+# Harness self-test: debug block of selftest/hello.bin (SGDK hello ROM with a SCARTDBG block).
+magic SCARTDBG
+frame
+pad

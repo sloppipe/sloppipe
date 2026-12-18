@@ -1,0 +1,9 @@
+[
+  {"id": "early-bloom", "name": "Early Bloom", "text": "Every night starts with 10 Fireflies and 5 Glowworms.", "cost": 1, "effect": {"start": [["firefly", 10], ["glowworm", 5]]}},
+  {"id": "starlit-hands", "name": "Starlit Hands", "text": "Taps gather five times as much.", "cost": 2, "effect": {"tap": 5}},
+  {"id": "constellation", "name": "Constellation", "text": "All glow x2.", "cost": 5, "effect": {"all": 2}},
+  {"id": "song", "name": "Gathering Song", "text": "The lantern gathers by itself, twice a second.", "cost": 3, "effect": {"autoTap": 2}},
+  {"id": "swift-wings", "name": "Swift Wings", "text": "Creatures cost 15% less.", "cost": 4, "effect": {"cost": 0.85}},
+  {"id": "long-night", "name": "Long Night", "text": "Time away earns your full rate instead of half.", "cost": 2, "effect": {"away": 1}},
+  {"id": "deep-sky", "name": "Deep Sky", "text": "All glow x3.", "cost": 12, "effect": {"all": 3}}
+]

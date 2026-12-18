@@ -1,0 +1,69 @@
+{
+	"_note": "Weapon upgrades, offered three at a time between waves. Each level adds per_level to the weapon stats (shots, cooldown_pct, pierce, bounce, damage, radius, homing, burst, speed_pct, range_pct); they all stack.",
+	"twin": {
+		"name": "Twin Sprout",
+		"max": 2,
+		"desc": "+1 seed per shot, fanned",
+		"per_level": {
+			"shots": 1
+		}
+	},
+	"rapid": {
+		"name": "Quick Pollen",
+		"max": 3,
+		"desc": "fire 15% faster",
+		"per_level": {
+			"cooldown_pct": -15
+		}
+	},
+	"pierce": {
+		"name": "Thorn Tip",
+		"max": 2,
+		"desc": "seeds pass through +1 foe",
+		"per_level": {
+			"pierce": 1
+		}
+	},
+	"bounce": {
+		"name": "Rubber Seed",
+		"max": 2,
+		"desc": "seeds bounce off walls and planters",
+		"per_level": {
+			"bounce": 1
+		}
+	},
+	"heavy": {
+		"name": "Acorn Shell",
+		"max": 3,
+		"desc": "+50% damage, bigger seeds",
+		"per_level": {
+			"damage": 0.5,
+			"radius": 1.5
+		}
+	},
+	"homing": {
+		"name": "Sunseeker",
+		"max": 2,
+		"desc": "seeds curve toward foes",
+		"per_level": {
+			"homing": 0.06
+		}
+	},
+	"burst": {
+		"name": "Seed Pod",
+		"max": 2,
+		"desc": "kills burst into 3 more seeds",
+		"per_level": {
+			"burst": 3
+		}
+	},
+	"tailwind": {
+		"name": "Tailwind",
+		"max": 2,
+		"desc": "seeds fly 30% faster and farther",
+		"per_level": {
+			"speed_pct": 30,
+			"range_pct": 25
+		}
+	}
+}

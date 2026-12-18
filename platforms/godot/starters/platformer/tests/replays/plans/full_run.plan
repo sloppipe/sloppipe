@@ -1,0 +1,49 @@
+# Whole run: title, all three stages and the boss, the results, back to the title.
+# `kit record` turns this into ../full_run.replay (fixed key timeline + the same checks).
+20 capture title
+30 expect phase == title
+40 tap Enter
+sync phase == playing within 30
++0 expect level == 1
++0 expect has_dash == false
+50 capture stage1
+auto level within 3000
++0 expect phase == clear
++0 expect result > 0
++0 expect new_best == true
++0 expect deaths == 0
+20 capture clear1
++30 tap Enter
+sync level == 2 within 30
++0 expect phase == playing
+auto level within 3000
++0 expect phase == clear
+20 capture clear2
++30 tap Enter
+sync level == 3 within 30
++0 expect has_dash == false
+auto level within 3000
++0 expect phase == clear
++0 expect has_dash == true
++0 expect dashes >= 1
++0 expect smashed >= 1
++30 tap Enter
+sync level == 4 within 30
++0 expect boss_hp == 3
++0 expect goal_open == false
++0 expect has_dash == true
+90 capture boss
+auto stomp within 1500
++0 expect boss_hp == 2
++4 capture boss_hit
+auto level within 3000
++0 expect phase == complete
++0 expect boss_hp == 0
++0 expect goal_open == true
++0 expect run_frames > 0
++0 expect best_run > 0
++0 expect run_shards >= 8
+30 capture complete
++40 tap Enter
+sync phase == title within 30
+20 end

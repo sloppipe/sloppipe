@@ -1,0 +1,85 @@
+{
+  "about": "Every foe. hp is [min, max], rolled from the run seed. pattern: cycle (moves in order, starting at a seeded move) or random (seeded, never the same move three times running). A move's effects: damage n (times t) to you; block n; apply a status: debuffs (soaked, frayed, brine) land on you, buffs (swell, ballast) on the foe itself, or on every foe with \"allies\": true; heal n. The intent icon is worked out from the effects.",
+  "enemies": [
+    { "id": "rust-crab", "name": "Rust Crab", "hp": [20, 24], "pattern": "cycle", "moves": [
+      { "name": "Pinch", "effects": [{ "op": "damage", "n": 7 }] },
+      { "name": "Shell Up", "effects": [{ "op": "block", "n": 7 }, { "op": "damage", "n": 3 }] },
+      { "name": "Snap", "effects": [{ "op": "damage", "n": 4, "times": 2 }] } ] },
+    { "id": "gale-gull", "name": "Gale Gull", "hp": [11, 14], "pattern": "random", "moves": [
+      { "name": "Peck", "effects": [{ "op": "damage", "n": 3, "times": 2 }] },
+      { "name": "Shriek", "effects": [{ "op": "apply", "status": "soaked", "n": 1 }] },
+      { "name": "Dive", "effects": [{ "op": "damage", "n": 6 }] } ] },
+    { "id": "spiny-urchin", "name": "Spiny Urchin", "hp": [16, 19], "pattern": "cycle", "moves": [
+      { "name": "Spine Shot", "effects": [{ "op": "apply", "status": "brine", "n": 3 }] },
+      { "name": "Roll", "effects": [{ "op": "damage", "n": 6 }] },
+      { "name": "Bristle", "effects": [{ "op": "block", "n": 5 }, { "op": "apply", "status": "swell", "n": 1 }] } ] },
+    { "id": "moon-jelly", "name": "Moon Jelly", "hp": [14, 17], "pattern": "cycle", "moves": [
+      { "name": "Sting", "effects": [{ "op": "damage", "n": 4 }, { "op": "apply", "status": "frayed", "n": 1 }] },
+      { "name": "Drift", "effects": [{ "op": "block", "n": 6 }] },
+      { "name": "Glow Pulse", "effects": [{ "op": "damage", "n": 7 }] } ] },
+    { "id": "lantern-eel", "name": "Lantern Eel", "hp": [60, 64], "pattern": "cycle", "moves": [
+      { "name": "Glare", "effects": [{ "op": "apply", "status": "soaked", "n": 2 }] },
+      { "name": "Coil", "effects": [{ "op": "damage", "n": 5, "times": 3 }] },
+      { "name": "Crush", "effects": [{ "op": "damage", "n": 14 }] },
+      { "name": "Charge Light", "effects": [{ "op": "apply", "status": "swell", "n": 2 }, { "op": "block", "n": 8 }] } ] },
+    { "id": "wreck-warden", "name": "Wreck Warden", "hp": [90, 90], "pattern": "cycle", "moves": [
+      { "name": "Barnacle Guard", "effects": [{ "op": "block", "n": 14 }, { "op": "apply", "status": "swell", "n": 2 }] },
+      { "name": "Anchor Swing", "effects": [{ "op": "damage", "n": 15 }] },
+      { "name": "Chain Lash", "effects": [{ "op": "damage", "n": 5, "times": 2 }, { "op": "apply", "status": "frayed", "n": 1 }] },
+      { "name": "Call the Tide", "effects": [{ "op": "damage", "n": 6 }, { "op": "apply", "status": "soaked", "n": 2 }] } ] },
+
+    { "id": "kelp-wraith", "name": "Kelp Wraith", "hp": [26, 30], "pattern": "cycle", "moves": [
+      { "name": "Tangle", "effects": [{ "op": "damage", "n": 5 }, { "op": "apply", "status": "frayed", "n": 2 }] },
+      { "name": "Lash", "effects": [{ "op": "damage", "n": 10 }] },
+      { "name": "Rot", "effects": [{ "op": "apply", "status": "brine", "n": 4 }] } ] },
+    { "id": "siren-shell", "name": "Siren Shell", "hp": [20, 24], "pattern": "cycle", "moves": [
+      { "name": "Siren Song", "effects": [{ "op": "apply", "status": "swell", "n": 2, "allies": true }] },
+      { "name": "Clam Up", "effects": [{ "op": "block", "n": 10 }] },
+      { "name": "Shriek", "effects": [{ "op": "damage", "n": 7 }, { "op": "apply", "status": "soaked", "n": 1 }] } ] },
+    { "id": "barnacle-brute", "name": "Barnacle Brute", "hp": [36, 40], "pattern": "cycle", "moves": [
+      { "name": "Hunker", "effects": [{ "op": "block", "n": 12 }] },
+      { "name": "Slam", "effects": [{ "op": "damage", "n": 15 }] },
+      { "name": "Grind", "effects": [{ "op": "damage", "n": 6, "times": 2 }] } ] },
+    { "id": "ink-squid", "name": "Ink Squid", "hp": [22, 26], "pattern": "random", "moves": [
+      { "name": "Ink Cloud", "effects": [{ "op": "apply", "status": "frayed", "n": 2 }] },
+      { "name": "Tentacles", "effects": [{ "op": "damage", "n": 4, "times": 3 }] },
+      { "name": "Jet", "effects": [{ "op": "block", "n": 8 }, { "op": "damage", "n": 4 }] } ] },
+    { "id": "ink-matron", "name": "Ink Matron", "hp": [86, 92], "pattern": "cycle", "moves": [
+      { "name": "Smother", "effects": [{ "op": "apply", "status": "frayed", "n": 2 }, { "op": "apply", "status": "soaked", "n": 2 }] },
+      { "name": "Eight Arms", "effects": [{ "op": "damage", "n": 3, "times": 6 }] },
+      { "name": "Ink Wall", "effects": [{ "op": "block", "n": 16 }, { "op": "apply", "status": "swell", "n": 2 }] },
+      { "name": "Squeeze", "effects": [{ "op": "damage", "n": 18 }] } ] },
+    { "id": "drowned-admiral", "name": "The Drowned Admiral", "hp": [105, 105], "pattern": "cycle", "moves": [
+      { "name": "Rally the Crew", "effects": [{ "op": "apply", "status": "swell", "n": 2 }, { "op": "block", "n": 12 }] },
+      { "name": "Grapeshot", "effects": [{ "op": "damage", "n": 5, "times": 3 }, { "op": "apply", "status": "soaked", "n": 1 }] },
+      { "name": "Cannon", "effects": [{ "op": "damage", "n": 18 }] },
+      { "name": "Boarding Hooks", "effects": [{ "op": "damage", "n": 8 }, { "op": "apply", "status": "frayed", "n": 2 }] } ] },
+
+    { "id": "storm-ray", "name": "Storm Ray", "hp": [34, 38], "pattern": "cycle", "moves": [
+      { "name": "Shock", "effects": [{ "op": "damage", "n": 9 }, { "op": "apply", "status": "frayed", "n": 1 }] },
+      { "name": "Glide", "effects": [{ "op": "block", "n": 10 }] },
+      { "name": "Thunderclap", "effects": [{ "op": "damage", "n": 16 }] } ] },
+    { "id": "brine-hag", "name": "Brine Hag", "hp": [32, 36], "pattern": "cycle", "moves": [
+      { "name": "Hex", "effects": [{ "op": "apply", "status": "brine", "n": 4 }] },
+      { "name": "Pickle", "effects": [{ "op": "apply", "status": "soaked", "n": 2 }, { "op": "block", "n": 6 }] },
+      { "name": "Claw", "effects": [{ "op": "damage", "n": 11 }] } ] },
+    { "id": "ghost-crew", "name": "Ghost Crew", "hp": [18, 22], "pattern": "random", "moves": [
+      { "name": "Cutlass", "effects": [{ "op": "damage", "n": 7 }] },
+      { "name": "Sea Shanty", "effects": [{ "op": "apply", "status": "swell", "n": 1, "allies": true }] },
+      { "name": "Fade", "effects": [{ "op": "block", "n": 8 }] } ] },
+    { "id": "whirl-imp", "name": "Whirl Imp", "hp": [24, 27], "pattern": "random", "moves": [
+      { "name": "Spin", "effects": [{ "op": "damage", "n": 4, "times": 3 }] },
+      { "name": "Gust", "effects": [{ "op": "apply", "status": "frayed", "n": 1 }, { "op": "apply", "status": "soaked", "n": 1 }] },
+      { "name": "Dart", "effects": [{ "op": "damage", "n": 9 }] } ] },
+    { "id": "thunder-turtle", "name": "Thunder Turtle", "hp": [120, 126], "pattern": "cycle", "moves": [
+      { "name": "Shell Ward", "effects": [{ "op": "block", "n": 20 }] },
+      { "name": "Quake", "effects": [{ "op": "damage", "n": 11, "times": 2 }] },
+      { "name": "Storm Call", "effects": [{ "op": "apply", "status": "swell", "n": 3 }] },
+      { "name": "Silt Cloud", "effects": [{ "op": "apply", "status": "brine", "n": 4 }, { "op": "block", "n": 10 }] } ] },
+    { "id": "maelstrom-heart", "name": "The Maelstrom Heart", "hp": [160, 160], "pattern": "cycle", "moves": [
+      { "name": "Pull Under", "effects": [{ "op": "damage", "n": 10, "times": 2 }, { "op": "apply", "status": "soaked", "n": 1 }] },
+      { "name": "Eye of the Storm", "effects": [{ "op": "block", "n": 20 }, { "op": "apply", "status": "swell", "n": 2 }] },
+      { "name": "Crushing Depth", "effects": [{ "op": "damage", "n": 24 }] },
+      { "name": "Salt Gale", "effects": [{ "op": "apply", "status": "brine", "n": 4 }, { "op": "apply", "status": "frayed", "n": 2 }] } ] }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "about": "Events at ? nodes. Each option has effects: gold n (negative = pay; the option is greyed out if you cannot), hp n (heal or lose), maxHp n, card (a card id, or common/uncommon/rare for a random one of that rarity), remove (pick a card to remove), refit (refit a random card), charm (a random charm you do not have).",
+  "events": [
+    { "id": "drifting-crate", "title": "A Drifting Crate", "text": "A barnacled crate bumps against the hull. Something inside rattles.", "options": [
+      { "label": "Pry it open", "effects": [{ "op": "gold", "n": 45 }, { "op": "hp", "n": -6 }] },
+      { "label": "Haul it aboard whole", "effects": [{ "op": "card", "card": "uncommon" }] },
+      { "label": "Let it drift", "effects": [] } ] },
+    { "id": "lamp-keeper", "title": "The Lamp Keeper", "text": "An old keeper waves you in to a rock with a lamp on it. She offers tea, or to take something off your hands.", "options": [
+      { "label": "Rest by the lamp (heal 15)", "effects": [{ "op": "hp", "n": 15 }] },
+      { "label": "Give her a card", "effects": [{ "op": "remove" }] },
+      { "label": "Sail on", "effects": [] } ] },
+    { "id": "singing-reef", "title": "The Singing Reef", "text": "The reef hums a tune you almost know. Your hands want to write it down.", "options": [
+      { "label": "Listen closely", "effects": [{ "op": "card", "card": "rare" }, { "op": "maxHp", "n": -5 }] },
+      { "label": "Hum along", "effects": [{ "op": "refit" }] },
+      { "label": "Plug your ears", "effects": [] } ] },
+    { "id": "traders-raft", "title": "A Trader's Raft", "text": "A raft piled with odd things. The trader taps a sign: everything is 40 gold.", "options": [
+      { "label": "Buy a mystery charm (40 gold)", "effects": [{ "op": "gold", "n": -40 }, { "op": "charm" }] },
+      { "label": "Sell your spare rope (+20 gold)", "effects": [{ "op": "gold", "n": 20 }] } ] },
+    { "id": "sunken-shrine", "title": "A Sunken Shrine", "text": "Coins glint on a shrine just under the water. The water is very cold.", "options": [
+      { "label": "Dive for the coins", "effects": [{ "op": "gold", "n": 60 }, { "op": "hp", "n": -10 }] },
+      { "label": "Leave an offering (lose 1 max HP, refit a card)", "effects": [{ "op": "maxHp", "n": -1 }, { "op": "refit" }] },
+      { "label": "Sail past", "effects": [] } ] }
+  ]
+}

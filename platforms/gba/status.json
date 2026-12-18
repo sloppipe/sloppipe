@@ -1,0 +1,199 @@
+{
+  "contract": 1,
+  "kit": "gba",
+  "target": "gba",
+  "recipe": "shmup",
+  "game": ".cache/scratch/gba-selftest/with space/gt-shmup",
+  "paths": "relative to the repo root (absolute when outside it)",
+  "source": {
+    "rev": "7a10e6cff87cc2f7d9e24aa66e26eb470d8190dd",
+    "dirty": false
+  },
+  "tools": {
+    "devkitarm-image": "devkitpro/devkitarm@sha256:116afba8df8453961de2936ffab20dd441edf4d682856c1ec8b0e53d7ed0bbf5",
+    "butano": "21.11.0",
+    "mgba-libretro": "0.10.5",
+    "gpsp-libretro": "6d362f608b1ea758062c8a0720f921946229ecf6",
+    "cmake/ninja (core build)": "cmake==4.5.1 ninja==1.13.2"
+  },
+  "commands": [
+    [
+      "platforms/gba/kit",
+      "new",
+      ".cache/scratch/gba-selftest/with space/gt-shmup",
+      "--slug",
+      "gt-shmup",
+      "--target",
+      "gba",
+      "--recipe",
+      "shmup"
+    ],
+    [
+      "platforms/gba/kit",
+      "test",
+      ".cache/scratch/gba-selftest/with space/gt-shmup",
+      "--target",
+      "gba",
+      "--out",
+      ".cache/scratch/gba-selftest/run"
+    ]
+  ],
+  "artifact": {
+    "path": ".cache/scratch/gba-selftest/with space/gt-shmup/build/gt-shmup.gba",
+    "sha256": "f84d9901c94bde4a9f7904e1a86d307d5f6cd7836a21efec1549f0875c8212d6",
+    "bytes": 226328
+  },
+  "launch": "Open .cache/scratch/gba-selftest/with space/gt-shmup/build/gt-shmup.gba in a GBA emulator (mGBA, RetroArch + mGBA core); no BIOS file needed; see .cache/scratch/gba-selftest/with space/gt-shmup/PLAY-ME.md",
+  "scenarios": [
+    {
+      "name": "new (path with a space)",
+      "ok": true,
+      "detail": "game.json written"
+    },
+    {
+      "name": "new refuses overwrite",
+      "ok": true,
+      "detail": "exit 2 (want 2)"
+    },
+    {
+      "name": "build + check_rom",
+      "ok": true,
+      "detail": ".cache/scratch/gba-selftest/with space/gt-shmup/build/gt-shmup.gba f84d9901c94bde4a"
+    },
+    {
+      "name": "clean rebuild identical",
+      "ok": true,
+      "detail": "sha256 match f84d9901c94bde4a"
+    },
+    {
+      "name": "asset edit regenerates",
+      "ok": true,
+      "detail": "ship.bmp and ROM changed after editing assets/sprites.txt"
+    },
+    {
+      "name": "test (5 replays x 2 cores)",
+      "ok": true,
+      "detail": "14/14 scenarios"
+    },
+    {
+      "name": "  check_rom",
+      "ok": true,
+      "detail": "entry branch, logo, 0x96, complement, title/code vs game.mk"
+    },
+    {
+      "name": "  mgba/dodge",
+      "ok": true,
+      "detail": "277 frames, 10 checks ok, 0 failed"
+    },
+    {
+      "name": "  mgba/gameover",
+      "ok": true,
+      "detail": "1033 frames, 14 checks ok, 0 failed"
+    },
+    {
+      "name": "  mgba/hit",
+      "ok": true,
+      "detail": "394 frames, 11 checks ok, 0 failed"
+    },
+    {
+      "name": "  mgba/smoke",
+      "ok": true,
+      "detail": "144 frames, 11 checks ok, 0 failed"
+    },
+    {
+      "name": "  mgba/wave",
+      "ok": true,
+      "detail": "460 frames, 10 checks ok, 0 failed"
+    },
+    {
+      "name": "  gpsp/dodge",
+      "ok": true,
+      "detail": "275 frames, 10 checks ok, 0 failed"
+    },
+    {
+      "name": "  gpsp/gameover",
+      "ok": true,
+      "detail": "1032 frames, 14 checks ok, 0 failed"
+    },
+    {
+      "name": "  gpsp/hit",
+      "ok": true,
+      "detail": "392 frames, 11 checks ok, 0 failed"
+    },
+    {
+      "name": "  gpsp/smoke",
+      "ok": true,
+      "detail": "142 frames, 11 checks ok, 0 failed"
+    },
+    {
+      "name": "  gpsp/wave",
+      "ok": true,
+      "detail": "458 frames, 10 checks ok, 0 failed"
+    },
+    {
+      "name": "  captures not blank",
+      "ok": true,
+      "detail": "16/16 frames have content"
+    },
+    {
+      "name": "  audio",
+      "ok": true,
+      "detail": "every replay has sound and 0 clipped samples"
+    },
+    {
+      "name": "failing expect -> harness nonzero",
+      "ok": true,
+      "detail": "exit 2"
+    },
+    {
+      "name": "failing replay -> kit test exits 1",
+      "ok": true,
+      "detail": "exit 1"
+    },
+    {
+      "name": "bad game dir -> exit 2",
+      "ok": true,
+      "detail": "exit 2"
+    },
+    {
+      "name": "unknown target -> exit 2",
+      "ok": true,
+      "detail": "exit 2"
+    }
+  ],
+  "scope": "Fresh game from starters/shmup in scratch (path with a space), built with Butano in the pinned devkitARM image, header validated, clean rebuild compared byte-for-byte, an asset-source edit regenerated, five replays (move/shoot, wave clear, hit + recovery, barrel-roll dodge, game over + restart) on mGBA (HLE BIOS) and gpSP (open-source BIOS), captures non-blank, audio non-silent without clipping, negative replay and usage checks. Not tested: real hardware, the official BIOS.",
+  "captures": [
+    ".cache/scratch/gba-selftest/run/replays/mgba/dodge/roll_3x.png",
+    ".cache/scratch/gba-selftest/run/replays/mgba/gameover/gameover_3x.png",
+    ".cache/scratch/gba-selftest/run/replays/mgba/gameover/restart_3x.png",
+    ".cache/scratch/gba-selftest/run/replays/mgba/hit/hit_3x.png",
+    ".cache/scratch/gba-selftest/run/replays/mgba/smoke/play_3x.png",
+    ".cache/scratch/gba-selftest/run/replays/mgba/smoke/title_3x.png",
+    ".cache/scratch/gba-selftest/run/replays/mgba/wave/banner_3x.png",
+    ".cache/scratch/gba-selftest/run/replays/mgba/wave/wave2_3x.png",
+    ".cache/scratch/gba-selftest/run/replays/gpsp/dodge/roll_3x.png",
+    ".cache/scratch/gba-selftest/run/replays/gpsp/gameover/gameover_3x.png",
+    ".cache/scratch/gba-selftest/run/replays/gpsp/gameover/restart_3x.png",
+    ".cache/scratch/gba-selftest/run/replays/gpsp/hit/hit_3x.png",
+    ".cache/scratch/gba-selftest/run/replays/gpsp/smoke/play_3x.png",
+    ".cache/scratch/gba-selftest/run/replays/gpsp/smoke/title_3x.png",
+    ".cache/scratch/gba-selftest/run/replays/gpsp/wave/banner_3x.png",
+    ".cache/scratch/gba-selftest/run/replays/gpsp/wave/wave2_3x.png"
+  ],
+  "audio": {
+    "checked": true,
+    "detail": "mgba/dodge: 4 s, 0 silent, rms 4173.8, peak 12900, clipped 0; mgba/gameover: 17 s, 0 silent, rms 4135.3, peak 16429, clipped 0; mgba/hit: 6 s, 0 silent, rms 4256.2, peak 13122, clipped 0; mgba/smoke: 2 s, 0 silent, rms 4160.0, peak 14055, clipped 0; mgba/wave: 7 s, 0 silent, rms 4249.3, peak 14299, clipped 0; gpsp/dodge: 4 s, 0 silent, rms 5617.1, peak 17126, clipped 0; gpsp/gameover: 17 s, 0 silent, rms 5570.5, peak 20461, clipped 0; gpsp/hit: 6 s, 0 silent, rms 5736.1, peak 17126, clipped 0; gpsp/smoke: 2 s, 0 silent, rms 5626.6, peak 18160, clipped 0; gpsp/wave: 7 s, 0 silent, rms 5718.6, peak 19149, clipped 0"
+  },
+  "blockers": [],
+  "timestamp": "2026-12-18T05:22:10-05:00",
+  "targets": {
+    "gba": {
+      "ok": true,
+      "scenarios": "23/23",
+      "cores": [
+        "mgba",
+        "gpsp"
+      ]
+    }
+  }
+}

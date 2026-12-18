@@ -1,0 +1,24 @@
+# Losing: a pit on stage 1, then a stomp; stage 2's spikes and icicles kill and send you back to
+# the start (no checkpoint yet). Every death is instant: about half a second, then play resumes.
+40 tap Enter
+sync phase == playing within 30
+auto die within 900
++0 expect deaths == 1
++0 expect death_cause == pit
+4 capture pit
+sync phase == playing within 60
++0 expect cell_x == 3
+auto stomp within 1200
++0 expect stomps == 1
++0 expect enemies_alive == 2
+auto level within 3000
++30 tap Enter
+sync level == 2 within 30
+auto die within 1200
++0 expect deaths == 1
++0 expect death_cause != pit
+4 capture hazard
+sync phase == playing within 60
++0 expect cell_x == 3
++0 expect cp_x == 3
+20 end

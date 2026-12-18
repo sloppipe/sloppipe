@@ -1,0 +1,204 @@
+{
+  "contract": 1,
+  "kit": "ps1",
+  "target": "ps1",
+  "recipe": "arcade-runner",
+  "game": ".cache/scratch/ps1-selftest/with space/gt-runner",
+  "paths": "relative to the repo root (absolute when outside it)",
+  "source": {
+    "rev": "158b709acc366a3a95fc7bfb9d37543dbf4a4680",
+    "dirty": false
+  },
+  "tools": {
+    "psn00bsdk": "0.24",
+    "mipsel-none-elf-gcc": "12.3.0 (bundled with PSn00bSDK)",
+    "pcsx_rearmed-libretro": "e18c57469424",
+    "openbios (pcsx-redux/nugget)": "2283d153e668",
+    "pillow": "13.0.0"
+  },
+  "commands": [
+    [
+      "platforms/ps1/kit",
+      "new",
+      ".cache/scratch/ps1-selftest/with space/gt-runner",
+      "--slug",
+      "gt-runner",
+      "--target",
+      "ps1",
+      "--recipe",
+      "arcade-runner"
+    ],
+    [
+      "platforms/ps1/kit",
+      "test",
+      ".cache/scratch/ps1-selftest/with space/gt-runner",
+      "--target",
+      "ps1",
+      "--out",
+      ".cache/scratch/ps1-selftest/run"
+    ]
+  ],
+  "artifact": {
+    "path": ".cache/scratch/ps1-selftest/with space/gt-runner/build/gt-runner.exe",
+    "sha256": "f50064d6b55d67f2db43be379b4d5a632e1fe3f27ae0ff17b6b4faaf6f5ec655",
+    "bytes": 51200
+  },
+  "launch": "Load .cache/scratch/ps1-selftest/with space/gt-runner/build/gt-runner.exe in RetroArch + PCSX ReARMed (BIOS: HLE) or another emulator that boots PS-EXE files; see .cache/scratch/ps1-selftest/with space/gt-runner/PLAY-ME.md",
+  "scenarios": [
+    {
+      "name": "doctor clean",
+      "ok": true,
+      "detail": "10 tools ok"
+    },
+    {
+      "name": "new (path with a space)",
+      "ok": true,
+      "detail": "game.json written"
+    },
+    {
+      "name": "new refuses overwrite",
+      "ok": true,
+      "detail": "exit 2 (want 2)"
+    },
+    {
+      "name": "build + check_exe",
+      "ok": true,
+      "detail": "check_exe: PASS entry 0x80015054, text 0x80010000 + 49152 bytes (48 KiB of 2 MiB RAM), gp 0x00000000"
+    },
+    {
+      "name": "clean rebuild identical",
+      "ok": true,
+      "detail": "sha256 match f50064d6b55d67f2"
+    },
+    {
+      "name": "art edit regenerates",
+      "ok": true,
+      "detail": "sprites.h and EXE changed after editing art/sprites.txt"
+    },
+    {
+      "name": "course edit -> EXE reports new hash",
+      "ok": true,
+      "detail": "course_hash 0x347e -> 0xc5cd read back from the running game"
+    },
+    {
+      "name": "stale clear replay fails after course edit",
+      "ok": true,
+      "detail": "exit 2 (regenerate with tools/autoroute.py)"
+    },
+    {
+      "name": "test (3 replays x 2 BIOS)",
+      "ok": true,
+      "detail": "10/10 scenarios"
+    },
+    {
+      "name": "  check_exe",
+      "ok": true,
+      "detail": "check_exe: PASS entry 0x80015054, text 0x80010000 + 49152 bytes (48 KiB of 2 MiB RAM), gp 0x00000000"
+    },
+    {
+      "name": "  hle/clear",
+      "ok": true,
+      "detail": "1342 frames, 53 checks ok, 0 failed"
+    },
+    {
+      "name": "  hle/gameover",
+      "ok": true,
+      "detail": "666 frames, 23 checks ok, 0 failed"
+    },
+    {
+      "name": "  hle/interaction",
+      "ok": true,
+      "detail": "302 frames, 33 checks ok, 0 failed"
+    },
+    {
+      "name": "  openbios/clear",
+      "ok": true,
+      "detail": "1342 frames, 53 checks ok, 0 failed"
+    },
+    {
+      "name": "  openbios/gameover",
+      "ok": true,
+      "detail": "666 frames, 23 checks ok, 0 failed"
+    },
+    {
+      "name": "  openbios/interaction",
+      "ok": true,
+      "detail": "302 frames, 33 checks ok, 0 failed"
+    },
+    {
+      "name": "  captures not blank",
+      "ok": true,
+      "detail": "16/16 frames have content"
+    },
+    {
+      "name": "  audio",
+      "ok": true,
+      "detail": "every replay has sound and 0 clipped samples"
+    },
+    {
+      "name": "replay deterministic (clear x2)",
+      "ok": true,
+      "detail": "final frames identical"
+    },
+    {
+      "name": "failing expect -> harness nonzero",
+      "ok": true,
+      "detail": "exit 2"
+    },
+    {
+      "name": "failing replay -> kit test exits 1",
+      "ok": true,
+      "detail": "exit 1"
+    },
+    {
+      "name": "blocked course row -> build fails",
+      "ok": true,
+      "detail": "course2h: line 45: no open lane"
+    },
+    {
+      "name": "bad game dir -> exit 2",
+      "ok": true,
+      "detail": "exit 2"
+    },
+    {
+      "name": "unknown target -> exit 2",
+      "ok": true,
+      "detail": "exit 2"
+    }
+  ],
+  "scope": "Fresh game from starters/arcade-runner in scratch (path with a space): PSn00bSDK build, EXE validated, clean rebuild compared byte-for-byte, art and course source edits regenerated (the course edit read back from the running EXE; the stale replay then fails), three replays (interaction: lanes, wall bump, pause, pickup, hit + recovery; game over + locked/unlocked retry; full clear + retry) under the HLE BIOS and OpenBIOS, full-clear frames deterministic, captures non-blank, audio non-silent without clipping, negative checks. Real PS-X EXE built with PSn00bSDK 0.24 (bundled GCC 12.3), header validated, booted headless on PCSX ReARMed (libretro, interpreter, software GPU) twice: with its HLE BIOS and with OpenBIOS built from source (core log proves which BIOS loaded); scripted digital-pad input through the BIOS pad driver; checks read the game's debug block in main RAM (read-only). Both runs use one emulator, so this is a BIOS cross-check, not an independent second emulator. Not tested: real hardware, Sony BIOS, CD-ROM boot (no disc image is built), DuckStation/Mednafen.",
+  "captures": [
+    ".cache/scratch/ps1-selftest/run/replays/hle/clear/clear.png",
+    ".cache/scratch/ps1-selftest/run/replays/hle/clear/midway.png",
+    ".cache/scratch/ps1-selftest/run/replays/hle/gameover/gameover.png",
+    ".cache/scratch/ps1-selftest/run/replays/hle/gameover/retry.png",
+    ".cache/scratch/ps1-selftest/run/replays/hle/interaction/hit.png",
+    ".cache/scratch/ps1-selftest/run/replays/hle/interaction/paused.png",
+    ".cache/scratch/ps1-selftest/run/replays/hle/interaction/pickup.png",
+    ".cache/scratch/ps1-selftest/run/replays/hle/interaction/title.png",
+    ".cache/scratch/ps1-selftest/run/replays/openbios/clear/clear.png",
+    ".cache/scratch/ps1-selftest/run/replays/openbios/clear/midway.png",
+    ".cache/scratch/ps1-selftest/run/replays/openbios/gameover/gameover.png",
+    ".cache/scratch/ps1-selftest/run/replays/openbios/gameover/retry.png",
+    ".cache/scratch/ps1-selftest/run/replays/openbios/interaction/hit.png",
+    ".cache/scratch/ps1-selftest/run/replays/openbios/interaction/paused.png",
+    ".cache/scratch/ps1-selftest/run/replays/openbios/interaction/pickup.png",
+    ".cache/scratch/ps1-selftest/run/replays/openbios/interaction/title.png"
+  ],
+  "audio": {
+    "checked": true,
+    "detail": "hle/clear: 22 s, 5 silent, rms 1198.2, peak 11519, clipped 0; hle/gameover: 11 s, 5 silent, rms 1234.3, peak 18431, clipped 0; hle/interaction: 5 s, 1 silent, rms 1034.1, peak 11520, clipped 0; openbios/clear: 22 s, 5 silent, rms 1197.3, peak 11520, clipped 0; openbios/gameover: 11 s, 5 silent, rms 1232.4, peak 18431, clipped 0; openbios/interaction: 5 s, 1 silent, rms 1030.6, peak 11520, clipped 0"
+  },
+  "blockers": [],
+  "timestamp": "2026-12-17T22:38:17-05:00",
+  "targets": {
+    "ps1": {
+      "ok": true,
+      "scenarios": "24/24",
+      "runtimes": [
+        "pcsx_rearmed+hle",
+        "pcsx_rearmed+openbios"
+      ]
+    }
+  }
+}

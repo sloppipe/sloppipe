@@ -1,0 +1,664 @@
+#!/usr/bin/env python3
+"""Genesis kit entry point for ./gametime (contract v1, docs/KIT-CONTRACT.md).
+
+A thin adapter: every subcommand calls the existing kit scripts (new_game.sh, build.sh,
+release_check.sh, make_preview.sh, harness/run.sh) with argv lists and never changes how they
+behave. Only `setup` installs anything. Exit codes: 0 ok, 1 failed, 2 usage, 3 unsupported,
+4 missing dependency.
+"""
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import re
+import shlex
+import shutil
+import struct
+import subprocess
+import sys
+import zlib
+
+KIT = os.path.dirname(os.path.realpath(__file__))
+ROOT = os.path.dirname(os.path.dirname(KIT))
+CACHE = os.path.join(ROOT, ".cache")
+OK, FAILED, USAGE, UNSUPPORTED, MISSING = 0, 1, 2, 3, 4
+TARGETS = ["md"]
+RECIPES = {"blank": "template"}
+PILLOW = "pillow==13.0.0"
+SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")
+
+
+def die(code, msg):
+    print("genesis kit: %s" % msg, file=sys.stderr)
+    sys.exit(code)
+
+
+def rel(path):
+    path = os.path.abspath(path)
+    r = os.path.relpath(path, ROOT)
+    return path if r == ".." or r.startswith(".." + os.sep) else r
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).astimezone().isoformat(timespec="seconds")
+
+
+def run(argv, log=None, env=None):
+    """Run argv; tee nothing, write combined output to `log` when given. Returns rc."""
+    sys.stdout.flush()
+    e = dict(os.environ, **(env or {}))
+    if log:
+        os.makedirs(os.path.dirname(log), exist_ok=True)
+        with open(log, "w") as fh:
+            return subprocess.run(argv, cwd=ROOT, stdout=fh, stderr=subprocess.STDOUT,
+                                   stdin=subprocess.DEVNULL, env=e).returncode
+    return subprocess.run(argv, cwd=ROOT, stdin=subprocess.DEVNULL, env=e).returncode
+
+
+def capture(argv):
+    try:
+        p = subprocess.run(argv, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        return p.returncode, (p.stdout + p.stderr).strip()
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return None, str(e)
+
+
+def tail(path, n=5):
+    try:
+        with open(path, errors="replace") as f:
+            return [l.rstrip("\n") for l in f.readlines()[-n:]]
+    except OSError:
+        return []
+
+
+# ------------------------------------------------------------------ pinned facts (read, not run)
+
+def script_value(rel_path, pattern):
+    with open(os.path.join(KIT, rel_path)) as f:
+        m = re.search(pattern, f.read(), re.M)
+    return m.group(1) if m else None
+
+
+def image_ref():
+    return script_value("build.sh", r'^IMAGE="([^"]+)"')
+
+
+def core_pins():
+    return {"gpgx": script_value("harness/build_core.sh", r"^PIN=([0-9a-f]{40})"),
+            "picodrive": script_value("harness/build_picodrive.sh", r"^PIN=([0-9a-f]{40})")}
+
+
+CORE_SO = {"gpgx": "gpgx/genesis_plus_gx_libretro.so", "picodrive": "picodrive/picodrive_libretro.so"}
+
+
+def conf_value(game, key):
+    """KEY=value from GAME/game.conf, parsed as data (the same way check_rom.py does)."""
+    path = os.path.join(game, "game.conf")
+    try:
+        with open(path) as f:
+            for line in f:
+                m = re.match(r"\s*%s=(.*)$" % key, line)
+                if m:
+                    vals = shlex.split(m.group(1), comments=True)
+                    return vals[0] if vals else ""
+    except OSError:
+        return None
+    return None
+
+
+def kit_rev():
+    rc, out = capture(["git", "-C", ROOT, "log", "-1", "--format=%H", "--",
+                       "platforms/genesis/template", "platforms/genesis/lib/audio"])
+    rev = out if rc == 0 and out else "unknown"
+    rc, st = capture(["git", "-C", ROOT, "status", "--porcelain", "--",
+                      "platforms/genesis/template", "platforms/genesis/lib/audio"])
+    return rev, bool(st) if rc == 0 else None
+
+
+def source_state():
+    """HEAD plus dirty: tracked changes anywhere, or untracked files in this kit (status.json aside)."""
+    rc, rev = capture(["git", "-C", ROOT, "rev-parse", "HEAD"])
+    rc2, st = capture(["git", "-C", ROOT, "status", "--porcelain", "--untracked-files=no"])
+    rc3, kit = capture(["git", "-C", ROOT, "status", "--porcelain", "--", "platforms/genesis"])
+    kit_new = [l for l in kit.splitlines() if l.startswith("??") and not l.endswith("status.json")]
+    dirty = (bool(st) or bool(kit_new)) if rc2 == 0 and rc3 == 0 else None
+    return {"rev": rev if rc == 0 else "unknown", "dirty": dirty}
+
+
+# ------------------------------------------------------------------ doctor
+
+def doctor_data():
+    tools, missing = [], []
+
+    def add(name, ok, version="", detail="", required=True):
+        tools.append({"name": name, "ok": bool(ok), "version": version, "detail": detail, "required": required})
+        if required and not ok:
+            missing.append(name)
+
+    rc, out = capture(["docker", "--version"])
+    add("docker", rc == 0, out.replace("Docker version ", "") if rc == 0 else "",
+        "" if rc == 0 else "Docker is a host prerequisite (not installed by setup)")
+    ref = image_ref()
+    if rc == 0:
+        irc, _ = capture(["docker", "image", "inspect", "--format", "{{.Id}}", ref])
+        add("sgdk-image", irc == 0, "SGDK 2.11 @" + ref.split("@")[-1][:19],
+            "pinned by digest in build.sh" if irc == 0 else "not pulled")
+    else:
+        add("sgdk-image", False, "", "needs docker")
+    for tool, flag in (("gcc", "--version"), ("make", "--version"), ("git", "--version")):
+        trc, out = capture([tool, flag])
+        add(tool, trc == 0, out.splitlines()[0] if trc == 0 and out else "", "" if trc == 0 else "not on PATH")
+    for core, pin in core_pins().items():
+        so = os.path.join(CACHE, CORE_SO[core])
+        stamp = os.path.join(os.path.dirname(so), ".built-%s" % pin)
+        ok = os.path.isfile(so) and os.path.isfile(stamp)
+        add("core-" + core, ok, pin, rel(so) if ok else "not built at the pinned commit")
+    host = os.path.join(CACHE, "harness", "host")
+    add("harness-host", True, "", "compiled" if os.path.isfile(host) else "compiled on first run (gcc, offline)",
+        required=False)
+    py = os.path.join(ROOT, ".venv", "bin", "python")
+    prc, pout = capture([py, "-I", "-c", "import PIL; print(PIL.__version__)"]) if os.path.exists(py) else (None, "")
+    add("pillow", prc == 0, pout if prc == 0 else "", "repo .venv; needed by preview and art generators only",
+        required=False)
+    return {"kit": "genesis", "ok": not missing, "tools": tools, "missing": missing}
+
+
+def cmd_doctor(a):
+    d = doctor_data()
+    if a.json:
+        print(json.dumps(d, indent=2))
+    else:
+        for t in d["tools"]:
+            print("%-4s %-16s %-36s %s" % ("ok" if t["ok"] else "--", t["name"], t["version"][:36], t["detail"]))
+        if d["missing"]:
+            print("missing: %s -> ./gametime setup --kit genesis" % ", ".join(d["missing"]))
+    return OK if d["ok"] else MISSING
+
+
+def preflight(need_cores=True):
+    d = doctor_data()
+    need = {"docker", "sgdk-image", "gcc", "make", "git"}
+    if need_cores:
+        need |= {"core-gpgx", "core-picodrive"}
+    miss = [m for m in d["missing"] if m in need]
+    if miss:
+        die(MISSING, "missing %s; run ./gametime setup --kit genesis" % ", ".join(miss))
+
+
+# ------------------------------------------------------------------ setup
+
+def cmd_setup(a):
+    rc, _ = capture(["docker", "--version"])
+    if rc != 0:
+        die(MISSING, "Docker is required and is a host prerequisite; this kit does not install it")
+    ref = image_ref()
+    if capture(["docker", "image", "inspect", ref])[0] != 0:
+        print("pulling %s" % ref)
+        if run(["docker", "pull", ref]) != 0:
+            die(FAILED, "docker pull failed")
+    else:
+        print("ok   sgdk image present (%s)" % ref.split("@")[-1][:19])
+    for script in ("build_core.sh", "build_picodrive.sh"):
+        if run([os.path.join(KIT, "harness", script)]) != 0:
+            die(FAILED, "%s failed" % script)
+    print("ok   cores built at their pins: %s" % ", ".join("%s %s" % (k, v[:12]) for k, v in core_pins().items()))
+    py = os.path.join(ROOT, ".venv", "bin", "python")
+    if not os.path.exists(py) or capture([py, "-I", "-c", "import PIL"])[0] != 0:
+        if not shutil.which("uv"):
+            print("warn pillow venv not created: uv not on PATH (preview/art need it)")
+        else:
+            if not os.path.exists(py) and run(["uv", "venv", os.path.join(ROOT, ".venv")]) != 0:
+                die(FAILED, "uv venv failed")
+            if run(["uv", "pip", "install", "--python", py, PILLOW]) != 0:
+                die(FAILED, "pillow install failed")
+    print("ok   pillow venv (%s)" % rel(py))
+    # Validate: the harness self-test on both cores (also compiles the harness host once).
+    bad = 0
+    for core in ("gpgx", "picodrive"):
+        out = os.path.join(CACHE, "scratch", "genesis-setup", core)
+        shutil.rmtree(out, ignore_errors=True)
+        rc = run([os.path.join(KIT, "harness", "run.sh"), os.path.join(KIT, "harness/selftest/hello.bin"),
+                  os.path.join(KIT, "harness/selftest/smoke.txt"), out], log=out + ".log", env={"CORE": core})
+        print("%s harness self-test on %s" % ("ok  " if rc == 0 else "FAIL", core))
+        bad |= rc != 0
+    return FAILED if bad else OK
+
+
+# ------------------------------------------------------------------ new
+
+def write_game_json(dest, slug, target, recipe):
+    rev, dirty = kit_rev()
+    data = {"contract": 1, "slug": slug, "kit": "genesis", "target": target, "recipe": recipe,
+            "created": datetime.date.today().isoformat(),
+            "starter": {"kit": "genesis", "path": RECIPES[recipe], "version": rev, "dirty": dirty,
+                        "update": "see platforms/genesis/README.md, 'How games use the engine'"}}
+    with open(os.path.join(dest, "game.json"), "w") as f:
+        json.dump(data, f, indent=2)
+        f.write("\n")
+
+
+def cmd_new(a):
+    if a.target not in TARGETS:
+        die(USAGE, "unknown target %r (targets: %s)" % (a.target, ", ".join(TARGETS)))
+    if a.recipe not in RECIPES:
+        die(USAGE, "unknown recipe %r (recipes: %s)" % (a.recipe, ", ".join(RECIPES)))
+    if not SLUG_RE.match(a.slug):
+        die(USAGE, "bad slug %r" % a.slug)
+    dest = os.path.abspath(a.dest)
+    if os.path.lexists(dest):
+        die(USAGE, "refusing to overwrite existing %s" % dest)
+    name = os.path.basename(dest)
+    if not SLUG_RE.match(name):
+        die(USAGE, "the Genesis kit names files after the destination folder; %r must be kebab-case" % name)
+    title = a.slug.upper().replace("-", " ")[:48]
+    rc = run([os.path.join(KIT, "new_game.sh"), dest, title])
+    if rc != 0:
+        return FAILED if rc != USAGE else USAGE
+    write_game_json(dest, a.slug, a.target, a.recipe)
+    print("artifact will be: %s/out/rom.bin (release: %s/%s)" % (rel(dest), rel(dest), conf_value(dest, "ROM")))
+    return OK
+
+
+# ------------------------------------------------------------------ build / play / preview
+
+def game_dir(path):
+    g = os.path.abspath(path)
+    if not os.path.isdir(os.path.join(g, "src")) or not os.path.isfile(os.path.join(g, "game.conf")):
+        die(USAGE, "%s is not a Genesis game dir (needs src/ and game.conf)" % g)
+    return g
+
+
+def check_target(t):
+    if t and t not in TARGETS:
+        die(USAGE, "unknown target %r (targets: %s)" % (t, ", ".join(TARGETS)))
+
+
+def do_build(g, log=None):
+    rc = run([os.path.join(KIT, "build.sh"), g], log=log)
+    rom = os.path.join(g, "out", "rom.bin")
+    return rc == 0 and os.path.isfile(rom), rom
+
+
+def cmd_build(a):
+    check_target(a.target)
+    g = game_dir(a.game)
+    preflight(need_cores=False)
+    ok, rom = do_build(g)
+    if not ok:
+        return FAILED
+    print("artifact: %s  sha256 %s  (%d bytes)" % (rel(rom), sha256(rom), os.path.getsize(rom)))
+    return OK
+
+
+def cmd_play(a):
+    check_target(a.target)
+    g = game_dir(a.game)
+    rel_rom = conf_value(g, "ROM")
+    roms = [p for p in ([os.path.join(g, rel_rom)] if rel_rom else []) + [os.path.join(g, "out", "rom.bin")]
+            if os.path.isfile(p)]
+    if not roms:
+        print("No ROM yet. Build first: ./gametime build \"%s\"" % rel(g))
+        return FAILED
+    print("ROM: %s" % rel(roms[0]))
+    print("Play it in any Genesis emulator (no BIOS, NTSC, 3-button pad):")
+    print("  RetroArch + Genesis Plus GX core: Load Core, then Load Content -> the .bin")
+    print("  BlastEm: blastem \"%s\"" % roms[0])
+    print("Controls and notes: %s" % rel(os.path.join(g, "PLAY-ME.md")))
+    print("(This host is headless; the kit never launches an emulator window.)")
+    return OK
+
+
+def cmd_preview(a):
+    check_target(a.target)
+    g = game_dir(a.game)
+    preflight()
+    py = os.path.join(ROOT, ".venv", "bin", "python")
+    if capture([py, "-I", "-c", "import PIL"])[0] != 0:
+        die(MISSING, "preview needs Pillow in the repo .venv; run ./gametime setup --kit genesis")
+    argv = [os.path.join(KIT, "make_preview.sh"), g]
+    rel_rom = conf_value(g, "ROM")
+    if not rel_rom or not os.path.isfile(os.path.join(g, rel_rom)):
+        ok, rom = do_build(g)
+        if not ok:
+            return FAILED
+        argv += ["--rom", rom]
+    return OK if run(argv) == 0 else FAILED
+
+
+# ------------------------------------------------------------------ test / release
+
+AUDIO_RE = re.compile(r"audio: (\d+) full seconds, (\d+) silent \(peak<=2\), overall rms=([\d.]+) peak=(\d+)")
+
+
+def gate(g, rom, out):
+    """release_check.sh --both on `rom`; copy its output into out/gate. Returns (rc, scenarios, captures, audio)."""
+    name = os.path.basename(g)
+    rc = run([os.path.join(KIT, "release_check.sh"), g, "--rom", rom, "--both"], log=os.path.join(out, "gate.log"))
+    src = os.path.join(CACHE, "release", name)
+    dst = os.path.join(out, "gate")
+    shutil.rmtree(dst, ignore_errors=True)
+    if os.path.isdir(src):
+        shutil.copytree(src, dst)
+    scenarios, captures, audio = [], [], []
+    try:
+        rows = [l.rstrip("\n").split("\t") for l in open(os.path.join(dst, "status.tsv"))]
+    except OSError:
+        rows = []
+    for core, rep, prc in rows:
+        d = os.path.join(dst, core, rep)
+        log = os.path.join(d, "log.txt")
+        txt = open(log, errors="replace").read() if os.path.isfile(log) else ""
+        fails = re.findall(r"^FAIL.*$", txt, re.M)
+        oks = len(re.findall(r"^ok   expect", txt, re.M))
+        m = re.search(r"frames run: (\d+)", txt)
+        res = re.search(r"result: (\w+)", txt)
+        ok = prc == "0" and bool(res) and res.group(1) == "PASS" and not fails
+        shots = sorted(f for f in os.listdir(d) if f.endswith(".png")) if os.path.isdir(d) else []
+        captures += [rel(os.path.join(d, f)) for f in shots]
+        am = AUDIO_RE.search(txt)
+        if am:
+            audio.append("%s/%s: %s s, %s silent, rms %s, peak %s" % ((core, rep) + am.groups()))
+        scenarios.append({"name": "%s/%s" % (core, rep), "ok": ok,
+                          "detail": "%s frames, %d expects ok, %d failed%s" % (
+                              m.group(1) if m else "?", oks, len(fails),
+                              ("; first: " + fails[0]) if fails else ""),
+                          "last_good_frame": rel(os.path.join(d, shots[-1])) if shots else None,
+                          "log": rel(log)})
+    if not rows:
+        scenarios.append({"name": "gate", "ok": False, "detail": "release_check.sh produced no results: "
+                          + " | ".join(tail(os.path.join(out, "gate.log"), 3))})
+    else:
+        romchk = any(l.startswith("check_rom: PASS") for l in tail(os.path.join(out, "gate.log"), 400))
+        scenarios.insert(0, {"name": "check_rom", "ok": romchk, "detail": "header, checksum, vectors, PLAY-ME path"})
+    return rc, scenarios, captures, audio
+
+
+def result_doc(g, out, scenarios, captures, audio, rom, commands, blockers, recipe=None):
+    gj = {}
+    try:
+        gj = json.load(open(os.path.join(g, "game.json")))
+    except (OSError, ValueError):
+        pass
+    pins = core_pins()
+    return {
+        "contract": 1, "kit": "genesis", "target": "md", "recipe": gj.get("recipe", recipe),
+        "game": rel(g), "paths": "relative to the repo root (absolute when outside it)",
+        "source": source_state(),
+        "tools": {"sgdk-image": image_ref(), "genesis-plus-gx": pins["gpgx"], "picodrive": pins["picodrive"]},
+        "commands": commands,
+        "artifact": ({"path": rel(rom), "sha256": sha256(rom), "bytes": os.path.getsize(rom)}
+                     if rom and os.path.isfile(rom) else None),
+        "launch": "Open %s in a Genesis emulator (Genesis Plus GX, BlastEm); see %s"
+                  % (rel(rom) if rom else "the ROM", rel(os.path.join(g, "PLAY-ME.md"))),
+        "scenarios": scenarios,
+        "scope": "Real ROM built in the pinned SGDK image, booted headless on two libretro cores (Genesis Plus GX, "
+                 "PicoDrive) with scripted pad input; expects read the game's debug block (read-only). "
+                 "Not tested: real hardware, other emulators.",
+        "captures": captures,
+        "audio": {"checked": bool(audio), "detail": "; ".join(audio) if audio else "no audio summary in logs"},
+        "blockers": blockers,
+        "timestamp": now(),
+    }
+
+
+def write_json(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(data, f, indent=2)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+def run_test(g, out):
+    os.makedirs(out, exist_ok=True)
+    ok, rom = do_build(g, log=os.path.join(out, "build.log"))
+    commands = [[rel(os.path.join(KIT, "build.sh")), rel(g)]]
+    if not ok:
+        scen = [{"name": "build", "ok": False, "detail": " | ".join(tail(os.path.join(out, "build.log"), 3))}]
+        return False, result_doc(g, out, scen, [], [], None, commands, ["build failed"])
+    commands.append([rel(os.path.join(KIT, "release_check.sh")), rel(g), "--rom", rel(rom), "--both"])
+    rc, scen, caps, audio = gate(g, rom, out)
+    scen.insert(0, {"name": "build", "ok": True, "detail": "out/rom.bin sha256 %s" % sha256(rom)})
+    allok = rc == 0 and all(s["ok"] for s in scen)
+    return allok, result_doc(g, out, scen, caps, audio, rom, commands, [])
+
+
+def cmd_test(a):
+    check_target(a.target)
+    g = game_dir(a.game)
+    preflight()
+    out = os.path.abspath(a.out or os.path.join(CACHE, "scratch", "runs", "genesis", os.path.basename(g)))
+    ok, doc = run_test(g, out)
+    write_json(os.path.join(out, "result.json"), doc)
+    for s in doc["scenarios"]:
+        print("%-4s %-28s %s" % ("ok" if s["ok"] else "FAIL", s["name"], s["detail"]))
+    print("result: %s  (%s)" % ("PASS" if ok else "FAIL", rel(os.path.join(out, "result.json"))))
+    return OK if ok else FAILED
+
+
+def cmd_release(a):
+    check_target(a.target)
+    g = game_dir(a.game)
+    preflight()
+    rel_rom = conf_value(g, "ROM")
+    if not rel_rom:
+        die(USAGE, "ROM= missing in %s/game.conf" % rel(g))
+    dest = os.path.abspath(os.path.join(g, rel_rom))
+    if not dest.startswith(g + os.sep):
+        die(USAGE, "ROM= must point inside the game dir: %s" % rel_rom)
+    out = os.path.join(CACHE, "scratch", "runs", "genesis", os.path.basename(g) + "-release")
+    ok, doc = run_test(g, out)
+    write_json(os.path.join(out, "result.json"), doc)
+    if not ok:
+        for s in doc["scenarios"]:
+            if not s["ok"]:
+                print("FAIL %s: %s" % (s["name"], s["detail"]))
+        die(FAILED, "gate failed; %s left unchanged (%s)" % (rel(dest), rel(os.path.join(out, "result.json"))))
+    rom = os.path.join(g, "out", "rom.bin")
+    new = sha256(rom)
+    if os.path.isfile(dest) and sha256(dest) == new:
+        print("release unchanged: %s sha256 %s" % (rel(dest), new))
+        return OK
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    shutil.copyfile(rom, dest + ".tmp")
+    os.replace(dest + ".tmp", dest)
+    print("released %s sha256 %s (gate PASS on both cores)" % (rel(dest), new))
+    return OK
+
+
+# ------------------------------------------------------------------ selftest
+
+def png_distinct_bytes(path):
+    """Distinct pixel-byte values in an 8-bit PNG (stdlib only); 1 means a blank frame."""
+    with open(path, "rb") as f:
+        data = f.read()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        return 0
+    pos, idat, w, h = 8, b"", 0, 0
+    while pos < len(data):
+        ln, typ = struct.unpack(">I4s", data[pos:pos + 8])
+        body = data[pos + 8:pos + 8 + ln]
+        if typ == b"IHDR":
+            w, h = struct.unpack(">II", body[:8])
+        elif typ == b"IDAT":
+            idat += body
+        pos += 12 + ln
+    raw = zlib.decompress(idat)
+    stride = len(raw) // h if h else 0
+    seen = set()
+    for y in range(h):
+        seen.update(raw[y * stride + 1:(y + 1) * stride])
+        if len(seen) > 8:
+            break
+    return len(seen)
+
+
+def cmd_selftest(a):
+    scratch = os.path.abspath(a.scratch or os.path.join(CACHE, "scratch", "genesis-selftest"))
+    marker = os.path.join(scratch, ".genesis-selftest")
+    if os.path.isdir(scratch) and os.listdir(scratch) and not os.path.isfile(marker):
+        die(USAGE, "scratch %s exists and is not a previous selftest dir; pick an empty one" % scratch)
+    preflight()
+    shutil.rmtree(scratch, ignore_errors=True)
+    os.makedirs(scratch)
+    open(marker, "w").close()
+    me = os.path.realpath(__file__)
+    scen, commands, caps, audio = [], [], [], []
+
+    def step(name, ok, detail=""):
+        scen.append({"name": name, "ok": bool(ok), "detail": detail})
+        print("%-4s %-30s %s" % ("ok" if ok else "FAIL", name, detail))
+        return ok
+
+    # 1. harness self-test on both cores (SGDK hello ROM)
+    for core in ("gpgx", "picodrive"):
+        out = os.path.join(scratch, "harness-" + core)
+        rc = run([os.path.join(KIT, "harness", "run.sh"), os.path.join(KIT, "harness/selftest/hello.bin"),
+                  os.path.join(KIT, "harness/selftest/smoke.txt"), out], log=out + ".log", env={"CORE": core})
+        step("harness-selftest/" + core, rc == 0, "hello ROM smoke replay, pad mapping and debug block")
+
+    # 2. fresh game from the template, in a path with a space
+    game = os.path.join(scratch, "with space", "gt-selftest")
+    argv = [me, "new", game, "--slug", "gt-selftest", "--target", "md", "--recipe", "blank"]
+    commands.append([rel(x) if os.path.isabs(x) else x for x in argv])
+    rc = run(argv, log=os.path.join(scratch, "new.log"))
+    gj = {}
+    try:
+        gj = json.load(open(os.path.join(game, "game.json")))
+    except (OSError, ValueError):
+        pass
+    if not step("new (path with a space)", rc == 0 and gj.get("kit") == "genesis", "game.json %s" % (
+            "written" if gj else "missing")):
+        return finish_selftest(scratch, scen, commands, caps, audio, None, game)
+    rc = run(argv, log=os.path.join(scratch, "new-again.log"))
+    step("new refuses overwrite", rc == USAGE, "exit %d (want %d)" % (rc, USAGE))
+
+    # 3. build + validate (build.sh runs check_rom.py)
+    ok, rom = do_build(game, log=os.path.join(scratch, "build.log"))
+    step("build + check_rom", ok, "out/rom.bin %s" % (sha256(rom)[:16] if ok else "missing"))
+    if not ok:
+        return finish_selftest(scratch, scen, commands, caps, audio, None, game)
+    first = sha256(rom)
+
+    # 4. clean rebuild from a copy without build output must give the same bytes
+    copy = os.path.join(scratch, "rebuild", "gt-selftest")
+    shutil.copytree(game, copy, ignore=shutil.ignore_patterns("out"))
+    for p in [os.path.join(copy, "src", "boot", "sega.s")] + [os.path.join(copy, "res", f)
+                                                            for f in os.listdir(os.path.join(copy, "res")) if f.endswith(".h")]:
+        if os.path.exists(p):
+            os.remove(p)
+    ok2, rom2 = do_build(copy, log=os.path.join(scratch, "rebuild.log"))
+    step("clean rebuild identical", ok2 and sha256(rom2) == first,
+         "sha256 %s" % ("match" if ok2 and sha256(rom2) == first else "MISMATCH or build failed"))
+
+    # 5. the real test path: build, gate on both cores, result.json
+    run_out = os.path.join(scratch, "run")
+    argv = [me, "test", game, "--target", "md", "--out", run_out]
+    commands.append([rel(x) if os.path.isabs(x) else x for x in argv])
+    rc = run(argv, log=os.path.join(scratch, "test.log"))
+    res = {}
+    try:
+        res = json.load(open(os.path.join(run_out, "result.json")))
+    except (OSError, ValueError):
+        pass
+    sub = res.get("scenarios", [])
+    step("test (gate --both, smoke replay)", rc == 0 and sub and all(s["ok"] for s in sub),
+         "%d/%d scenarios" % (sum(1 for s in sub if s["ok"]), len(sub)))
+    caps = res.get("captures", [])
+    if res.get("audio", {}).get("checked"):
+        audio.append(res["audio"]["detail"])
+
+    # 6. captures are real frames, not blank
+    nonblank = [c for c in caps if png_distinct_bytes(os.path.join(ROOT, c) if not os.path.isabs(c) else c) > 2]
+    step("captures not blank", caps and len(nonblank) == len(caps), "%d/%d frames have content" % (len(nonblank), len(caps)))
+    m = [AUDIO_RE.search(open(os.path.join(ROOT, s["log"]) if not os.path.isabs(s["log"]) else s["log"]).read())
+         for s in sub if s.get("log")]
+    sounding = [x for x in m if x and int(x.group(1)) > int(x.group(2))]
+    step("audio not silent", m and len(sounding) == len(m), "%d/%d runs have non-silent seconds" % (len(sounding), len(m)))
+
+    # 7. negative: a replay whose expect is wrong must fail the harness (exit 2)...
+    bad = os.path.join(scratch, "negative", "must_fail.txt")
+    os.makedirs(os.path.dirname(bad))
+    with open(bad, "w") as f:
+        f.write("# deliberately wrong: the template title scene is 1\nwait 120\nexpect scene == 99\n")
+    rc = run([os.path.join(KIT, "harness", "run.sh"), rom, bad, os.path.join(scratch, "negative", "run"),
+              "--fields", os.path.join(game, "tests", "dbgfields.txt")], log=os.path.join(scratch, "negative", "run.log"))
+    step("failing expect -> harness nonzero", rc != 0, "exit %d" % rc)
+
+    # 8. ...and the kit's own test command on a game with that replay in its gate must fail too
+    neg = os.path.join(scratch, "negative", "gt-selftest-neg")
+    shutil.copytree(game, neg, ignore=shutil.ignore_patterns("out"))
+    shutil.copyfile(bad, os.path.join(neg, "tests", "replays", "must_fail.txt"))
+    conf = open(os.path.join(neg, "game.conf")).read()
+    with open(os.path.join(neg, "game.conf"), "w") as f:
+        f.write(re.sub(r'^REPLAYS="smoke"', 'REPLAYS="smoke must_fail"', conf, flags=re.M))
+    rc = run([me, "test", neg, "--out", os.path.join(scratch, "negative", "test-run")],
+             log=os.path.join(scratch, "negative", "test.log"))
+    step("failing replay -> kit test exits 1", rc == FAILED, "exit %d" % rc)
+
+    return finish_selftest(scratch, scen, commands, caps, audio, rom, game)
+
+
+def finish_selftest(scratch, scen, commands, caps, audio, rom, game):
+    ok = bool(scen) and all(s["ok"] for s in scen)
+    doc = result_doc(game, scratch, scen, caps, audio, rom, commands,
+                     [] if ok else ["selftest failed: " + ", ".join(s["name"] for s in scen if not s["ok"])],
+                     recipe="blank")
+    doc["scope"] = ("Fresh game from template/ (recipe blank) in scratch, built in the pinned SGDK image, "
+                    "clean rebuild compared byte-for-byte, gate on Genesis Plus GX + PicoDrive with the smoke "
+                    "replay (title, input lock, presses, return), negative replay and gate checks. Not tested: "
+                    "real hardware, other emulators, genre recipes (the kit has only the blank template).")
+    doc["targets"] = {"md": {"ok": ok, "scenarios": "%d/%d" % (sum(s["ok"] for s in scen), len(scen)),
+                             "cores": ["gpgx", "picodrive"]}}
+    write_json(os.path.join(KIT, "status.json"), doc)
+    print("selftest: %s (status: %s)" % ("PASS" if ok else "FAIL", rel(os.path.join(KIT, "status.json"))))
+    return OK if ok else FAILED
+
+
+# ------------------------------------------------------------------ main
+
+def main():
+    p = argparse.ArgumentParser(prog="platforms/genesis/kit", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", metavar="COMMAND")
+    sub.required = True
+    sp = sub.add_parser("doctor", help="report tools; never installs")
+    sp.add_argument("--json", action="store_true")
+    sp.set_defaults(func=cmd_doctor)
+    sub.add_parser("setup", help="pull the pinned SGDK image, build the pinned cores, Pillow venv").set_defaults(func=cmd_setup)
+    sp = sub.add_parser("new", help="new game from template/ via new_game.sh")
+    sp.add_argument("dest")
+    sp.add_argument("--slug", required=True)
+    sp.add_argument("--target", default="md")
+    sp.add_argument("--recipe", default="blank")
+    sp.set_defaults(func=cmd_new)
+    for name, func in (("build", cmd_build), ("play", cmd_play), ("preview", cmd_preview),
+                       ("release", cmd_release), ("test", cmd_test)):
+        sp = sub.add_parser(name)
+        sp.add_argument("game")
+        sp.add_argument("--target")
+        if name == "test":
+            sp.add_argument("--out")
+        sp.set_defaults(func=func)
+    sp = sub.add_parser("selftest", help="fresh game in scratch: build, rebuild, gate, negative tests")
+    sp.add_argument("--scratch")
+    sp.set_defaults(func=cmd_selftest)
+    try:
+        a = p.parse_args()
+    except SystemExit as e:
+        return USAGE if e.code not in (0, None) else OK
+    return a.func(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

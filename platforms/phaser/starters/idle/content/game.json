@@ -1,0 +1,24 @@
+{
+  "tap": 1,
+  "tickMs": 100,
+  "away": {
+    "capHours": 8,
+    "share": 0.5,
+    "panelAfterSeconds": 60
+  },
+  "release": {
+    "minEarned": 2000000,
+    "divisor": 100000,
+    "power": 0.5,
+    "bonusPerStar": 0.05
+  },
+  "goalBonus": 0.02,
+  "finale": {
+    "name": "Moon Gate",
+    "text": "Open the gate and let the moon rise over the meadow.",
+    "cost": 50000000000,
+    "unlock": {
+      "earned": 1000000000
+    }
+  }
+}

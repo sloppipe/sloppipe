@@ -1,0 +1,52 @@
+# Lantern Lot palette: the one colour source for both targets. Edit here, rebuild.
+#
+#   bg|spr INDEX NAME R G B [sms=r,g,b] [gg=r,g,b]
+#
+# R G B are 0..255. tools/tiles.py quantises them per target: Master System to 2 bits per channel
+# (64 colours: 0, 85, 170, 255), Game Gear to 4 bits (4096 colours: steps of 17). `sms=` / `gg=`
+# override the automatic result (0..3 / 0..15 per channel) where rounding loses a contrast that
+# matters. The build fails if two entries of one palette end up identical on a target.
+# bg = background palette (VDP palette 0), spr = sprite palette (VDP palette 1; index 0 is
+# transparent). Each palette has 16 entries.
+#
+#   ramp NAME bg|spr INDEX STEPS R1 G1 B1 R2 G2 B2
+# A colour animation for one palette entry (STEPS colours from the first to the second and back),
+# quantised per target: the Game Gear gets a smooth glow, the Master System only the steps its
+# 64 colours allow. Used for the lantern pulse when a level is cleared.
+
+bg  0 night      16  20  52   sms=0,0,1
+bg  1 ink         8   8  20   sms=0,0,0
+bg  2 floor_dk   44  48  92   sms=1,0,1
+bg  3 floor_lt   66  72 124   sms=1,1,2
+bg  4 wall_dk    40  26  46   sms=1,0,0
+bg  5 wall_md    96  62  74   sms=2,1,1
+bg  6 wall_lt   156 112 100   sms=3,2,2
+bg  7 orb_dk     34 112 138   sms=0,1,2
+bg  8 orb_md     90 200 214   sms=1,3,3
+bg  9 orb_lt    226 252 244   sms=3,3,3
+bg 10 metal_dk   94  70  40   sms=1,1,0
+bg 11 metal_lt  204 164  84   sms=2,2,1
+bg 12 glass     255 222  92   sms=3,3,1
+bg 13 flame     255 140  40   sms=3,2,0
+bg 14 text      250 240 210   sms=3,3,2
+bg 15 accent    232  72  96   sms=3,1,1
+
+spr  0 clear      0   0   0
+spr  1 ink        8   8  20   sms=0,0,0
+spr  2 skin     250 190 150   sms=3,2,2
+spr  3 coat_dk   34  88  70   sms=0,1,1
+spr  4 coat_md   70 156 100   sms=1,2,1
+spr  5 hat      156  48  62   sms=2,0,1
+spr  6 lamp     255 222  92   sms=3,3,1
+spr  7 moth_dk  108  86  78   sms=1,1,1
+spr  8 moth_md  190 168 136   sms=2,2,2
+spr  9 moth_lt  242 230 200   sms=3,3,2
+spr 10 moth_eye 232  60  60   sms=3,0,0
+spr 11 orb_dk    34 112 138   sms=0,1,2
+spr 12 orb_md    90 200 214   sms=1,3,3
+spr 13 orb_lt   226 252 244   sms=3,3,3
+spr 14 spark    255 250 140   sms=3,3,0
+spr 15 coat_lt  128 206 150   sms=2,3,2
+
+ramp glass bg 12 8  255 222  92   255 255 236
+ramp flame bg 13 8  255 140  40   255 236 120

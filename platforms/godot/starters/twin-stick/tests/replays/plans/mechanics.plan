@@ -1,0 +1,70 @@
+# Controls and rules on wave 1, frame-exact: keyboard move, arrow aim + fire, mouse aim + fire,
+# right-stick aim; the dash's 14 invulnerable frames; a graft picked with a number key; pause,
+# settings (volume, shake, reduced motion, colour-safe); restart on the same seed.
+40 tap Enter
+sync phase == playing within 30
++0 press D
++30 release D
++0 expect x > 540
++0 press Left
++20 release Left
++0 expect aim_x == -1
++0 expect shots_fired >= 2
++0 mouse 560 60
++2 expect aim_device == mouse
++0 press MOUSE_LEFT
++24 release MOUSE_LEFT
++0 expect aim_y < -0.9
++0 expect shots_fired >= 4
++0 capture mouse_aim
++0 axis 2 0.0
++0 axis 3 1.0
++20 axis 3 0.0
++0 expect aim_device == stick
++0 expect aim_y == 1
++0 expect shots_fired >= 6
++4 tap Space
++1 expect dashes == 1
++0 expect invulnerable == true
+sync dash_iframes == 0 within 30
++0 expect dash_cool == 40
++0 capture dashed
+auto pick within 3000
++6 capture pick
++0 tap 2
++2 expect picks == 1
++0 expect phase == playing
++10 tap Escape
++2 expect phase == paused
++0 capture paused
++4 tap Down
++4 tap Down
++4 tap Enter
++2 expect phase == settings
++4 tap Left
++2 expect volume == 7
++4 tap Down
++4 tap Enter
++2 expect shake == false
++4 tap Down
++4 tap Enter
++2 expect reduced_motion == true
++4 tap Down
++4 tap Enter
++2 expect colour_safe == true
++0 capture settings
++4 tap Escape
++2 expect phase == paused
++4 tap Escape
++2 expect phase == playing
+auto for 200 within 260
++0 capture colour_safe
++4 tap Escape
++4 tap Down
++4 tap Enter
++2 expect restarts == 1
++0 expect seed == 1
++0 expect wave == 1
++0 expect picks == 0
++0 expect frames <= 3
++20 end

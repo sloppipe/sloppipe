@@ -1,0 +1,9 @@
+{
+  "_doc": "Sound effects synthesised by tools/make_assets.py into res/sfx_<name>.wav (16-bit mono 12 kHz) and converted to BRR by PVSnesLib's snesbrr; the game streams them to the SPC700 with spcPlaySound. kind: square|triangle|noise. f0/f1 = start/end Hz, ms = length, vol = 0..1 (keep <= 0.7: the kit fails a test on clipped samples), duty = square duty, steps = arpeggio notes in Hz (overrides f0/f1). Order matters only for res/layout.h ids. Keep each under ~600 ms (PVSnesLib caps one effect at 4 KiB of BRR).",
+  "jump":   {"kind": "square", "f0": 330, "f1": 880, "ms": 140, "vol": 0.45, "duty": 0.25},
+  "seed":   {"kind": "square", "steps": [988, 1319, 1760], "ms": 180, "vol": 0.4, "duty": 0.5},
+  "hurt":   {"kind": "square", "f0": 600, "f1": 90, "ms": 360, "vol": 0.55, "duty": 0.5},
+  "stomp":  {"kind": "noise", "f0": 5000, "f1": 600, "ms": 150, "vol": 0.6},
+  "start":  {"kind": "triangle", "steps": [523, 659, 784, 1047], "ms": 320, "vol": 0.6},
+  "clear":  {"kind": "square", "steps": [523, 659, 784, 1047, 784, 1047, 1319], "ms": 580, "vol": 0.4, "duty": 0.5}
+}

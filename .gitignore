@@ -1,0 +1,15 @@
+.claude/worktrees/
+/.cache
+build/
+out/
+/.venv
+__pycache__/
+# SGDK build output inside each game (and the template / audio test projects)
+**/res/*.h
+**/src/boot/sega.s
+.claude/settings.local.json
+# SlopPipe: app-internal dot-directories directly under content/ (the atomic-write
+# temp dir content/.sloppipe-tmp/) are never content. /.sloppipe-tmp/ is the
+# temp dir's old place, kept ignored for checkouts that still have one.
+/content/.*/
+/.sloppipe-tmp/

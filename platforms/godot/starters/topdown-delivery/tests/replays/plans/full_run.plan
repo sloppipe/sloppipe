@@ -1,0 +1,23 @@
+# Full round: title, start, a wrong door (invalid action), pickup, deliver 5, win, retry.
+# `kit record` turns this into ../full_run.replay (fixed key timeline + the same checks).
+20 capture title
+30 expect phase == title
+40 tap Enter
+sync phase == playing within 30
+0 expect delivered == 0
+auto pickup within 900
+0 expect carrying >= 1
+0 capture carrying
+auto wrong within 900
+0 expect wrong_doors == 1
+0 expect delivered == 0
+auto win within 2400
+0 expect phase == won
+0 expect delivered == 5
+20 capture won
+60 tap R
+sync phase == playing within 30
+0 expect delivered == 0
+0 expect attempts == 2
+30 capture retry
+40 end

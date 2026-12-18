@@ -1,0 +1,6 @@
+{
+ "_comment": "Enemy kinds. behaviour: walker | flyer | boss. glyph: the level character that places one. Sizes in px, speeds in px/frame.",
+ "beetle": {"behaviour": "walker", "glyph": "b", "w": 20, "h": 14, "speed": 0.8, "stompable": true, "color": "#4a3b5c"},
+ "moth": {"behaviour": "flyer", "glyph": "m", "w": 18, "h": 14, "speed": 1.1, "range_tiles": 3, "bob_px": 14, "bob_frames": 96, "stompable": true, "color": "#e8eefc", "wing": "#9fb6e8"},
+ "frostmaw": {"behaviour": "boss", "glyph": "K", "w": 64, "h": 52, "hp": 3, "idle_frames": 70, "telegraph_frames": 34, "leap_speed": 4.2, "leap_velocity": -9.0, "daze_frames": 110, "wave_speed": 2.6, "color": "#7fc4e8"}
+}

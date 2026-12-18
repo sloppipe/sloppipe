@@ -1,0 +1,135 @@
+:root {
+  color-scheme: dark;
+  --ink: #f4eeff;
+  --edge: rgba(185, 174, 240, 0.55);
+  --pads-h: 36vh;
+  --l0: #36e2ff;
+  --l1: #ff4fd8;
+  --l2: #ffd23f;
+  --l3: #7dff6b;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: radial-gradient(ellipse at 50% 80%, #1c0d4a 0%, #07031a 60%) fixed;
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+}
+#game {
+  position: fixed;
+  inset: 0;
+}
+/* Menu: a row of small buttons over the top edge; which ones show depends on the mode. */
+#menu {
+  position: fixed;
+  top: calc(8px + env(safe-area-inset-top));
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 2;
+}
+#menu button {
+  display: none;
+  pointer-events: auto;
+  min-width: 48px;
+  height: 44px;
+  padding: 0 14px;
+  border: 2px solid var(--edge);
+  border-radius: 10px;
+  background: rgba(20, 10, 58, 0.75);
+  color: var(--ink);
+  font: 600 16px/1 system-ui, sans-serif;
+}
+body[data-mode='title'] #menu [data-show~='title'],
+body[data-mode='calibrate'] #menu [data-show~='calibrate'],
+body[data-mode='playing'] #menu [data-show~='playing'],
+body[data-mode='paused'] #menu [data-show~='paused'],
+body[data-mode='results'] #menu [data-show~='results'] {
+  display: inline-block;
+}
+body[data-mode='playing'] #menu {
+  justify-content: flex-end;
+  padding-right: 12px;
+}
+/* Lane pads: touch devices only, while playing or calibrating. */
+#pads {
+  display: none;
+  position: fixed;
+  z-index: 1;
+}
+body.has-touch[data-mode='playing'] #pads,
+body.has-touch[data-mode='paused'] #pads,
+body.has-touch[data-mode='calibrate'] #pads {
+  display: grid;
+}
+#pads button {
+  touch-action: none;
+  border: 2px solid var(--c);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--c) 16%, transparent);
+  -webkit-user-select: none;
+  user-select: none;
+}
+#pads button.down {
+  background: color-mix(in srgb, var(--c) 55%, transparent);
+}
+#pads [data-lane='0'] {
+  --c: var(--l0);
+}
+#pads [data-lane='1'] {
+  --c: var(--l1);
+}
+#pads [data-lane='2'] {
+  --c: var(--l2);
+}
+#pads [data-lane='3'] {
+  --c: var(--l3);
+}
+/* Portrait phone: the game sits on top, four tall pads below it. */
+@media (orientation: portrait) {
+  body.has-touch #game {
+    bottom: var(--pads-h);
+  }
+  #pads {
+    left: 8px;
+    right: 8px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    height: calc(var(--pads-h) - 20px);
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+}
+/* Landscape phone: two pads each side of the game. */
+@media (orientation: landscape) {
+  #pads {
+    inset: 0;
+    padding: 64px 10px 12px;
+    grid-template-columns: 1fr 1fr calc(75vh + 8px) 1fr 1fr;
+    grid-template-areas: 'a b . c d';
+    gap: 8px;
+    pointer-events: none;
+  }
+  #pads button {
+    pointer-events: auto;
+  }
+  #pads [data-lane='0'] {
+    grid-area: a;
+  }
+  #pads [data-lane='1'] {
+    grid-area: b;
+  }
+  #pads [data-lane='2'] {
+    grid-area: c;
+  }
+  #pads [data-lane='3'] {
+    grid-area: d;
+  }
+}

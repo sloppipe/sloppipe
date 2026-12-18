@@ -1,0 +1,1016 @@
+{
+ "contract": 1,
+ "kit": "godot",
+ "target": "linux",
+ "recipe": "topdown-delivery,racer-3d,platformer,twin-stick",
+ "game": "(selftest scratch)",
+ "paths": "relative to the repo root",
+ "source": {
+  "rev": "817064ad483f",
+  "dirty": false
+ },
+ "tools": {
+  "godot": "4.8-stable",
+  "xvfb": "2:21.1.22-1ubuntu1.3",
+  "mesa": "26.2.4-1ubuntu1~26.04.1"
+ },
+ "commands": [
+  [
+   "./gametime",
+   "selftest",
+   "--kit",
+   "godot"
+  ]
+ ],
+ "artifact": {},
+ "launch": "see each recipe's artifact",
+ "scenarios": [
+  {
+   "name": "tooling:doctor",
+   "ok": true,
+   "detail": "all required tools present"
+  },
+  {
+   "name": "tooling:setup rerun reuses installs",
+   "ok": true,
+   "detail": "godot, templates and sysroot reused; render probe ok"
+  },
+  {
+   "name": "tooling:invalid slug refused",
+   "ok": true,
+   "detail": "exit 2"
+  },
+  {
+   "name": "tooling:missing dependency -> exit 4",
+   "ok": true,
+   "detail": "doctor exit 4 with an empty cache"
+  },
+  {
+   "name": "topdown-delivery:new",
+   "ok": true,
+   "detail": "fresh project at .cache/scratch/godot-selftest/with space/st-topdown-delivery"
+  },
+  {
+   "name": "topdown-delivery:overwrite refused",
+   "ok": true,
+   "detail": "exit 2"
+  },
+  {
+   "name": "topdown-delivery:logic:unit",
+   "ok": true,
+   "detail": "9/9 logic tests passed"
+  },
+  {
+   "name": "topdown-delivery:project:full_run",
+   "ok": true,
+   "detail": "11 checks passed in 1720 frames"
+  },
+  {
+   "name": "topdown-delivery:project:hazard",
+   "ok": true,
+   "detail": "6 checks passed in 604 frames"
+  },
+  {
+   "name": "topdown-delivery:project:timeout",
+   "ok": true,
+   "detail": "7 checks passed in 2799 frames"
+  },
+  {
+   "name": "topdown-delivery:export:full_run",
+   "ok": true,
+   "detail": "11 checks passed in 1720 frames"
+  },
+  {
+   "name": "topdown-delivery:export:hazard",
+   "ok": true,
+   "detail": "6 checks passed in 604 frames"
+  },
+  {
+   "name": "topdown-delivery:export:timeout",
+   "ok": true,
+   "detail": "7 checks passed in 2799 frames"
+  },
+  {
+   "name": "topdown-delivery:test exit code",
+   "ok": true,
+   "detail": "exit 0"
+  },
+  {
+   "name": "topdown-delivery:failing assertion exits nonzero",
+   "ok": true,
+   "detail": "exit 1 on the exported binary"
+  },
+  {
+   "name": "topdown-delivery:bad game.json refused",
+   "ok": true,
+   "detail": "exit 2"
+  },
+  {
+   "name": "topdown-delivery:windows cross-build (not run)",
+   "ok": true,
+   "detail": "exit 3 (3 = built and validated, running unsupported)"
+  },
+  {
+   "name": "topdown-delivery:clean rebuild",
+   "ok": true,
+   "detail": "binary identical (it is the unmodified release template: True); pck byte-identical (67716 vs 67716 bytes)",
+   "note": "clean copy drops build/, .godot/, *.uid, *.import and generated assets/, then regenerates and re-exports",
+   "pck_identical": true
+  },
+  {
+   "name": "topdown-delivery:level edit: old replay detects the change",
+   "ok": true,
+   "detail": "fails as expected: line 164 frame 1618: expected phase == won, actual playing"
+  },
+  {
+   "name": "topdown-delivery:level edit: plan re-recorded",
+   "ok": true,
+   "detail": "recorded .cache/scratch/godot-selftest/with space/st-topdown-delivery-clean/tests/replays/full_run.replay (1700 frames, 14/14 checks)"
+  },
+  {
+   "name": "topdown-delivery:level edit: new replay passes rendered",
+   "ok": true,
+   "detail": "exit 0"
+  },
+  {
+   "name": "racer-3d:new",
+   "ok": true,
+   "detail": "fresh project at .cache/scratch/godot-selftest/with space/st-racer-3d"
+  },
+  {
+   "name": "racer-3d:overwrite refused",
+   "ok": true,
+   "detail": "exit 2"
+  },
+  {
+   "name": "racer-3d:logic:unit",
+   "ok": true,
+   "detail": "9/9 logic tests passed"
+  },
+  {
+   "name": "racer-3d:project:fall_reset",
+   "ok": true,
+   "detail": "7 checks passed in 2327 frames"
+  },
+  {
+   "name": "racer-3d:project:full_run",
+   "ok": true,
+   "detail": "12 checks passed in 2768 frames"
+  },
+  {
+   "name": "racer-3d:export:fall_reset",
+   "ok": true,
+   "detail": "7 checks passed in 2327 frames"
+  },
+  {
+   "name": "racer-3d:export:full_run",
+   "ok": true,
+   "detail": "12 checks passed in 2768 frames"
+  },
+  {
+   "name": "racer-3d:test exit code",
+   "ok": true,
+   "detail": "exit 0"
+  },
+  {
+   "name": "racer-3d:failing assertion exits nonzero",
+   "ok": true,
+   "detail": "exit 1 on the exported binary"
+  },
+  {
+   "name": "racer-3d:bad game.json refused",
+   "ok": true,
+   "detail": "exit 2"
+  },
+  {
+   "name": "racer-3d:windows cross-build (not run)",
+   "ok": true,
+   "detail": "exit 3 (3 = built and validated, running unsupported)"
+  },
+  {
+   "name": "racer-3d:clean rebuild",
+   "ok": true,
+   "detail": "binary identical (it is the unmodified release template: True); pck differs (80484 vs 80484 bytes); pck nondeterminism is reported, not hidden",
+   "note": "clean copy drops build/, .godot/, *.uid, *.import and generated assets/, then regenerates and re-exports",
+   "pck_identical": false
+  },
+  {
+   "name": "platformer:new",
+   "ok": true,
+   "detail": "fresh project at .cache/scratch/godot-selftest/with space/st-platformer"
+  },
+  {
+   "name": "platformer:overwrite refused",
+   "ok": true,
+   "detail": "exit 2"
+  },
+  {
+   "name": "platformer:logic:unit",
+   "ok": true,
+   "detail": "22/22 logic tests passed"
+  },
+  {
+   "name": "platformer:project:full_run",
+   "ok": true,
+   "detail": "29 checks passed in 4114 frames"
+  },
+  {
+   "name": "platformer:project:hazards",
+   "ok": true,
+   "detail": "13 checks passed in 1756 frames"
+  },
+  {
+   "name": "platformer:project:mechanics",
+   "ok": true,
+   "detail": "35 checks passed in 787 frames"
+  },
+  {
+   "name": "platformer:export:full_run",
+   "ok": true,
+   "detail": "29 checks passed in 4114 frames"
+  },
+  {
+   "name": "platformer:export:hazards",
+   "ok": true,
+   "detail": "13 checks passed in 1756 frames"
+  },
+  {
+   "name": "platformer:export:mechanics",
+   "ok": true,
+   "detail": "35 checks passed in 787 frames"
+  },
+  {
+   "name": "platformer:test exit code",
+   "ok": true,
+   "detail": "exit 0"
+  },
+  {
+   "name": "platformer:failing assertion exits nonzero",
+   "ok": true,
+   "detail": "exit 1 on the exported binary"
+  },
+  {
+   "name": "platformer:bad game.json refused",
+   "ok": true,
+   "detail": "exit 2"
+  },
+  {
+   "name": "platformer:windows cross-build (not run)",
+   "ok": true,
+   "detail": "exit 3 (3 = built and validated, running unsupported)"
+  },
+  {
+   "name": "platformer:clean rebuild",
+   "ok": true,
+   "detail": "binary identical (it is the unmodified release template: True); pck byte-identical (138412 vs 138412 bytes)",
+   "note": "clean copy drops build/, .godot/, *.uid, *.import and generated assets/, then regenerates and re-exports",
+   "pck_identical": true
+  },
+  {
+   "name": "platformer:content edit: old replay detects the change",
+   "ok": true,
+   "detail": "a two-tile rock added at column 27 of stage 1; fails as expected: line 59 frame 525: expected checkpoints == 1, actual 0"
+  },
+  {
+   "name": "platformer:content edit: plan re-recorded",
+   "ok": true,
+   "detail": "recorded .cache/scratch/godot-selftest/with space/st-platformer-clean/tests/replays/mechanics.replay (799 frames, 37/37 checks)"
+  },
+  {
+   "name": "platformer:content edit: new replay passes rendered",
+   "ok": true,
+   "detail": "exit 0"
+  },
+  {
+   "name": "platformer:broken content fails the logic tests",
+   "ok": true,
+   "detail": "exit 1: FAIL  logic:unit                   test_levels.test_shipped_levels_are_valid: level 1 errors: expected [], got [\"more than one start P\"]"
+  },
+  {
+   "name": "twin-stick:new",
+   "ok": true,
+   "detail": "fresh project at .cache/scratch/godot-selftest/with space/st-twin-stick"
+  },
+  {
+   "name": "twin-stick:overwrite refused",
+   "ok": true,
+   "detail": "exit 2"
+  },
+  {
+   "name": "twin-stick:logic:unit",
+   "ok": true,
+   "detail": "24/24 logic tests passed"
+  },
+  {
+   "name": "twin-stick:project:campaign",
+   "ok": true,
+   "detail": "20 checks passed in 6909 frames"
+  },
+  {
+   "name": "twin-stick:project:endless",
+   "ok": true,
+   "detail": "12 checks passed in 1427 frames"
+  },
+  {
+   "name": "twin-stick:project:mechanics",
+   "ok": true,
+   "detail": "29 checks passed in 723 frames"
+  },
+  {
+   "name": "twin-stick:export:campaign",
+   "ok": true,
+   "detail": "20 checks passed in 6909 frames"
+  },
+  {
+   "name": "twin-stick:export:endless",
+   "ok": true,
+   "detail": "12 checks passed in 1427 frames"
+  },
+  {
+   "name": "twin-stick:export:mechanics",
+   "ok": true,
+   "detail": "29 checks passed in 723 frames"
+  },
+  {
+   "name": "twin-stick:test exit code",
+   "ok": true,
+   "detail": "exit 0"
+  },
+  {
+   "name": "twin-stick:failing assertion exits nonzero",
+   "ok": true,
+   "detail": "exit 1 on the exported binary"
+  },
+  {
+   "name": "twin-stick:bad game.json refused",
+   "ok": true,
+   "detail": "exit 2"
+  },
+  {
+   "name": "twin-stick:windows cross-build (not run)",
+   "ok": true,
+   "detail": "exit 3 (3 = built and validated, running unsupported)"
+  },
+  {
+   "name": "twin-stick:clean rebuild",
+   "ok": true,
+   "detail": "binary identical (it is the unmodified release template: True); pck byte-identical (134928 vs 134928 bytes)",
+   "note": "clean copy drops build/, .godot/, *.uid, *.import and generated assets/, then regenerates and re-exports",
+   "pck_identical": true
+  },
+  {
+   "name": "twin-stick:content edit: old replay detects the change",
+   "ok": true,
+   "detail": "three more enemies in wave 1; fails as expected: line 264 frame 415: expected picks == 1, actual 0"
+  },
+  {
+   "name": "twin-stick:content edit: plan re-recorded",
+   "ok": true,
+   "detail": "recorded .cache/scratch/godot-selftest/with space/st-twin-stick-clean/tests/replays/mechanics.replay (775 frames, 31/31 checks)"
+  },
+  {
+   "name": "twin-stick:content edit: new replay passes rendered",
+   "ok": true,
+   "detail": "exit 0"
+  },
+  {
+   "name": "twin-stick:broken content fails the logic tests",
+   "ok": true,
+   "detail": "exit 1: FAIL  logic:unit                   test_waves.test_data_loads_clean: data errors: expected [], got [\"wave 1: unknown enemy \\'no-such-enemy\\'"
+  }
+ ],
+ "scope": "Fresh games in scratch (path with a space) from every starter; headless logic tests; rendered replays with real input event injection (keys, pad buttons and axes, mouse) and read-only state checks under user-space Xvfb + Mesa llvmpipe, in the editor runtime and in the exported Linux release binary; Movie Maker PCM audio check; Windows export validated but not run. Not proven: hardware GPU rendering, real audio device, physical gamepads and mice, Windows runtime.",
+ "captures": [
+  ".cache/scratch/godot-selftest/with space/st-topdown-delivery/build/test/linux/project/full_run/gameplay.gif",
+  ".cache/scratch/godot-selftest/with space/st-topdown-delivery/build/test/linux/project/full_run/title.png",
+  ".cache/scratch/godot-selftest/with space/st-topdown-delivery/build/test/linux/project/full_run/carrying.png",
+  ".cache/scratch/godot-selftest/with space/st-topdown-delivery/build/test/linux/project/full_run/won.png",
+  ".cache/scratch/godot-selftest/with space/st-topdown-delivery/build/test/linux/project/full_run/retry.png",
+  ".cache/scratch/godot-selftest/with space/st-topdown-delivery/build/test/linux/project/hazard/lane.png",
+  ".cache/scratch/godot-selftest/with space/st-topdown-delivery/build/test/linux/project/hazard/hit.png",
+  ".cache/scratch/godot-selftest/with space/st-topdown-delivery/build/test/linux/project/timeout/failed.png",
+  ".cache/scratch/godot-selftest/with space/st-topdown-delivery/build/test/linux/export/full_run/title.png",
+  ".cache/scratch/godot-selftest/with space/st-topdown-delivery/build/test/linux/export/full_run/carrying.png",
+  ".cache/scratch/godot-selftest/with space/st-topdown-delivery/build/test/linux/export/full_run/won.png",
+  ".cache/scratch/godot-selftest/with space/st-topdown-delivery/build/test/linux/export/full_run/retry.png",
+  ".cache/scratch/godot-selftest/with space/st-topdown-delivery/build/test/linux/export/hazard/lane.png",
+  ".cache/scratch/godot-selftest/with space/st-topdown-delivery/build/test/linux/export/hazard/hit.png",
+  ".cache/scratch/godot-selftest/with space/st-topdown-delivery/build/test/linux/export/timeout/failed.png",
+  ".cache/scratch/godot-selftest/with space/st-racer-3d/build/test/linux/project/fall_reset/after_fall.png",
+  ".cache/scratch/godot-selftest/with space/st-racer-3d/build/test/linux/project/fall_reset/manual_reset.png",
+  ".cache/scratch/godot-selftest/with space/st-racer-3d/build/test/linux/project/full_run/gameplay.gif",
+  ".cache/scratch/godot-selftest/with space/st-racer-3d/build/test/linux/project/full_run/title.png",
+  ".cache/scratch/godot-selftest/with space/st-racer-3d/build/test/linux/project/full_run/countdown.png",
+  ".cache/scratch/godot-selftest/with space/st-racer-3d/build/test/linux/project/full_run/racing.png",
+  ".cache/scratch/godot-selftest/with space/st-racer-3d/build/test/linux/project/full_run/bump.png",
+  ".cache/scratch/godot-selftest/with space/st-racer-3d/build/test/linux/project/full_run/finish.png",
+  ".cache/scratch/godot-selftest/with space/st-racer-3d/build/test/linux/export/fall_reset/after_fall.png",
+  ".cache/scratch/godot-selftest/with space/st-racer-3d/build/test/linux/export/fall_reset/manual_reset.png",
+  ".cache/scratch/godot-selftest/with space/st-racer-3d/build/test/linux/export/full_run/title.png",
+  ".cache/scratch/godot-selftest/with space/st-racer-3d/build/test/linux/export/full_run/countdown.png",
+  ".cache/scratch/godot-selftest/with space/st-racer-3d/build/test/linux/export/full_run/racing.png",
+  ".cache/scratch/godot-selftest/with space/st-racer-3d/build/test/linux/export/full_run/bump.png",
+  ".cache/scratch/godot-selftest/with space/st-racer-3d/build/test/linux/export/full_run/finish.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/project/full_run/gameplay.gif",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/project/full_run/title.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/project/full_run/stage1.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/project/full_run/clear1.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/project/full_run/clear2.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/project/full_run/boss.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/project/full_run/boss_hit.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/project/full_run/complete.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/project/hazards/pit.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/project/hazards/hazard.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/project/mechanics/buffered.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/project/mechanics/checkpoint.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/project/mechanics/died.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/project/mechanics/respawned.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/project/mechanics/paused.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/project/mechanics/settings.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/project/mechanics/colour_safe.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/export/full_run/title.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/export/full_run/stage1.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/export/full_run/clear1.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/export/full_run/clear2.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/export/full_run/boss.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/export/full_run/boss_hit.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/export/full_run/complete.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/export/hazards/pit.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/export/hazards/hazard.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/export/mechanics/buffered.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/export/mechanics/checkpoint.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/export/mechanics/died.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/export/mechanics/respawned.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/export/mechanics/paused.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/export/mechanics/settings.png",
+  ".cache/scratch/godot-selftest/with space/st-platformer/build/test/linux/export/mechanics/colour_safe.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/project/campaign/gameplay.gif",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/project/campaign/title.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/project/campaign/wave1.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/project/campaign/pick.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/project/campaign/wave6.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/project/campaign/boss.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/project/campaign/results.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/project/endless/hit.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/project/endless/lost.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/project/mechanics/mouse_aim.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/project/mechanics/dashed.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/project/mechanics/pick.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/project/mechanics/paused.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/project/mechanics/settings.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/project/mechanics/colour_safe.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/export/campaign/title.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/export/campaign/wave1.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/export/campaign/pick.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/export/campaign/wave6.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/export/campaign/boss.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/export/campaign/results.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/export/endless/hit.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/export/endless/lost.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/export/mechanics/mouse_aim.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/export/mechanics/dashed.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/export/mechanics/pick.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/export/mechanics/paused.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/export/mechanics/settings.png",
+  ".cache/scratch/godot-selftest/with space/st-twin-stick/build/test/linux/export/mechanics/colour_safe.png"
+ ],
+ "audio": {
+  "topdown-delivery": {
+   "checked": true,
+   "ok": true,
+   "format": {
+    "channels": 2,
+    "rate": 48000,
+    "bits": 16,
+    "align": 4
+   },
+   "seconds": 28.68,
+   "nonsilent_seconds": 14,
+   "max_peak": 0.5363,
+   "clipped_samples": 0,
+   "detail": "14/29 s above -34 dBFS peak, max peak 0.536, 0 clipped samples",
+   "source": "export:full_run movie (Movie Maker PCM)"
+  },
+  "racer-3d": {
+   "checked": true,
+   "ok": true,
+   "format": {
+    "channels": 2,
+    "rate": 48000,
+    "bits": 16,
+    "align": 4
+   },
+   "seconds": 46.15,
+   "nonsilent_seconds": 47,
+   "max_peak": 0.4774,
+   "clipped_samples": 0,
+   "detail": "47/47 s above -34 dBFS peak, max peak 0.477, 0 clipped samples",
+   "source": "export:full_run movie (Movie Maker PCM)"
+  },
+  "platformer": {
+   "checked": true,
+   "ok": true,
+   "format": {
+    "channels": 2,
+    "rate": 48000,
+    "bits": 16,
+    "align": 4
+   },
+   "seconds": 68.58,
+   "nonsilent_seconds": 68,
+   "max_peak": 0.4366,
+   "clipped_samples": 0,
+   "detail": "68/69 s above -34 dBFS peak, max peak 0.437, 0 clipped samples",
+   "source": "export:full_run movie (Movie Maker PCM)"
+  },
+  "twin-stick": {
+   "checked": true,
+   "ok": true,
+   "format": {
+    "channels": 2,
+    "rate": 48000,
+    "bits": 16,
+    "align": 4
+   },
+   "seconds": 115.17,
+   "nonsilent_seconds": 115,
+   "max_peak": 0.3527,
+   "clipped_samples": 0,
+   "detail": "115/116 s above -34 dBFS peak, max peak 0.353, 0 clipped samples",
+   "source": "export:campaign movie (Movie Maker PCM)"
+  }
+ },
+ "blockers": [],
+ "limits": [
+  "Windows builds are cross-built only (no Windows runtime here)"
+ ],
+ "timestamp": "2026-12-18T10:50:49+00:00",
+ "seconds": 1562,
+ "targets": {
+  "linux": {
+   "ok": true,
+   "scenarios": "61/61",
+   "scope": "fresh projects; logic + rendered (Xvfb/llvmpipe) replays in the editor runtime and the exported release binary; audio via Movie Maker PCM"
+  },
+  "windows": {
+   "ok": true,
+   "scenarios": "4/4",
+   "scope": "export-only: cross-built and PE/pck validated, never run"
+  }
+ },
+ "recipes": {
+  "topdown-delivery": {
+   "ok": true,
+   "scenarios": [
+    {
+     "name": "new",
+     "ok": true,
+     "detail": "fresh project at .cache/scratch/godot-selftest/with space/st-topdown-delivery"
+    },
+    {
+     "name": "overwrite refused",
+     "ok": true,
+     "detail": "exit 2"
+    },
+    {
+     "name": "logic:unit",
+     "ok": true,
+     "detail": "9/9 logic tests passed"
+    },
+    {
+     "name": "project:full_run",
+     "ok": true,
+     "detail": "11 checks passed in 1720 frames"
+    },
+    {
+     "name": "project:hazard",
+     "ok": true,
+     "detail": "6 checks passed in 604 frames"
+    },
+    {
+     "name": "project:timeout",
+     "ok": true,
+     "detail": "7 checks passed in 2799 frames"
+    },
+    {
+     "name": "export:full_run",
+     "ok": true,
+     "detail": "11 checks passed in 1720 frames"
+    },
+    {
+     "name": "export:hazard",
+     "ok": true,
+     "detail": "6 checks passed in 604 frames"
+    },
+    {
+     "name": "export:timeout",
+     "ok": true,
+     "detail": "7 checks passed in 2799 frames"
+    },
+    {
+     "name": "test exit code",
+     "ok": true,
+     "detail": "exit 0"
+    },
+    {
+     "name": "failing assertion exits nonzero",
+     "ok": true,
+     "detail": "exit 1 on the exported binary"
+    },
+    {
+     "name": "bad game.json refused",
+     "ok": true,
+     "detail": "exit 2"
+    },
+    {
+     "name": "windows cross-build (not run)",
+     "ok": true,
+     "detail": "exit 3 (3 = built and validated, running unsupported)"
+    },
+    {
+     "name": "clean rebuild",
+     "ok": true,
+     "detail": "binary identical (it is the unmodified release template: True); pck byte-identical (67716 vs 67716 bytes)",
+     "note": "clean copy drops build/, .godot/, *.uid, *.import and generated assets/, then regenerates and re-exports",
+     "pck_identical": true
+    },
+    {
+     "name": "level edit: old replay detects the change",
+     "ok": true,
+     "detail": "fails as expected: line 164 frame 1618: expected phase == won, actual playing"
+    },
+    {
+     "name": "level edit: plan re-recorded",
+     "ok": true,
+     "detail": "recorded .cache/scratch/godot-selftest/with space/st-topdown-delivery-clean/tests/replays/full_run.replay (1700 frames, 14/14 checks)"
+    },
+    {
+     "name": "level edit: new replay passes rendered",
+     "ok": true,
+     "detail": "exit 0"
+    }
+   ],
+   "game": ".cache/scratch/godot-selftest/with space/st-topdown-delivery",
+   "artifact": {
+    "path": ".cache/scratch/godot-selftest/with space/st-topdown-delivery/build/linux/st-topdown-delivery.x86_64",
+    "sha256": "b82e14a8372e07ac58abf333459175bbe2c156e2c66258390dcc7adb4900a535",
+    "bytes": 75827976,
+    "pck": ".cache/scratch/godot-selftest/with space/st-topdown-delivery/build/linux/st-topdown-delivery.pck",
+    "pck_sha256": "571e86b2af4ee58404dca01a2e42e7c6ace61163748219cb38f1d85923df78f4",
+    "pck_bytes": 67716
+   },
+   "audio": {
+    "checked": true,
+    "ok": true,
+    "format": {
+     "channels": 2,
+     "rate": 48000,
+     "bits": 16,
+     "align": 4
+    },
+    "seconds": 28.68,
+    "nonsilent_seconds": 14,
+    "max_peak": 0.5363,
+    "clipped_samples": 0,
+    "detail": "14/29 s above -34 dBFS peak, max peak 0.536, 0 clipped samples",
+    "source": "export:full_run movie (Movie Maker PCM)"
+   }
+  },
+  "racer-3d": {
+   "ok": true,
+   "scenarios": [
+    {
+     "name": "new",
+     "ok": true,
+     "detail": "fresh project at .cache/scratch/godot-selftest/with space/st-racer-3d"
+    },
+    {
+     "name": "overwrite refused",
+     "ok": true,
+     "detail": "exit 2"
+    },
+    {
+     "name": "logic:unit",
+     "ok": true,
+     "detail": "9/9 logic tests passed"
+    },
+    {
+     "name": "project:fall_reset",
+     "ok": true,
+     "detail": "7 checks passed in 2327 frames"
+    },
+    {
+     "name": "project:full_run",
+     "ok": true,
+     "detail": "12 checks passed in 2768 frames"
+    },
+    {
+     "name": "export:fall_reset",
+     "ok": true,
+     "detail": "7 checks passed in 2327 frames"
+    },
+    {
+     "name": "export:full_run",
+     "ok": true,
+     "detail": "12 checks passed in 2768 frames"
+    },
+    {
+     "name": "test exit code",
+     "ok": true,
+     "detail": "exit 0"
+    },
+    {
+     "name": "failing assertion exits nonzero",
+     "ok": true,
+     "detail": "exit 1 on the exported binary"
+    },
+    {
+     "name": "bad game.json refused",
+     "ok": true,
+     "detail": "exit 2"
+    },
+    {
+     "name": "windows cross-build (not run)",
+     "ok": true,
+     "detail": "exit 3 (3 = built and validated, running unsupported)"
+    },
+    {
+     "name": "clean rebuild",
+     "ok": true,
+     "detail": "binary identical (it is the unmodified release template: True); pck differs (80484 vs 80484 bytes); pck nondeterminism is reported, not hidden",
+     "note": "clean copy drops build/, .godot/, *.uid, *.import and generated assets/, then regenerates and re-exports",
+     "pck_identical": false
+    }
+   ],
+   "game": ".cache/scratch/godot-selftest/with space/st-racer-3d",
+   "artifact": {
+    "path": ".cache/scratch/godot-selftest/with space/st-racer-3d/build/linux/st-racer-3d.x86_64",
+    "sha256": "b82e14a8372e07ac58abf333459175bbe2c156e2c66258390dcc7adb4900a535",
+    "bytes": 75827976,
+    "pck": ".cache/scratch/godot-selftest/with space/st-racer-3d/build/linux/st-racer-3d.pck",
+    "pck_sha256": "69631bf2d18ccff6383fa6ddb41cc9be0a583e2564d38c7b3fdd227b5b9a1ee5",
+    "pck_bytes": 80484
+   },
+   "audio": {
+    "checked": true,
+    "ok": true,
+    "format": {
+     "channels": 2,
+     "rate": 48000,
+     "bits": 16,
+     "align": 4
+    },
+    "seconds": 46.15,
+    "nonsilent_seconds": 47,
+    "max_peak": 0.4774,
+    "clipped_samples": 0,
+    "detail": "47/47 s above -34 dBFS peak, max peak 0.477, 0 clipped samples",
+    "source": "export:full_run movie (Movie Maker PCM)"
+   }
+  },
+  "platformer": {
+   "ok": true,
+   "scenarios": [
+    {
+     "name": "new",
+     "ok": true,
+     "detail": "fresh project at .cache/scratch/godot-selftest/with space/st-platformer"
+    },
+    {
+     "name": "overwrite refused",
+     "ok": true,
+     "detail": "exit 2"
+    },
+    {
+     "name": "logic:unit",
+     "ok": true,
+     "detail": "22/22 logic tests passed"
+    },
+    {
+     "name": "project:full_run",
+     "ok": true,
+     "detail": "29 checks passed in 4114 frames"
+    },
+    {
+     "name": "project:hazards",
+     "ok": true,
+     "detail": "13 checks passed in 1756 frames"
+    },
+    {
+     "name": "project:mechanics",
+     "ok": true,
+     "detail": "35 checks passed in 787 frames"
+    },
+    {
+     "name": "export:full_run",
+     "ok": true,
+     "detail": "29 checks passed in 4114 frames"
+    },
+    {
+     "name": "export:hazards",
+     "ok": true,
+     "detail": "13 checks passed in 1756 frames"
+    },
+    {
+     "name": "export:mechanics",
+     "ok": true,
+     "detail": "35 checks passed in 787 frames"
+    },
+    {
+     "name": "test exit code",
+     "ok": true,
+     "detail": "exit 0"
+    },
+    {
+     "name": "failing assertion exits nonzero",
+     "ok": true,
+     "detail": "exit 1 on the exported binary"
+    },
+    {
+     "name": "bad game.json refused",
+     "ok": true,
+     "detail": "exit 2"
+    },
+    {
+     "name": "windows cross-build (not run)",
+     "ok": true,
+     "detail": "exit 3 (3 = built and validated, running unsupported)"
+    },
+    {
+     "name": "clean rebuild",
+     "ok": true,
+     "detail": "binary identical (it is the unmodified release template: True); pck byte-identical (138412 vs 138412 bytes)",
+     "note": "clean copy drops build/, .godot/, *.uid, *.import and generated assets/, then regenerates and re-exports",
+     "pck_identical": true
+    },
+    {
+     "name": "content edit: old replay detects the change",
+     "ok": true,
+     "detail": "a two-tile rock added at column 27 of stage 1; fails as expected: line 59 frame 525: expected checkpoints == 1, actual 0"
+    },
+    {
+     "name": "content edit: plan re-recorded",
+     "ok": true,
+     "detail": "recorded .cache/scratch/godot-selftest/with space/st-platformer-clean/tests/replays/mechanics.replay (799 frames, 37/37 checks)"
+    },
+    {
+     "name": "content edit: new replay passes rendered",
+     "ok": true,
+     "detail": "exit 0"
+    },
+    {
+     "name": "broken content fails the logic tests",
+     "ok": true,
+     "detail": "exit 1: FAIL  logic:unit                   test_levels.test_shipped_levels_are_valid: level 1 errors: expected [], got [\"more than one start P\"]"
+    }
+   ],
+   "game": ".cache/scratch/godot-selftest/with space/st-platformer",
+   "artifact": {
+    "path": ".cache/scratch/godot-selftest/with space/st-platformer/build/linux/st-platformer.x86_64",
+    "sha256": "b82e14a8372e07ac58abf333459175bbe2c156e2c66258390dcc7adb4900a535",
+    "bytes": 75827976,
+    "pck": ".cache/scratch/godot-selftest/with space/st-platformer/build/linux/st-platformer.pck",
+    "pck_sha256": "3d7a4706d49437335730c7be836b0b752e3691b92c2b9240ceb3fd754bc533b4",
+    "pck_bytes": 138412
+   },
+   "audio": {
+    "checked": true,
+    "ok": true,
+    "format": {
+     "channels": 2,
+     "rate": 48000,
+     "bits": 16,
+     "align": 4
+    },
+    "seconds": 68.58,
+    "nonsilent_seconds": 68,
+    "max_peak": 0.4366,
+    "clipped_samples": 0,
+    "detail": "68/69 s above -34 dBFS peak, max peak 0.437, 0 clipped samples",
+    "source": "export:full_run movie (Movie Maker PCM)"
+   }
+  },
+  "twin-stick": {
+   "ok": true,
+   "scenarios": [
+    {
+     "name": "new",
+     "ok": true,
+     "detail": "fresh project at .cache/scratch/godot-selftest/with space/st-twin-stick"
+    },
+    {
+     "name": "overwrite refused",
+     "ok": true,
+     "detail": "exit 2"
+    },
+    {
+     "name": "logic:unit",
+     "ok": true,
+     "detail": "24/24 logic tests passed"
+    },
+    {
+     "name": "project:campaign",
+     "ok": true,
+     "detail": "20 checks passed in 6909 frames"
+    },
+    {
+     "name": "project:endless",
+     "ok": true,
+     "detail": "12 checks passed in 1427 frames"
+    },
+    {
+     "name": "project:mechanics",
+     "ok": true,
+     "detail": "29 checks passed in 723 frames"
+    },
+    {
+     "name": "export:campaign",
+     "ok": true,
+     "detail": "20 checks passed in 6909 frames"
+    },
+    {
+     "name": "export:endless",
+     "ok": true,
+     "detail": "12 checks passed in 1427 frames"
+    },
+    {
+     "name": "export:mechanics",
+     "ok": true,
+     "detail": "29 checks passed in 723 frames"
+    },
+    {
+     "name": "test exit code",
+     "ok": true,
+     "detail": "exit 0"
+    },
+    {
+     "name": "failing assertion exits nonzero",
+     "ok": true,
+     "detail": "exit 1 on the exported binary"
+    },
+    {
+     "name": "bad game.json refused",
+     "ok": true,
+     "detail": "exit 2"
+    },
+    {
+     "name": "windows cross-build (not run)",
+     "ok": true,
+     "detail": "exit 3 (3 = built and validated, running unsupported)"
+    },
+    {
+     "name": "clean rebuild",
+     "ok": true,
+     "detail": "binary identical (it is the unmodified release template: True); pck byte-identical (134928 vs 134928 bytes)",
+     "note": "clean copy drops build/, .godot/, *.uid, *.import and generated assets/, then regenerates and re-exports",
+     "pck_identical": true
+    },
+    {
+     "name": "content edit: old replay detects the change",
+     "ok": true,
+     "detail": "three more enemies in wave 1; fails as expected: line 264 frame 415: expected picks == 1, actual 0"
+    },
+    {
+     "name": "content edit: plan re-recorded",
+     "ok": true,
+     "detail": "recorded .cache/scratch/godot-selftest/with space/st-twin-stick-clean/tests/replays/mechanics.replay (775 frames, 31/31 checks)"
+    },
+    {
+     "name": "content edit: new replay passes rendered",
+     "ok": true,
+     "detail": "exit 0"
+    },
+    {
+     "name": "broken content fails the logic tests",
+     "ok": true,
+     "detail": "exit 1: FAIL  logic:unit                   test_waves.test_data_loads_clean: data errors: expected [], got [\"wave 1: unknown enemy \\'no-such-enemy\\'"
+    }
+   ],
+   "game": ".cache/scratch/godot-selftest/with space/st-twin-stick",
+   "artifact": {
+    "path": ".cache/scratch/godot-selftest/with space/st-twin-stick/build/linux/st-twin-stick.x86_64",
+    "sha256": "b82e14a8372e07ac58abf333459175bbe2c156e2c66258390dcc7adb4900a535",
+    "bytes": 75827976,
+    "pck": ".cache/scratch/godot-selftest/with space/st-twin-stick/build/linux/st-twin-stick.pck",
+    "pck_sha256": "7451992284a7da5227b7928d35ea5f9444f9d3f2d34fb3aa9aeef03a94ef012d",
+    "pck_bytes": 134928
+   },
+   "audio": {
+    "checked": true,
+    "ok": true,
+    "format": {
+     "channels": 2,
+     "rate": 48000,
+     "bits": 16,
+     "align": 4
+    },
+    "seconds": 115.17,
+    "nonsilent_seconds": 115,
+    "max_peak": 0.3527,
+    "clipped_samples": 0,
+    "detail": "115/116 s above -34 dBFS peak, max peak 0.353, 0 clipped samples",
+    "source": "export:campaign movie (Movie Maker PCM)"
+   }
+  }
+ }
+}

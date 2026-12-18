@@ -1,0 +1,11 @@
+{
+  "contract": 1,
+  "kit": "gba",
+  "title": "Game Boy Advance (Butano 21.11.0, devkitARM)",
+  "targets": [{"id": "gba", "title": "Game Boy Advance", "artifact": "rom"}],
+  "recipes": ["shmup"],
+  "default_target": "gba",
+  "default_recipe": "shmup",
+  "capabilities": ["setup", "doctor", "new", "build", "play", "test", "preview", "release", "selftest"],
+  "play_note": "Open build/<slug>.gba (or dist/<slug>.gba after release) in mGBA or RetroArch + mGBA core. No BIOS file needed."
+}

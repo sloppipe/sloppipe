@@ -1,0 +1,13 @@
+{
+  "contract": 1,
+  "kit": "renpy",
+  "title": "Ren'Py 8 visual novels (desktop)",
+  "targets": [{"id": "linux", "title": "Linux x86_64 (tar.bz2 from launcher distribute; built and run here)", "artifact": "tar.bz2"},
+              {"id": "windows", "title": "Windows x86_64 (zip from launcher distribute; built and checked, never run here)", "artifact": "zip"},
+              {"id": "mac", "title": "macOS (app zip from launcher distribute; built and checked, never run here)", "artifact": "zip"}],
+  "recipes": ["visual-novel"],
+  "default_target": "linux",
+  "default_recipe": "visual-novel",
+  "capabilities": ["setup", "doctor", "new", "build", "play", "test", "preview", "release", "selftest"],
+  "play_note": "Extract dist/<name>-<version>-linux.tar.bz2 and run <name>.sh (Windows: <name>.exe from the -win.zip; macOS: the .app in the -mac.zip). Mouse/Enter/Space advance, right-click opens the menu."
+}

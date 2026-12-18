@@ -1,0 +1,254 @@
+{
+  "walk": {
+    "maxStates": 100000,
+    "maxDepth": 400
+  },
+  "paths": [
+    {
+      "name": "bell: ring the Tidebell with Pell",
+      "browser": "desktop",
+      "choose": [
+        "Get up and look",
+        "Read it again",
+        "storm lamp",
+        "coil of rope",
+        "stranded ferry",
+        "Are you all right",
+        "Corra's note",
+        "stranded ferry",
+        "Come with me",
+        "Harrow's net-loft",
+        "about the Tidebell",
+        "Thank him",
+        "across the seabed",
+        "Carry it",
+        "Tie the rope to a rock",
+        "Tidebell tower",
+        "Tie the clapper",
+        "Moonrise",
+        "ring it"
+      ],
+      "expect": {
+        "ending": "bell",
+        "vars": {
+          "clapper_hung": true,
+          "pell_with_you": true,
+          "pell": 3,
+          "hours": 0,
+          "sluice_open": false
+        },
+        "text": [
+          "Rang it. It came.",
+          "Pell runs all the way down the boardwalk",
+          "Pell laughs so hard"
+        ],
+        "visited": [
+          "harrow_loft",
+          "seabed",
+          "tidebell_tower.hang"
+        ]
+      }
+    },
+    {
+      "name": "flood: ring it with the sluice open",
+      "browser": "phone",
+      "choose": [
+        "Pull the blanket",
+        "Close the book",
+        "coil of rope",
+        "honeycake",
+        "sluice gate",
+        "Wind the gate open",
+        "across the seabed",
+        "Leave it for its mother",
+        "Tie the rope to a rock",
+        "Tidebell tower",
+        "Tie the clapper",
+        "Harrow's net-loft",
+        "come back on its own",
+        "Thank him",
+        "wait for moonrise",
+        "ring it"
+      ],
+      "expect": {
+        "ending": "flood",
+        "vars": {
+          "sluice_open": true,
+          "clapper_hung": true,
+          "satchel": [
+            "almanac",
+            "honeycake"
+          ]
+        },
+        "text": [
+          "your face goes hot",
+          "Harrow does not say"
+        ]
+      }
+    },
+    {
+      "name": "below: follow the shell whistle",
+      "choose": [
+        "Get up and look",
+        "Close the book",
+        "storm lamp",
+        "honeycake",
+        "Harrow's net-loft",
+        "under the bay",
+        "about the Tidebell",
+        "Thank him",
+        "across the seabed",
+        "Carry it",
+        "Leave it where it lies",
+        "wait for moonrise",
+        "shell whistle"
+      ],
+      "expect": {
+        "ending": "below",
+        "vars": {
+          "knows_below": true,
+          "knows_bell": true,
+          "satchel": [
+            "almanac",
+            "honeycake",
+            "lamp",
+            "whistle"
+          ]
+        },
+        "text": [
+          "the doors of the drowned town open",
+          "stumps of stone chimneys"
+        ]
+      }
+    },
+    {
+      "name": "inland: take the road with Pell",
+      "choose": [
+        "Get up and look",
+        "Read it again",
+        "storm lamp",
+        "honeycake",
+        "stranded ferry",
+        "Are you all right",
+        "Share the honeycake",
+        "stranded ferry",
+        "your father is right",
+        "stranded ferry",
+        "wait for moonrise",
+        "inland road"
+      ],
+      "expect": {
+        "ending": "inland",
+        "vars": {
+          "pell": 3,
+          "pell_offer": true,
+          "hours": 0
+        },
+        "text": [
+          "The offer stands",
+          "You burnt the bottom"
+        ]
+      }
+    },
+    {
+      "name": "dry: Pell turns away and nobody rings",
+      "choose": [
+        "Get up and look",
+        "Read it again",
+        "coil of rope",
+        "storm lamp",
+        "stranded ferry",
+        "looks ridiculous",
+        "Keep the note",
+        "stranded ferry",
+        "sluice gate",
+        "Leave it shut",
+        "wait for moonrise",
+        "watch the moon"
+      ],
+      "expect": {
+        "ending": "dry",
+        "vars": {
+          "pell": 0,
+          "pell_offer": false,
+          "clapper_hung": false
+        },
+        "text": [
+          "You take the hint",
+          "Somebody should remember where it went."
+        ],
+        "notText": [
+          "Harrow would be glad"
+        ]
+      }
+    },
+    {
+      "name": "no rope, no help: the clapper stays down",
+      "choose": [
+        "Get up and look",
+        "Read it again",
+        "storm lamp",
+        "honeycake",
+        "across the seabed",
+        "Leave it for its mother",
+        "Leave it where it lies",
+        "Tidebell tower",
+        "wait for moonrise"
+      ],
+      "expect": {
+        "vars": {
+          "clapper_hung": false,
+          "hours": 0
+        },
+        "text": [
+          "The iron eye where the clapper should hang is empty"
+        ],
+        "choices": [
+          "watch the moon"
+        ],
+        "notChoices": [
+          "ring it",
+          "inland road",
+          "shell whistle"
+        ]
+      }
+    },
+    {
+      "name": "village rope: Marrit's rope and lantern ring the bell alone",
+      "choose": [
+        "Get up and look",
+        "Read it again",
+        "honeycake",
+        "coil of rope",
+        "Harrow's net-loft",
+        "about the Tidebell",
+        "Thank him",
+        "high hut",
+        "Tidebell has to ring",
+        "across the seabed",
+        "Leave it for its mother",
+        "Tie the rope to a rock",
+        "Tidebell tower",
+        "Tie the clapper",
+        "Moonrise",
+        "ring it"
+      ],
+      "expect": {
+        "ending": "bell",
+        "vars": {
+          "pell": 0,
+          "pell_with_you": false,
+          "satchel": [
+            "almanac",
+            "honeycake",
+            "lamp"
+          ]
+        },
+        "text": [
+          "Marrit takes the lantern off her own hook",
+          "Someone runs to catch her rope"
+        ]
+      }
+    }
+  ]
+}

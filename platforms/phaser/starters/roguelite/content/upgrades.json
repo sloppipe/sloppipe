@@ -1,0 +1,230 @@
+{
+  "upgrades": [
+    {
+      "id": "split-thorn",
+      "name": "Split Thorn",
+      "text": "+1 thorn per throw, fanned out.",
+      "max": 3,
+      "weight": 10,
+      "effects": [
+        {
+          "stat": "shots",
+          "add": 1
+        }
+      ]
+    },
+    {
+      "id": "quick-hands",
+      "name": "Quick Hands",
+      "text": "Throw 25% faster.",
+      "max": 3,
+      "weight": 10,
+      "effects": [
+        {
+          "stat": "fireCooldown",
+          "mul": 0.75
+        }
+      ]
+    },
+    {
+      "id": "heartwood",
+      "name": "Heartwood Thorn",
+      "text": "+1 thorn damage; bigger thorns.",
+      "max": 3,
+      "weight": 10,
+      "effects": [
+        {
+          "stat": "damage",
+          "add": 1
+        },
+        {
+          "stat": "shotSize",
+          "add": 1
+        }
+      ]
+    },
+    {
+      "id": "needlepoint",
+      "name": "Needlepoint",
+      "text": "Thorns pierce one more foe.",
+      "max": 2,
+      "weight": 8,
+      "effects": [
+        {
+          "stat": "pierce",
+          "add": 1
+        }
+      ]
+    },
+    {
+      "id": "ricochet",
+      "name": "Ricochet",
+      "text": "Thorns bounce to the nearest other foe.",
+      "max": 2,
+      "weight": 8,
+      "effects": [
+        {
+          "stat": "bounce",
+          "add": 1
+        }
+      ]
+    },
+    {
+      "id": "sap-heart",
+      "name": "Sap Heart",
+      "text": "+1 max heart and heal 2.",
+      "max": 3,
+      "weight": 9,
+      "effects": [
+        {
+          "stat": "maxHp",
+          "add": 1
+        },
+        {
+          "stat": "heal",
+          "add": 2
+        }
+      ]
+    },
+    {
+      "id": "swift-roots",
+      "name": "Swift Roots",
+      "text": "Move 15% faster; dash recharges sooner.",
+      "max": 2,
+      "weight": 8,
+      "effects": [
+        {
+          "stat": "speed",
+          "mul": 1.15
+        },
+        {
+          "stat": "dashCooldown",
+          "mul": 0.75
+        }
+      ]
+    },
+    {
+      "id": "bramble-dash",
+      "name": "Bramble Dash",
+      "text": "Dashing through foes deals 5 damage.",
+      "max": 2,
+      "weight": 7,
+      "effects": [
+        {
+          "stat": "dashDamage",
+          "add": 5
+        }
+      ]
+    },
+    {
+      "id": "leech-sap",
+      "name": "Leech Sap",
+      "text": "Heal 1 every 10 kills.",
+      "max": 2,
+      "weight": 7,
+      "effects": [
+        {
+          "stat": "leech",
+          "add": 1
+        }
+      ]
+    },
+    {
+      "id": "rot-tip",
+      "name": "Rot Tip",
+      "text": "Hits poison for 3 damage over 3 seconds; it stacks.",
+      "max": 3,
+      "weight": 8,
+      "effects": [
+        {
+          "stat": "poison",
+          "add": 1
+        }
+      ]
+    },
+    {
+      "id": "orbit-leaf",
+      "name": "Orbit Leaf",
+      "text": "A leaf circles you, cutting foes and blocking spores.",
+      "max": 3,
+      "weight": 8,
+      "effects": [
+        {
+          "stat": "orbit",
+          "add": 1
+        }
+      ]
+    },
+    {
+      "id": "thorn-coat",
+      "name": "Thorn Coat",
+      "text": "When hit, burst for 6 damage around you.",
+      "max": 2,
+      "weight": 7,
+      "effects": [
+        {
+          "stat": "thornCoat",
+          "add": 6
+        }
+      ]
+    },
+    {
+      "id": "long-reach",
+      "name": "Long Reach",
+      "text": "Thorns fly 30% further and faster.",
+      "max": 2,
+      "weight": 8,
+      "effects": [
+        {
+          "stat": "range",
+          "mul": 1.3
+        },
+        {
+          "stat": "shotSpeed",
+          "mul": 1.15
+        }
+      ]
+    },
+    {
+      "id": "seeking-seeds",
+      "name": "Seeking Seeds",
+      "text": "Thorns curve toward foes.",
+      "max": 2,
+      "weight": 7,
+      "requires": "old-bloom",
+      "effects": [
+        {
+          "stat": "homing",
+          "add": 1
+        }
+      ]
+    },
+    {
+      "id": "second-bloom",
+      "name": "Second Bloom",
+      "text": "Once, when you fall, bloom back with 3 hearts.",
+      "max": 1,
+      "weight": 4,
+      "requires": "old-bloom",
+      "effects": [
+        {
+          "stat": "revive",
+          "add": 1
+        }
+      ]
+    },
+    {
+      "id": "amber-sense",
+      "name": "Amber Sense",
+      "text": "+50% amber from foes.",
+      "max": 2,
+      "weight": 6,
+      "effects": [
+        {
+          "stat": "amberGain",
+          "mul": 1.5
+        }
+      ]
+    }
+  ]
+}

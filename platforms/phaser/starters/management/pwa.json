@@ -1,0 +1,130 @@
+{
+  "name": "Crumbworks",
+  "short_name": "Crumbworks",
+  "description": "Run a small bakery for five days: bake, price, sell.",
+  "theme_color": "#2b160c",
+  "background_color": "#2b160c",
+  "orientation": "any",
+  "icon": {
+    "background": [
+      "#5a2f17",
+      "#2b160c"
+    ],
+    "shapes": [
+      {
+        "glow": [
+          50,
+          50,
+          48
+        ],
+        "fill": "#ffb85a55"
+      },
+      {
+        "ellipse": [
+          50,
+          71,
+          36,
+          7
+        ],
+        "fill": "#1a0b0499"
+      },
+      {
+        "ellipse": [
+          50,
+          56,
+          34,
+          19
+        ],
+        "fill": "#c8742e"
+      },
+      {
+        "ellipse": [
+          50,
+          51,
+          31,
+          16
+        ],
+        "fill": "#eba54f"
+      },
+      {
+        "ellipse": [
+          44,
+          45,
+          16,
+          6
+        ],
+        "fill": "#f7c77a"
+      },
+      {
+        "poly": [
+          [
+            29,
+            50
+          ],
+          [
+            37,
+            40
+          ],
+          [
+            40,
+            42
+          ],
+          [
+            33,
+            52
+          ]
+        ],
+        "fill": "#ffe6b0"
+      },
+      {
+        "poly": [
+          [
+            44,
+            48
+          ],
+          [
+            52,
+            37
+          ],
+          [
+            55,
+            39
+          ],
+          [
+            48,
+            50
+          ]
+        ],
+        "fill": "#ffe6b0"
+      },
+      {
+        "poly": [
+          [
+            59,
+            49
+          ],
+          [
+            66,
+            39
+          ],
+          [
+            69,
+            41
+          ],
+          [
+            63,
+            51
+          ]
+        ],
+        "fill": "#ffe6b0"
+      }
+    ]
+  },
+  "probe": {
+    "ready": "s.screen === 'title'",
+    "start": {
+      "click": "[data-act=\"new\"]"
+    },
+    "playing": "s.screen === 'game'"
+  }
+}

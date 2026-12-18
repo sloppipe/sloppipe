@@ -1,0 +1,44 @@
+# Recorded by `kit record` from hazard.plan. Frame-exact: re-record after code or content changes.
+40 press Enter
+41 release Enter
+42 expect phase == playing
+42 press Up
+48 release Up
+48 press Down
+49 press Left
+56 release Down
+114 press Down
+122 release Left
+127 release Down
+127 capture lane
+320 expect hits >= 1
+320 expect carrying == -1
+326 capture hit
+350 press Right
+350 press Up
+358 release Up
+370 press Up
+377 release Right
+379 press Right
+386 release Up
+399 release Right
+399 expect carrying >= 1
+399 press Right
+399 press Up
+406 release Right
+419 press Right
+426 release Up
+473 press Up
+480 release Right
+481 press Right
+488 release Up
+491 press Up
+497 release Right
+534 press Right
+541 release Up
+593 release Right
+593 press Down
+594 release Down
+594 expect delivered == 1
+594 expect hits == 1
+604 end

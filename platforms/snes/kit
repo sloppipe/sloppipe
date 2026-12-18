@@ -1,0 +1,904 @@
+#!/usr/bin/env python3
+"""SNES kit entry point for ./gametime (contract v1, docs/KIT-CONTRACT.md).
+
+PVSnesLib 4.8.0 (816-tcc C compiler, WLA-DX, gfx4snes, snesbrr; the release's prebuilt x86_64
+Linux binaries) builds games on the host through `build.sh`; assets are generated from editable
+text/JSON sources with the kit's Python (pinned Pillow). Games are tested headless on two libretro
+cores built from pinned source (bsnes, Snes9x) through `harness/run.sh` (adapted from the GBA
+harness). Only `setup` downloads or installs anything, and only into .cache/kits/snes/.
+Exit codes: 0 ok, 1 failed, 2 usage, 3 unsupported, 4 missing dependency.
+"""
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import re
+import shutil
+import stat
+import struct
+import subprocess
+import sys
+import urllib.request
+import zipfile
+import zlib
+
+KIT = os.path.dirname(os.path.realpath(__file__))
+ROOT = os.path.dirname(os.path.dirname(KIT))
+CACHE = os.path.join(ROOT, ".cache", "kits", "snes")
+SCRATCH = os.path.join(ROOT, ".cache", "scratch")
+OK, FAILED, USAGE, UNSUPPORTED, MISSING = 0, 1, 2, 3, 4
+TARGETS = ["snes"]
+RECIPES = {"scroller": "starters/scroller"}
+SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")
+PVSNESLIB_ZIP = "pvsneslib_480_64b_linux_release.zip"
+PVSNESLIB_URL = "https://github.com/alekmaul/pvsneslib/releases/download/4.8.0/" + PVSNESLIB_ZIP
+PVSNESLIB_SHA256 = "2ff760177c05fb1cf9f7eb33f5d430ffbac5bccaa90996d70f322f08405cee49"   # = GitHub asset digest
+VENV_PINS = ["pillow==13.0.0"]
+HOST_TIMEOUT = 300   # seconds per replay run
+CORES = ("bsnes", "snes9x")
+STARTER_IGNORE = shutil.ignore_patterns("res", "build", "dist", "preview", "__pycache__", "*.obj", "*.sfc",
+                                        "*.sym", "*.symfull", "*.log", "linkfile", "hdr.asm", "*.ps", "*.asp")
+
+
+def die(code, msg):
+    print("snes kit: %s" % msg, file=sys.stderr)
+    sys.exit(code)
+
+
+def rel(path):
+    path = os.path.abspath(path)
+    r = os.path.relpath(path, ROOT)
+    return path if r == ".." or r.startswith(".." + os.sep) else r
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).astimezone().isoformat(timespec="seconds")
+
+
+def run(argv, log=None, env=None, timeout=None):
+    """Run argv from the repo root; combined output to `log` when given. Returns rc (124 on timeout)."""
+    sys.stdout.flush()
+    e = dict(os.environ, **(env or {}))
+    try:
+        if log:
+            os.makedirs(os.path.dirname(log), exist_ok=True)
+            with open(log, "w") as fh:
+                return subprocess.run(argv, cwd=ROOT, stdout=fh, stderr=subprocess.STDOUT,
+                                      stdin=subprocess.DEVNULL, env=e, timeout=timeout).returncode
+        return subprocess.run(argv, cwd=ROOT, stdin=subprocess.DEVNULL, env=e, timeout=timeout).returncode
+    except subprocess.TimeoutExpired:
+        if log:
+            with open(log, "a") as fh:
+                fh.write("\nkit: timed out after %ss\n" % timeout)
+        return 124
+
+
+def capture(argv):
+    try:
+        p = subprocess.run(argv, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        return p.returncode, (p.stdout + p.stderr).strip()
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return None, str(e)
+
+
+def tail(path, n=5):
+    try:
+        with open(path, errors="replace") as f:
+            return [l.rstrip("\n") for l in f.readlines()[-n:]]
+    except OSError:
+        return []
+
+
+def write_json(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(data, f, indent=2)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+# ------------------------------------------------------------------ pinned facts (read from the scripts)
+
+def script_value(rel_path, pattern):
+    with open(os.path.join(KIT, rel_path)) as f:
+        m = re.search(pattern, f.read(), re.M)
+    return m.group(1) if m else None
+
+
+def pvsneslib_ver():
+    return script_value("build.sh", r"^PVSNESLIB_VER=(\S+)")
+
+
+def pvsneslib_dir():
+    return os.path.join(CACHE, "pvsneslib-%s" % pvsneslib_ver())
+
+
+def core_pin(core):
+    script = "harness/build_%s.sh" % core
+    return script_value(script, r"^PIN=([0-9a-f]{40})"), script_value(script, r"^SHA=([0-9a-f]{64})")
+
+
+def core_paths(core):
+    """(.so, stamp) for a core at its pin (the stamps the build scripts write)."""
+    pin, sha = core_pin(core)
+    d = os.path.join(CACHE, "%s-%s" % (core, pin))
+    if core == "bsnes":
+        patch = os.path.join(KIT, "harness", "bsnes-wram-export.patch")
+        return (os.path.join(d, "bsnes", "out", "bsnes_libretro.so"),
+                os.path.join(d, ".built-%s-patch-%s" % (sha, sha256(patch)[:16])))
+    return os.path.join(d, "libretro", "snes9x_libretro.so"), os.path.join(d, ".built-%s" % sha)
+
+
+def tools_doc():
+    return {"pvsneslib": "%s (%s sha256 %s)" % (pvsneslib_ver(), PVSNESLIB_ZIP, PVSNESLIB_SHA256[:16]),
+            "bsnes-libretro": "libretro/bsnes@%s + kit WRAM export patch" % core_pin("bsnes")[0][:12],
+            "snes9x-libretro": "snes9xgit/snes9x@%s" % core_pin("snes9x")[0][:12],
+            "python (assets)": " ".join(VENV_PINS)}
+
+
+def kit_rev():
+    paths = ["platforms/snes/starters", "platforms/snes/build.sh"]
+    rc, out = capture(["git", "-C", ROOT, "log", "-1", "--format=%H", "--"] + paths)
+    rev = out if rc == 0 and out else "unknown"
+    rc, st = capture(["git", "-C", ROOT, "status", "--porcelain", "--"] + paths)
+    return rev, (bool(st) if rc == 0 else None)
+
+
+def source_state():
+    rc, rev = capture(["git", "-C", ROOT, "rev-parse", "HEAD"])
+    rc2, st = capture(["git", "-C", ROOT, "status", "--porcelain", "--untracked-files=no"])
+    rc3, kit = capture(["git", "-C", ROOT, "status", "--porcelain", "--", "platforms/snes"])
+    kit_new = [l for l in kit.splitlines() if l.startswith("??") and not l.endswith("status.json")]
+    dirty = (bool(st) or bool(kit_new)) if rc2 == 0 and rc3 == 0 else None
+    return {"rev": rev if rc == 0 else "unknown", "dirty": dirty}
+
+
+# ------------------------------------------------------------------ doctor
+
+def venv_python():
+    return os.path.join(CACHE, "venv", "bin", "python")
+
+
+def venv_versions():
+    py = venv_python()
+    if not os.path.isfile(py):
+        return {}
+    rc, out = capture([py, "-I", "-c", "import importlib.metadata as m;print(m.version('pillow'))"])
+    return {"pillow": out.strip()} if rc == 0 else {}
+
+
+def pvsneslib_ok():
+    pv = pvsneslib_dir()
+    stamp = os.path.join(pv, ".verified")
+    try:
+        verified = open(stamp).read().strip() == PVSNESLIB_SHA256
+    except OSError:
+        verified = False
+    return verified and os.access(os.path.join(pv, "devkitsnes", "bin", "816-tcc"), os.X_OK)
+
+
+def doctor_data():
+    tools, missing = [], []
+
+    def add(name, ok, version="", detail="", required=True):
+        tools.append({"name": name, "ok": bool(ok), "version": version, "detail": detail, "required": required})
+        if required and not ok:
+            missing.append(name)
+
+    pv = pvsneslib_dir()
+    add("pvsneslib", pvsneslib_ok(), pvsneslib_ver(),
+        rel(pv) if pvsneslib_ok() else "not installed or not verified against the pinned zip")
+    want = dict(p.split("==") for p in VENV_PINS)
+    have = venv_versions()
+    add("python-venv (pillow)", have == want, have.get("pillow", ""), rel(venv_python()) if have == want
+        else "kit venv missing or not at %s" % " ".join(VENV_PINS))
+    for tool in ("make", "gcc", "g++", "python3", "git"):
+        trc, out = capture([tool, "--version"])
+        add(tool, trc == 0, out.splitlines()[0][:40] if trc == 0 and out else "", "" if trc == 0 else "not on PATH",
+            required=tool != "git")
+    for core in CORES:
+        so, stamp = core_paths(core)
+        built = os.path.isfile(so) and os.path.isfile(stamp)
+        add("core-" + core, built, core_pin(core)[0][:12], rel(so) if built else "not built at the pinned source")
+    host = os.path.join(CACHE, "harness", "host")
+    add("harness-host", True, "", "compiled" if os.path.isfile(host) else "compiled on first run (gcc, offline)",
+        required=False)
+    rc, _ = capture(["uv", "--version"])
+    add("uv", rc == 0, "", "used by setup for the kit venv (falls back to python3 -m venv)", required=False)
+    return {"kit": "snes", "ok": not missing, "tools": tools, "missing": missing}
+
+
+def cmd_doctor(a):
+    d = doctor_data()
+    if a.json:
+        print(json.dumps(d, indent=2))
+    else:
+        for t in d["tools"]:
+            print("%-4s %-22s %-40s %s" % ("ok" if t["ok"] else "--", t["name"], str(t["version"])[:40], t["detail"]))
+        if d["missing"]:
+            print("missing: %s -> ./gametime setup --kit snes" % ", ".join(d["missing"]))
+    return OK if d["ok"] else MISSING
+
+
+def preflight(need_core=True):
+    d = doctor_data()
+    need = {"pvsneslib", "python-venv (pillow)", "make", "python3"}
+    if need_core:
+        need |= {"core-bsnes", "core-snes9x", "gcc"}
+    miss = [m for m in d["missing"] if m in need]
+    if miss:
+        die(MISSING, "missing %s; run ./gametime setup --kit snes" % ", ".join(miss))
+
+
+# ------------------------------------------------------------------ setup
+
+def fetch(url, dest, want_sha):
+    if os.path.isfile(dest) and sha256(dest) == want_sha:
+        return True
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    print("downloading %s" % url)
+    tmp = dest + ".part"
+    try:
+        with urllib.request.urlopen(url, timeout=120) as r, open(tmp, "wb") as f:
+            shutil.copyfileobj(r, f)
+    except OSError as e:
+        print("FAIL download: %s" % e)
+        return False
+    got = sha256(tmp)
+    if got != want_sha:
+        os.remove(tmp)
+        print("FAIL checksum for %s: got %s want %s" % (url, got, want_sha))
+        return False
+    os.replace(tmp, dest)
+    return True
+
+
+def safe_extract(zpath, dest):
+    """Extract a zip (untrusted data) without path traversal or links; keep the executable bit."""
+    with zipfile.ZipFile(zpath) as z:
+        for info in z.infolist():
+            name = info.filename
+            parts = name.replace("\\", "/").split("/")
+            if name.startswith("/") or ".." in parts:
+                raise ValueError("unsafe path in zip: %r" % name)
+            mode = info.external_attr >> 16
+            if stat.S_ISLNK(mode):
+                raise ValueError("symlink in zip: %r" % name)
+            out = os.path.join(dest, *[p for p in parts if p])
+            if info.is_dir():
+                os.makedirs(out, exist_ok=True)
+                continue
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            with z.open(info) as src, open(out, "wb") as dst:
+                shutil.copyfileobj(src, dst)
+            os.chmod(out, 0o755 if mode & 0o111 else 0o644)
+
+
+def setup_pvsneslib():
+    pv = pvsneslib_dir()
+    if pvsneslib_ok():
+        print("ok   PVSnesLib %s present (%s)" % (pvsneslib_ver(), rel(pv)))
+        return True
+    zpath = os.path.join(CACHE, "dl", PVSNESLIB_ZIP)
+    if not fetch(PVSNESLIB_URL, zpath, PVSNESLIB_SHA256):
+        return False
+    tmp = os.path.join(CACHE, ".extract-pvsneslib")
+    shutil.rmtree(tmp, ignore_errors=True)
+    os.makedirs(tmp)
+    try:
+        safe_extract(zpath, tmp)
+    except (ValueError, zipfile.BadZipFile, OSError) as e:
+        print("FAIL PVSnesLib extract: %s" % e)
+        return False
+    src = os.path.join(tmp, "pvsneslib")
+    if not os.path.isfile(os.path.join(src, "devkitsnes", "snes_rules")):
+        print("FAIL PVSnesLib zip layout unexpected")
+        return False
+    shutil.rmtree(pv, ignore_errors=True)
+    os.replace(src, pv)
+    shutil.rmtree(tmp, ignore_errors=True)
+    with open(os.path.join(pv, ".verified"), "w") as f:
+        f.write(PVSNESLIB_SHA256 + "\n")
+    print("ok   PVSnesLib %s extracted and verified (sha256 %s)" % (pvsneslib_ver(), PVSNESLIB_SHA256[:16]))
+    return True
+
+
+def setup_venv():
+    venv = os.path.join(CACHE, "venv")
+    py = venv_python()
+    want = dict(p.split("==") for p in VENV_PINS)
+    if venv_versions() == want:
+        print("ok   kit venv (%s)" % ", ".join(VENV_PINS))
+        return True
+    if shutil.which("uv"):
+        if not os.path.isfile(py) and run(["uv", "venv", "-q", venv]) != 0:
+            return False
+        rc = run(["uv", "pip", "install", "-q", "--python", py] + VENV_PINS)
+    else:
+        if not os.path.isfile(py) and run([sys.executable, "-m", "venv", venv]) != 0:
+            return False
+        rc = run([py, "-m", "pip", "install", "-q"] + VENV_PINS)
+    if rc == 0 and venv_versions() == want:
+        print("ok   kit venv installed (%s)" % ", ".join(VENV_PINS))
+        return True
+    return False
+
+
+def cmd_setup(a):
+    for tool in ("make", "gcc", "g++"):
+        if not shutil.which(tool):
+            die(MISSING, "%s is a host prerequisite (build-essential); this kit does not install it" % tool)
+    if not setup_pvsneslib():
+        die(FAILED, "PVSnesLib download/verify failed")
+    if not setup_venv():
+        die(FAILED, "kit venv (Pillow) install failed")
+    for core in CORES:
+        log = os.path.join(CACHE, "logs", "build_%s.log" % core)
+        so, stamp = core_paths(core)
+        if os.path.isfile(so) and os.path.isfile(stamp):
+            print("ok   %s libretro core %s present (%s)" % (core, core_pin(core)[0][:12], rel(so)))
+            continue
+        print("building %s libretro core from pinned source (a few minutes)" % core)
+        rc = run([os.path.join(KIT, "harness", "build_%s.sh" % core)], log=log)
+        if rc != 0:
+            die(FAILED, "%s core build failed: %s" % (core, " | ".join(tail(log, 3))))
+        print("ok   %s libretro core %s (%s)" % (core, core_pin(core)[0][:12], rel(core_paths(core)[0])))
+    d = doctor_data()
+    if d["missing"]:
+        die(FAILED, "still missing after setup: %s" % ", ".join(d["missing"]))
+    print("ok   doctor clean. Verify end to end with: ./gametime selftest --kit snes")
+    return OK
+
+
+# ------------------------------------------------------------------ new
+
+def rom_title(slug):
+    """SNES header title: 21 bytes; the kit keeps to A-Z 0-9 space."""
+    return re.sub(r"[^A-Z0-9 ]", "", slug.upper().replace("-", " "))[:21].strip() or "GAMETIME"
+
+
+def write_game_json(dest, slug, target, recipe):
+    rev, dirty = kit_rev()
+    data = {"contract": 1, "slug": slug, "kit": "snes", "target": target, "recipe": recipe,
+            "created": datetime.date.today().isoformat(),
+            "starter": {"kit": "snes", "path": RECIPES[recipe], "version": rev, "dirty": dirty,
+                        "update": "diff platforms/snes/%s against this game and port changes by hand; "
+                                  "the kit never rewrites an existing game" % RECIPES[recipe]}}
+    write_json(os.path.join(dest, "game.json"), data)
+
+
+def cmd_new(a):
+    if a.target not in TARGETS:
+        die(USAGE, "unknown target %r (targets: %s)" % (a.target, ", ".join(TARGETS)))
+    if a.recipe not in RECIPES:
+        die(USAGE, "unknown recipe %r (recipes: %s)" % (a.recipe, ", ".join(RECIPES)))
+    if not SLUG_RE.match(a.slug):
+        die(USAGE, "bad slug %r" % a.slug)
+    dest = os.path.abspath(a.dest)
+    if os.path.lexists(dest):
+        die(USAGE, "refusing to overwrite existing %s" % dest)
+    src = os.path.join(KIT, RECIPES[a.recipe])
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    shutil.copytree(src, dest, ignore=STARTER_IGNORE)
+    title = rom_title(a.slug)
+    mk = os.path.join(dest, "game.mk")
+    txt = open(mk).read()
+    txt = re.sub(r"(?m)^ROMTITLE := .*$", lambda m: "ROMTITLE := %s" % title, txt)
+    open(mk, "w").write(txt)
+    screen_title = a.slug.upper().replace("-", " ")[:26]
+    with open(os.path.join(dest, "include", "game_title.h"), "w") as f:
+        f.write("// Written by `kit new` from the game's slug; edit freely (A-Z 0-9 space ! . - : ' ? / +, "
+                "max 26 chars).\n#ifndef GAME_TITLE_H\n#define GAME_TITLE_H\n\n#define GAME_TITLE \"%s\"\n\n"
+                "#endif\n" % screen_title)
+    pm = os.path.join(dest, "PLAY-ME.md")
+    if os.path.isfile(pm):
+        txt = open(pm).read().replace("{{SLUG}}", a.slug).replace("{{TITLE}}", screen_title)
+        open(pm, "w").write(txt)
+    write_game_json(dest, a.slug, a.target, a.recipe)
+    print("artifact will be: %s/build/%s.sfc (release: dist/%s.sfc)" % (rel(dest), a.slug, a.slug))
+    return OK
+
+
+# ------------------------------------------------------------------ build / play / preview
+
+def game_dir(path):
+    g = os.path.abspath(path)
+    if not os.path.isfile(os.path.join(g, "Makefile")) or not os.path.isfile(os.path.join(g, "game.mk")):
+        die(USAGE, "%s is not a SNES kit game (needs Makefile and game.mk)" % g)
+    return g
+
+
+def game_slug(g):
+    try:
+        slug = json.load(open(os.path.join(g, "game.json"))).get("slug")
+        if isinstance(slug, str) and SLUG_RE.match(slug):
+            return slug
+    except (OSError, ValueError):
+        pass
+    name = os.path.basename(g).lower()
+    return name if SLUG_RE.match(name) else "game"
+
+
+def check_target(t):
+    if t and t not in TARGETS:
+        die(USAGE, "unknown target %r (targets: %s)" % (t, ", ".join(TARGETS)))
+
+
+def rom_name(g):
+    m = re.search(r"(?m)^export ROMNAME := (\S+)", open(os.path.join(g, "game.mk")).read())
+    return (m.group(1) if m else "game") + ".sfc"
+
+
+def do_build(g, log=None):
+    """build.sh (make + check_rom), then copy the ROM to build/<slug>.sfc. Returns (ok, artifact path)."""
+    rc = run([os.path.join(KIT, "build.sh"), g], log=log)
+    if rc == MISSING:
+        die(MISSING, "toolchain missing; run ./gametime setup --kit snes")
+    rom = os.path.join(g, rom_name(g))
+    if rc != 0 or not os.path.isfile(rom):
+        return False, None
+    art = os.path.join(g, "build", game_slug(g) + ".sfc")
+    os.makedirs(os.path.dirname(art), exist_ok=True)
+    shutil.copyfile(rom, art + ".tmp")
+    os.replace(art + ".tmp", art)
+    return True, art
+
+
+def cmd_build(a):
+    check_target(a.target)
+    g = game_dir(a.game)
+    preflight(need_core=False)
+    log = os.path.join(SCRATCH, "runs", "snes", game_slug(g) + "-build.log")
+    ok, art = do_build(g, log=log)
+    for l in tail(log, 40):
+        if l.startswith(("budget: FAIL", "check_rom:", "make: ***")) or "error" in l.lower():
+            print(l)
+    if not ok:
+        print("build failed; full log: %s" % rel(log))
+        return FAILED
+    print("artifact: %s  sha256 %s  (%d bytes)" % (rel(art), sha256(art), os.path.getsize(art)))
+    return OK
+
+
+def cmd_play(a):
+    check_target(a.target)
+    g = game_dir(a.game)
+    slug = game_slug(g)
+    roms = [p for p in (os.path.join(g, "dist", slug + ".sfc"), os.path.join(g, "build", slug + ".sfc"))
+            if os.path.isfile(p)]
+    if not roms:
+        print("No ROM yet. Build first: ./gametime build \"%s\"" % rel(g))
+        return FAILED
+    print("ROM: %s" % rel(roms[0]))
+    print("Play it in any SNES emulator (no BIOS or firmware file needed):")
+    print("  bsnes / Snes9x / Mesen: open \"%s\"" % roms[0])
+    print("  RetroArch: load the bsnes or Snes9x core, then Load Content -> the .sfc")
+    print("  Hardware:  copy the .sfc to a flash cart (untested by this kit)")
+    print("Controls: d-pad run, B (or A) jump (hold for height), Y dash, START start/continue. More: %s"
+          % rel(os.path.join(g, "PLAY-ME.md")))
+    print("(This host is headless; the kit never launches an emulator window.)")
+    return OK
+
+
+def run_replay(rom, script, out, fields, core="bsnes"):
+    log = out + ".log"
+    rc = run([os.path.join(KIT, "harness", "run.sh"), rom, script, out, "--fields", fields],
+             log=log, timeout=HOST_TIMEOUT, env={"CORE": core})
+    if rc == MISSING:
+        die(MISSING, "%s core missing; run ./gametime setup --kit snes" % core)
+    return rc
+
+
+def cmd_preview(a):
+    check_target(a.target)
+    g = game_dir(a.game)
+    preflight()
+    script = os.path.join(g, "tests", "preview.txt")
+    if not os.path.isfile(script):
+        die(USAGE, "%s has no tests/preview.txt capture script" % rel(g))
+    base = os.path.join(SCRATCH, "runs", "snes", game_slug(g) + "-preview")
+    ok, art = do_build(g, log=os.path.join(base, "build.log"))
+    if not ok:
+        return FAILED
+    out = os.path.join(base, "capture")
+    shutil.rmtree(out, ignore_errors=True)
+    rc = run_replay(art, script, out, os.path.join(g, "tests", "dbgfields.txt"))
+    shots = sorted(f for f in os.listdir(out) if f.endswith(".png")) if os.path.isdir(out) else []
+    if rc != 0 or not shots:
+        print("preview capture failed (rc %d): %s" % (rc, " | ".join(tail(os.path.join(out, "log.txt"), 3))))
+        return FAILED
+    dst = os.path.join(g, "preview")
+    os.makedirs(dst, exist_ok=True)
+    for f in shots:
+        shutil.copyfile(os.path.join(out, f), os.path.join(dst, f))
+        print("preview: %s" % rel(os.path.join(dst, f)))
+    return OK
+
+
+# ------------------------------------------------------------------ test / release
+
+AUDIO_RE = re.compile(r"audio: (\d+) full seconds, (\d+) silent \(peak<=2\), overall rms=([\d.]+) peak=(\d+) clipped=(\d+)")
+
+
+def png_distinct_bytes(path):
+    """Distinct pixel-byte values in an 8-bit PNG (stdlib only); <= 2 means a blank frame."""
+    with open(path, "rb") as f:
+        data = f.read()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        return 0
+    pos, idat, h = 8, b"", 0
+    while pos < len(data):
+        ln, typ = struct.unpack(">I4s", data[pos:pos + 8])
+        body = data[pos + 8:pos + 8 + ln]
+        if typ == b"IHDR":
+            h = struct.unpack(">II", body[:8])[1]
+        elif typ == b"IDAT":
+            idat += body
+        pos += 12 + ln
+    raw = zlib.decompress(idat)
+    stride = len(raw) // h if h else 0
+    seen = set()
+    for y in range(h):
+        seen.update(raw[y * stride + 1:(y + 1) * stride])
+        if len(seen) > 8:
+            break
+    return len(seen)
+
+
+def replays_of(g):
+    d = os.path.join(g, "tests", "replays")
+    return sorted(os.path.join(d, f) for f in os.listdir(d) if f.endswith(".txt")) if os.path.isdir(d) else []
+
+
+def run_gate(g, art, out):
+    """Every tests/replays/*.txt on both cores. Returns (scenarios, captures, audio, audio_ok, lag)."""
+    fields = os.path.join(g, "tests", "dbgfields.txt")
+    scen, caps, audio, audio_ok, lag = [], [], [], True, []
+    reps = replays_of(g)
+    if not reps:
+        scen.append({"name": "replays", "ok": False, "detail": "no tests/replays/*.txt"})
+    for core, script in [(c, r) for c in CORES for r in reps]:
+        name = core + "/" + os.path.splitext(os.path.basename(script))[0]
+        d = os.path.join(out, "replays", name)
+        shutil.rmtree(d, ignore_errors=True)
+        rc = run_replay(art, script, d, fields, core)
+        log = os.path.join(d, "log.txt")
+        txt = open(log, errors="replace").read() if os.path.isfile(log) else ""
+        fails = re.findall(r"^FAIL.*$", txt, re.M)
+        oks = len(re.findall(r"^ok   (?:expect|until)", txt, re.M))
+        m = re.search(r"frames run: (\d+)", txt)
+        res = re.search(r"result: (\w+)", txt)
+        ok = rc == 0 and bool(res) and res.group(1) == "PASS" and not fails
+        shots = sorted(f for f in os.listdir(d) if f.endswith(".png")) if os.path.isdir(d) else []
+        caps += [rel(os.path.join(d, f)) for f in shots]
+        am = AUDIO_RE.search(txt)
+        if am:
+            secs, silent, rms, peak, clipped = am.groups()
+            audio.append("%s: %s s, %s silent, rms %s, peak %s, clipped %s" % (name, secs, silent, rms, peak, clipped))
+            if int(clipped) > 0 or (int(secs) > 0 and int(silent) >= int(secs)):
+                audio_ok = False
+        else:
+            audio_ok = False
+        lm = re.findall(r"\blag=(\d+)", txt)
+        if lm:
+            lag.append(int(lm[-1]))
+        scen.append({"name": name, "ok": ok,
+                     "detail": "%s frames, %d checks ok, %d failed%s" % (
+                         m.group(1) if m else "?", oks, len(fails), ("; first: " + fails[0]) if fails else
+                         ("" if ok else "; rc %d: %s" % (rc, " | ".join(tail(d + ".log", 2))))),
+                     "last_good_frame": rel(os.path.join(d, shots[-1])) if shots else None,
+                     "log": rel(log)})
+    return scen, caps, audio, audio_ok, lag
+
+
+def result_doc(g, scenarios, captures, audio, art, commands, blockers, recipe=None):
+    gj = {}
+    try:
+        gj = json.load(open(os.path.join(g, "game.json")))
+    except (OSError, ValueError):
+        pass
+    return {
+        "contract": 1, "kit": "snes", "target": "snes", "recipe": gj.get("recipe", recipe),
+        "game": rel(g), "paths": "relative to the repo root (absolute when outside it)",
+        "source": source_state(),
+        "tools": tools_doc(),
+        "commands": commands,
+        "artifact": ({"path": rel(art), "sha256": sha256(art), "bytes": os.path.getsize(art)}
+                     if art and os.path.isfile(art) else None),
+        "launch": "Open %s in a SNES emulator (bsnes, Snes9x, Mesen, RetroArch); no BIOS file needed; see %s"
+                  % (rel(art) if art else "the ROM", rel(os.path.join(g, "PLAY-ME.md"))),
+        "scenarios": scenarios,
+        "scope": "Real ROM built with PVSnesLib on the host, header validated (map mode, size, checksum, "
+                 "vectors), booted headless on two independent libretro cores (bsnes accuracy profile with "
+                 "the kit's WRAM-export patch, and Snes9x) with scripted SNES pad input; checks read the "
+                 "game's debug block in work RAM (read-only); audio from the emulated S-DSP. Not tested: "
+                 "real hardware, PAL timing.",
+        "captures": captures,
+        "audio": {"checked": bool(audio), "detail": "; ".join(audio) if audio else "no audio summary in logs"},
+        "blockers": blockers,
+        "timestamp": now(),
+    }
+
+
+def run_test(g, out):
+    os.makedirs(out, exist_ok=True)
+    build_log = os.path.join(out, "build.log")
+    ok, art = do_build(g, log=build_log)
+    commands = [[rel(os.path.join(KIT, "build.sh")), rel(g)]]
+    if not ok:
+        scen = [{"name": "build", "ok": False, "detail": " | ".join(tail(build_log, 3))}]
+        return False, result_doc(g, scen, [], [], None, commands, ["build failed"])
+    log_tail = tail(build_log, 80)
+    romchk = [l for l in log_tail if l.startswith("check_rom:")]
+    budget = [l for l in log_tail if l.startswith("budget: PASS") or l.startswith("budget: FAIL")]
+    scen = [{"name": "build", "ok": True, "detail": "%s sha256 %s" % (rel(art), sha256(art))},
+            {"name": "check_rom", "ok": bool(romchk) and romchk[-1].startswith("check_rom: PASS"),
+             "detail": re.sub(r"^check_rom: (\w+) .*?\.sfc: ", r"\1: ", romchk[-1]) if romchk
+             else "no check_rom line in the build log"},
+            {"name": "budget", "ok": not budget or budget[-1] == "budget: PASS",
+             "detail": "VRAM, CGRAM, OAM, sprites per line, SPC RAM, debug fields (res/budget.txt)"}]
+    commands.append([rel(os.path.join(KIT, "harness", "run.sh")), rel(art), "<tests/replays/*.txt>",
+                     rel(os.path.join(out, "replays", "<core>/<name>"))])
+    s2, caps, audio, audio_ok, lag = run_gate(g, art, out)
+    scen += s2
+    nonblank = [c for c in caps if png_distinct_bytes(os.path.join(ROOT, c) if not os.path.isabs(c) else c) > 2]
+    scen.append({"name": "captures not blank", "ok": bool(caps) and len(nonblank) == len(caps),
+                 "detail": "%d/%d frames have content" % (len(nonblank), len(caps))})
+    scen.append({"name": "audio", "ok": audio_ok, "detail": "every replay has sound and 0 clipped samples"
+                 if audio_ok else "silent run or clipping: " + "; ".join(audio)})
+    allok = all(s["ok"] for s in scen)
+    return allok, result_doc(g, scen, caps, audio, art, commands, [])
+
+
+def cmd_test(a):
+    check_target(a.target)
+    g = game_dir(a.game)
+    preflight()
+    out = os.path.abspath(a.out or os.path.join(SCRATCH, "runs", "snes", game_slug(g)))
+    ok, doc = run_test(g, out)
+    write_json(os.path.join(out, "result.json"), doc)
+    for s in doc["scenarios"]:
+        print("%-4s %-24s %s" % ("ok" if s["ok"] else "FAIL", s["name"], s["detail"]))
+    print("result: %s  (%s)" % ("PASS" if ok else "FAIL", rel(os.path.join(out, "result.json"))))
+    return OK if ok else FAILED
+
+
+def cmd_release(a):
+    check_target(a.target)
+    g = game_dir(a.game)
+    preflight()
+    slug = game_slug(g)
+    dest = os.path.join(g, "dist", slug + ".sfc")
+    out = os.path.join(SCRATCH, "runs", "snes", slug + "-release")
+    ok, doc = run_test(g, out)
+    write_json(os.path.join(out, "result.json"), doc)
+    if not ok:
+        for s in doc["scenarios"]:
+            if not s["ok"]:
+                print("FAIL %s: %s" % (s["name"], s["detail"]))
+        die(FAILED, "gate failed; %s left unchanged (%s)" % (rel(dest), rel(os.path.join(out, "result.json"))))
+    art = os.path.join(g, "build", slug + ".sfc")
+    new = sha256(art)
+    if os.path.isfile(dest) and sha256(dest) == new:
+        print("release unchanged: %s sha256 %s" % (rel(dest), new))
+        return OK
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    shutil.copyfile(art, dest + ".tmp")
+    os.replace(dest + ".tmp", dest)
+    print("released %s sha256 %s (gate PASS on bsnes and Snes9x)" % (rel(dest), new))
+    return OK
+
+
+# ------------------------------------------------------------------ selftest
+
+def replay_fingerprint(d):
+    """What a deterministic rerun must reproduce: every peek/expect/until line and every capture."""
+    log = os.path.join(d, "log.txt")
+    lines = [l for l in open(log, errors="replace") if l.startswith(("peek", "ok ", "FAIL", "result", "audio"))] \
+        if os.path.isfile(log) else []
+    shots = sorted(f for f in os.listdir(d) if f.endswith(".png")) if os.path.isdir(d) else []
+    return hashlib.sha256(("".join(lines) + "".join(f + sha256(os.path.join(d, f)) for f in shots)).encode()).hexdigest()
+
+
+def cmd_selftest(a):
+    scratch = os.path.abspath(a.scratch or os.path.join(SCRATCH, "snes-selftest"))
+    marker = os.path.join(scratch, ".snes-selftest")
+    if os.path.isdir(scratch) and os.listdir(scratch) and not os.path.isfile(marker):
+        die(USAGE, "scratch %s exists and is not a previous selftest dir; pick an empty one" % scratch)
+    preflight()
+    shutil.rmtree(scratch, ignore_errors=True)
+    os.makedirs(scratch)
+    open(marker, "w").close()
+    me = os.path.realpath(__file__)
+    scen, commands, caps, audio = [], [], [], []
+
+    def step(name, ok, detail=""):
+        scen.append({"name": name, "ok": bool(ok), "detail": detail})
+        print("%-4s %-36s %s" % ("ok" if ok else "FAIL", name, detail))
+        return ok
+
+    def cmdline(argv):
+        commands.append([rel(x) if os.path.isabs(x) else x for x in argv])
+
+    d = doctor_data()
+    step("doctor", d["ok"], "all required tools present" if d["ok"] else "missing " + ", ".join(d["missing"]))
+
+    # 1. fresh game from the scroller starter, in a path with a space
+    game = os.path.join(scratch, "with space", "gt-scroller")
+    argv = [me, "new", game, "--slug", "gt-scroller", "--target", "snes", "--recipe", "scroller"]
+    cmdline(argv)
+    rc = run(argv, log=os.path.join(scratch, "new.log"))
+    gj = {}
+    try:
+        gj = json.load(open(os.path.join(game, "game.json")))
+    except (OSError, ValueError):
+        pass
+    if not step("new (path with a space)", rc == 0 and gj.get("kit") == "snes", "game.json %s" % ("written" if gj else "missing")):
+        return finish_selftest(scen, commands, caps, audio, None, game)
+    rc = run(argv, log=os.path.join(scratch, "new-again.log"))
+    step("new refuses overwrite", rc == USAGE, "exit %d (want %d)" % (rc, USAGE))
+
+    # 2. build + header validation + build-time budgets
+    blog = os.path.join(scratch, "build.log")
+    ok, art = do_build(game, log=blog)
+    romchk = [l for l in tail(blog, 80) if l.startswith("check_rom:")]
+    step("build + check_rom", ok and romchk and romchk[-1].startswith("check_rom: PASS"),
+         "%s %s" % (rel(art) if ok else "no ROM", ("sha256 " + sha256(art)[:16]) if ok else ""))
+    if not ok:
+        return finish_selftest(scen, commands, caps, audio, None, game)
+    step("title from slug in header", "title 'GT SCROLLER'" in romchk[-1], "check_rom saw title 'GT SCROLLER' (game.mk ROMTITLE)"
+         if "title 'GT SCROLLER'" in romchk[-1] else "header title does not match the slug")
+    step("budget check (VRAM/CGRAM/OAM/SPC)", "budget: PASS" in open(os.path.join(game, "res", "budget.txt")).read(),
+         rel(os.path.join(game, "res", "budget.txt")))
+    first = sha256(art)
+
+    # 3. clean rebuild from a copy without any build output or generated assets: identical bytes
+    copy = os.path.join(scratch, "rebuild", "gt-scroller")
+    shutil.copytree(game, copy, ignore=STARTER_IGNORE)
+    ok2, art2 = do_build(copy, log=os.path.join(scratch, "rebuild.log"))
+    same = ok2 and sha256(art2) == first
+    step("clean rebuild identical", same, "sha256 %s" % ("match " + first[:16] if same else "MISMATCH or build failed"))
+
+    # 4. asset edit -> regeneration: change one sprite palette colour, rebuild incrementally
+    edit = os.path.join(scratch, "asset-edit", "gt-scroller")
+    shutil.copytree(game, edit)
+    sp = os.path.join(edit, "assets", "sprites.txt")
+    txt = open(sp).read()
+    txt2 = txt.replace("\nb 88 136 232\n", "\nb 224 64 160\n", 1)
+    open(sp, "w").write(txt2)
+    png, pal = os.path.join(edit, "res", "sprites.png"), os.path.join(edit, "res", "sprites.pal")
+    before = (sha256(png), sha256(pal))
+    ok3, art3 = do_build(edit, log=os.path.join(scratch, "asset-edit.log"))
+    changed = ok3 and txt2 != txt and sha256(png) != before[0] and sha256(pal) != before[1] and sha256(art3) != first
+    step("asset edit regenerates", changed, "sprites.png, sprites.pal and ROM changed after editing assets/sprites.txt"
+         if changed else "edit did not propagate")
+
+    # 5. the real test path: build, every replay on bsnes and Snes9x, result.json
+    run_out = os.path.join(scratch, "run")
+    argv = [me, "test", game, "--target", "snes", "--out", run_out]
+    cmdline(argv)
+    rc = run(argv, log=os.path.join(scratch, "test.log"))
+    res = {}
+    try:
+        res = json.load(open(os.path.join(run_out, "result.json")))
+    except (OSError, ValueError):
+        pass
+    sub = res.get("scenarios", [])
+    nrep = len(replays_of(game))
+    step("test (%d replays x %d cores)" % (nrep, len(CORES)), rc == 0 and sub and all(s["ok"] for s in sub),
+         "%d/%d scenarios" % (sum(1 for s in sub if s["ok"]), len(sub)))
+    for s in sub:
+        if s["name"].split("/")[0] in CORES or s["name"] in ("captures not blank", "audio", "check_rom", "budget"):
+            step("  " + s["name"], s["ok"], s["detail"])
+    caps = res.get("captures", [])
+    if res.get("audio", {}).get("checked"):
+        audio.append(res["audio"]["detail"])
+
+    # 6. determinism: the same replay twice on the same core gives identical checks and frames
+    fields = os.path.join(game, "tests", "dbgfields.txt")
+    for core in CORES:
+        prints = []
+        for i in (1, 2):
+            dd = os.path.join(scratch, "determinism", "%s-%d" % (core, i))
+            run_replay(art, os.path.join(game, "tests", "replays", "clear.txt"), dd, fields, core)
+            prints.append(replay_fingerprint(dd))
+        step("determinism %s (clear x2)" % core, prints[0] == prints[1], "log + captures %s" % (
+            "identical " + prints[0][:12] if prints[0] == prints[1] else "DIFFER"))
+
+    # 7. negatives: a wrong expect fails the harness; the same replay in a game fails `kit test`
+    bad = os.path.join(KIT, "selftest", "must_fail.txt")
+    neg_run = os.path.join(scratch, "negative", "run")
+    rc = run([os.path.join(KIT, "harness", "run.sh"), art, bad, neg_run, "--fields", fields],
+             log=os.path.join(scratch, "negative", "run.log"))
+    step("failing expect -> harness nonzero", rc != 0, "exit %d" % rc)
+    neg = os.path.join(scratch, "negative", "gt-scroller-neg")
+    shutil.copytree(game, neg, ignore=STARTER_IGNORE)
+    shutil.copyfile(bad, os.path.join(neg, "tests", "replays", "zz_must_fail.txt"))
+    rc = run([me, "test", neg, "--target", "snes", "--out", os.path.join(scratch, "negative", "test-run")],
+             log=os.path.join(scratch, "negative", "test.log"))
+    step("failing replay -> kit test exits 1", rc == FAILED, "exit %d" % rc)
+    nogame = os.path.join(scratch, "negative", "not-a-game")
+    os.makedirs(nogame)
+    rc = run([me, "build", nogame, "--target", "snes"], log=os.path.join(scratch, "negative", "bad-dir.log"))
+    step("bad game dir -> exit 2", rc == USAGE, "exit %d" % rc)
+    rc = run([me, "new", os.path.join(scratch, "negative", "x"), "--slug", "x-y", "--target", "sfc",
+              "--recipe", "scroller"], log=os.path.join(scratch, "negative", "bad-target.log"))
+    step("unknown target -> exit 2", rc == USAGE, "exit %d" % rc)
+    corrupt = os.path.join(scratch, "negative", "corrupt.sfc")
+    data = bytearray(open(art, "rb").read())
+    data[0x1000] ^= 0xFF
+    open(corrupt, "wb").write(data)
+    rc = run([sys.executable, "-I", os.path.join(KIT, "check_rom.py"), corrupt],
+             log=os.path.join(scratch, "negative", "check_rom.log"))
+    step("corrupted ROM -> check_rom fails", rc == FAILED, "exit %d (checksum)" % rc)
+
+    return finish_selftest(scen, commands, caps, audio, art, game)
+
+
+def finish_selftest(scen, commands, caps, audio, art, game):
+    top = [s for s in scen if not s["name"].startswith("  ")]
+    ok = bool(top) and all(s["ok"] for s in scen)
+    doc = result_doc(game, scen, caps, audio, art, commands,
+                     [] if ok else ["selftest failed: " + ", ".join(s["name"].strip() for s in scen if not s["ok"])],
+                     recipe="scroller")
+    doc["scope"] = ("Fresh game from starters/scroller in scratch (path with a space), built with PVSnesLib on the "
+                    "host, header validated, build-time budgets checked, clean rebuild compared byte-for-byte, an "
+                    "asset-source edit regenerated, five replays (run + jump, pickups, hazard hit + recovery, full "
+                    "level clear with stomps + restart, pit falls + game over) on bsnes (accuracy profile) and "
+                    "Snes9x, the clear replay rerun for determinism on both, captures non-blank, audio non-silent "
+                    "without clipping, negative replay, usage and corrupted-ROM checks. Not tested: real hardware, "
+                    "PAL timing.")
+    doc["targets"] = {"snes": {"ok": ok, "scenarios": "%d/%d" % (sum(s["ok"] for s in scen), len(scen)),
+                               "cores": list(CORES)}}
+    write_json(os.path.join(KIT, "status.json"), doc)
+    print("selftest: %s (status: %s)" % ("PASS" if ok else "FAIL", rel(os.path.join(KIT, "status.json"))))
+    return OK if ok else FAILED
+
+
+# ------------------------------------------------------------------ main
+
+def main():
+    p = argparse.ArgumentParser(prog="platforms/snes/kit", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", metavar="COMMAND")
+    sub.required = True
+    sp = sub.add_parser("doctor", help="report tools; never installs")
+    sp.add_argument("--json", action="store_true")
+    sp.set_defaults(func=cmd_doctor)
+    sub.add_parser("setup", help="fetch PVSnesLib, make the kit venv, build the bsnes and Snes9x cores").set_defaults(func=cmd_setup)
+    sp = sub.add_parser("new", help="new game from a starter")
+    sp.add_argument("dest")
+    sp.add_argument("--slug", required=True)
+    sp.add_argument("--target", default="snes")
+    sp.add_argument("--recipe", default="scroller")
+    sp.set_defaults(func=cmd_new)
+    for name, func in (("build", cmd_build), ("play", cmd_play), ("preview", cmd_preview),
+                       ("release", cmd_release), ("test", cmd_test)):
+        sp = sub.add_parser(name)
+        sp.add_argument("game")
+        sp.add_argument("--target")
+        if name == "test":
+            sp.add_argument("--out")
+        sp.set_defaults(func=func)
+    sp = sub.add_parser("selftest", help="fresh game in scratch: build, rebuild, replays, negative tests")
+    sp.add_argument("--scratch")
+    sp.set_defaults(func=cmd_selftest)
+    try:
+        a = p.parse_args()
+    except SystemExit as e:
+        return USAGE if e.code not in (0, None) else OK
+    return a.func(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

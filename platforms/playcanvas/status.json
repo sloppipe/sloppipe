@@ -1,0 +1,323 @@
+{
+  "contract": 1,
+  "kit": "playcanvas",
+  "target": "web",
+  "recipe": "collectathon-3d",
+  "game": ".cache/scratch/playcanvas-selftest/with space/isle-selftest",
+  "paths": "relative to the repo root (absolute when outside it)",
+  "source": {
+    "rev": "96e7195b48953a5365aeef599b69071952945859",
+    "dirty": false
+  },
+  "tools": {
+    "node": "24.21.0",
+    "chromium": "chromium_headless_shell-1259",
+    "playcanvas": "2.25.0",
+    "vite": "8.4.4",
+    "vitest": "5.1.2",
+    "typescript": "7.0.2",
+    "@playwright/test": "1.66.0"
+  },
+  "commands": [
+    [
+      "platforms/playcanvas/kit",
+      "new",
+      ".cache/scratch/playcanvas-selftest/with space/isle-selftest",
+      "--slug",
+      "isle-selftest",
+      "--target",
+      "web",
+      "--recipe",
+      "collectathon-3d"
+    ],
+    [
+      "platforms/playcanvas/kit",
+      "test",
+      ".cache/scratch/playcanvas-selftest/with space/isle-selftest",
+      "--target",
+      "web",
+      "--out",
+      ".cache/scratch/playcanvas-selftest/run-a"
+    ],
+    [
+      "platforms/playcanvas/kit",
+      "test",
+      ".cache/scratch/playcanvas-selftest/copy-b/isle-selftest",
+      "--target",
+      "web",
+      "--out",
+      ".cache/scratch/playcanvas-selftest/run-b-asset-edit"
+    ]
+  ],
+  "artifact": {
+    "path": ".cache/scratch/playcanvas-selftest/with space/isle-selftest/dist",
+    "sha256": "147caba5152bfc01839ec8cf210dd7d353158a4be8f46b77ba9a0d6de7327c0a",
+    "bytes": 1290137,
+    "hash_of": "sorted 'path sha256' manifest of dist/"
+  },
+  "launch": "platforms/playcanvas/kit serve .cache/scratch/playcanvas-selftest/with space/isle-selftest, then open http://127.0.0.1:4173/ (or ./gametime play <slug> for all options)",
+  "scenarios": [
+    {
+      "name": "new (path with a space)",
+      "ok": true,
+      "detail": "game.json written"
+    },
+    {
+      "name": "new refuses overwrite",
+      "ok": true,
+      "detail": "exit 2"
+    },
+    {
+      "name": "new rejects bad slug",
+      "ok": true,
+      "detail": "exit 2"
+    },
+    {
+      "name": "new rejects unknown recipe",
+      "ok": true,
+      "detail": "exit 2"
+    },
+    {
+      "name": "new rejects unknown target",
+      "ok": true,
+      "detail": "exit 2"
+    },
+    {
+      "name": "test (desktop + phone)",
+      "ok": true,
+      "detail": "11/11 scenarios"
+    },
+    {
+      "name": "clean rebuild is byte-identical (bundle + regenerated GLBs)",
+      "ok": true,
+      "detail": "dist manifest 147caba5152b vs 147caba5152b"
+    },
+    {
+      "name": "fresh copy at another path builds the same bytes",
+      "ok": true,
+      "detail": "dist manifest 147caba5152b vs 147caba5152b"
+    },
+    {
+      "name": "asset edit (rover body colour in art/rover.ts) -> rebuild -> loaded model and frame show it",
+      "ok": true,
+      "detail": "rover.glb fdb243fa2820 -> 3cc73470b8e3; RoverBody diffuse in the browser [0.95, 0.42, 0.1] -> [0.15, 0.45, 0.95]; body-hue share around the rover on screen 0.86; full suite passed"
+    },
+    {
+      "name": "invalid island fails the build",
+      "ok": true,
+      "detail": "rc=1, message names the problem"
+    },
+    {
+      "name": "deliberately failing assertion exits nonzero",
+      "ok": true,
+      "detail": "kit test exit 1; failed: desktop: negative @desktop: the run finishes with no input (must fail)"
+    },
+    {
+      "name": "build (generate GLB props + typecheck + island validation + vite build)",
+      "ok": true,
+      "detail": "rc=0, log .cache/scratch/playcanvas-selftest/run-a/test.log"
+    },
+    {
+      "name": "bundle",
+      "ok": true,
+      "detail": "5 files, 1290137 bytes, 2 local refs resolved, relative base; rover.glb glTF 2.0, 17104 bytes, 7 meshes, 6 materials; sprocket.glb glTF 2.0, 14012 bytes, 2 meshes, 2 materials"
+    },
+    {
+      "name": "logic tests (vitest: driving, collection, fall and zapper resets, timer, pause, rank, autopilot clear with input lag, determinism, island validation, GLB scale/orientation/materials)",
+      "ok": true,
+      "detail": "22/22 logic tests passed"
+    },
+    {
+      "name": "browser server",
+      "ok": true,
+      "detail": "served dist/ at http://127.0.0.1:39185/, stopped by PID 1378699"
+    },
+    {
+      "name": "desktop: desktop keyboard @desktop > title, drive, fall reset, zapper reset, collect everything, finish, retry",
+      "ok": true,
+      "detail": "90.9s",
+      "last_good_frame": ".cache/scratch/playcanvas-selftest/run-a/captures/desktop-finish.png"
+    },
+    {
+      "name": "desktop: desktop keyboard @desktop > pause freezes the clock; restart resets the run",
+      "ok": true,
+      "detail": "4.9s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "desktop: desktop keyboard @desktop > sound effects are audible and do not clip",
+      "ok": true,
+      "detail": "2.3s",
+      "last_good_frame": ""
+    },
+    {
+      "name": "desktop: desktop keyboard @desktop > high quality tier (shadows, MSAA) renders the same scene",
+      "ok": true,
+      "detail": "12.6s",
+      "last_good_frame": ".cache/scratch/playcanvas-selftest/run-a/captures/desktop-hq-gameplay.png"
+    },
+    {
+      "name": "phone: phone touch @phone > joystick drives, buttons pause and restart, collect and fall by touch",
+      "ok": true,
+      "detail": "15.0s",
+      "last_good_frame": ".cache/scratch/playcanvas-selftest/run-a/captures/phone-touch-collect.png"
+    },
+    {
+      "name": "phone: phone touch @phone > phone viewport plays through to the finish (keyboard autopilot)",
+      "ok": true,
+      "detail": "33.1s",
+      "last_good_frame": ".cache/scratch/playcanvas-selftest/run-a/captures/phone-finish.png"
+    },
+    {
+      "name": "phone: phone touch @phone > landscape phone keeps the HUD and controls on screen",
+      "ok": true,
+      "detail": "2.1s",
+      "last_good_frame": ".cache/scratch/playcanvas-selftest/run-a/captures/phone-landscape.png"
+    }
+  ],
+  "scope": "Production bundle served on 127.0.0.1 and played in headless Chromium (160.0.8195.19, WebGL2) with real keyboard events (1280x720) and CDP touch events on the joystick and buttons (390x844, isMobile, hasTouch; also 844x390). Read-only state via window.__GAME_STATE__, including measurements of the rendered rover model. Renderer: webgl2: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver), quality tier 'low' (software GL selects 'low': no shadows or MSAA; one desktop test forces 'high' for captures). Browser touch emulation is not an installed phone build and no real device or GPU was used.",
+  "captures": [
+    ".cache/scratch/playcanvas-selftest/run-a/captures/desktop-falling.png",
+    ".cache/scratch/playcanvas-selftest/run-a/captures/desktop-finish.png",
+    ".cache/scratch/playcanvas-selftest/run-a/captures/desktop-gameplay.png",
+    ".cache/scratch/playcanvas-selftest/run-a/captures/desktop-hq-gameplay.png",
+    ".cache/scratch/playcanvas-selftest/run-a/captures/desktop-hq-title.png",
+    ".cache/scratch/playcanvas-selftest/run-a/captures/desktop-title.png",
+    ".cache/scratch/playcanvas-selftest/run-a/captures/desktop-zapped.png",
+    ".cache/scratch/playcanvas-selftest/run-a/captures/phone-finish.png",
+    ".cache/scratch/playcanvas-selftest/run-a/captures/phone-landscape.png",
+    ".cache/scratch/playcanvas-selftest/run-a/captures/phone-paused.png",
+    ".cache/scratch/playcanvas-selftest/run-a/captures/phone-title.png",
+    ".cache/scratch/playcanvas-selftest/run-a/captures/phone-touch-collect.png",
+    ".cache/scratch/playcanvas-selftest/run-b-asset-edit/captures/desktop-gameplay.png",
+    ".cache/scratch/playcanvas-selftest/run-b-asset-edit/captures/desktop-title.png"
+  ],
+  "audio": {
+    "checked": true,
+    "detail": "offline render of 9 effects: peak 0.10-0.35, 0 clipped samples; live playback counted via state.audio",
+    "live": {
+      "context": "running",
+      "sfxPlayed": 19,
+      "muted": false
+    }
+  },
+  "run": {
+    "finish": {
+      "ticks": 5162,
+      "seconds": 86.03,
+      "rank": "C",
+      "resets": 3,
+      "best": true
+    },
+    "runTicks": 5162,
+    "resets": 3,
+    "falls": 2,
+    "zaps": 1,
+    "bumps": 1,
+    "fps": 16,
+    "model": {
+      "size": [
+        1.5,
+        1.3,
+        1.68
+      ],
+      "minY": 0,
+      "facing": 1,
+      "materials": [
+        {
+          "name": "RoverBeacon",
+          "diffuse": [
+            0.2,
+            0.95,
+            0.85
+          ],
+          "emissive": [
+            0.2,
+            0.95,
+            0.85
+          ]
+        },
+        {
+          "name": "RoverBody",
+          "diffuse": [
+            0.95,
+            0.42,
+            0.1
+          ],
+          "emissive": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "name": "RoverGlass",
+          "diffuse": [
+            0.1,
+            0.32,
+            0.45
+          ],
+          "emissive": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "name": "RoverLamp",
+          "diffuse": [
+            1,
+            0.86,
+            0.45
+          ],
+          "emissive": [
+            1,
+            0.86,
+            0.45
+          ]
+        },
+        {
+          "name": "RoverTire",
+          "diffuse": [
+            0.06,
+            0.06,
+            0.07
+          ],
+          "emissive": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "name": "RoverTrim",
+          "diffuse": [
+            0.16,
+            0.17,
+            0.2
+          ],
+          "emissive": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "bodyHueShare": 0.3901844231062338
+    }
+  },
+  "blockers": [],
+  "timestamp": "2026-12-17T22:49:42-05:00",
+  "targets": {
+    "web": {
+      "ok": true,
+      "scenarios": "22/22",
+      "desktop": true,
+      "phone": true,
+      "clean_rebuild_identical": true,
+      "path_independent_build": true,
+      "asset_edit_proof": true
+    }
+  },
+  "selftest_seconds": 435
+}

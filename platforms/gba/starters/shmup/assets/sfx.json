@@ -1,0 +1,10 @@
+{
+  "_doc": "Sound effects synthesised by tools/make_assets.py into audio/<name>.wav (8-bit mono 22050 Hz, Butano's recommended format). kind: square|noise|kick. f0/f1 = start/end Hz, ms = length, vol = 0..1, duty = square duty, steps = arpeggio notes in Hz (overrides f0/f1).",
+  "shot":   {"kind": "square", "f0": 1400, "f1": 700, "ms": 70, "vol": 0.35, "duty": 0.5},
+  "boom":   {"kind": "noise", "f0": 6000, "f1": 400, "ms": 320, "vol": 0.6},
+  "hit":    {"kind": "square", "f0": 520, "f1": 70, "ms": 420, "vol": 0.55, "duty": 0.25},
+  "roll":   {"kind": "noise", "f0": 900, "f1": 3500, "ms": 160, "vol": 0.3},
+  "clear":  {"kind": "square", "steps": [523, 659, 784, 1047, 784, 1047], "ms": 480, "vol": 0.4, "duty": 0.5},
+  "start":  {"kind": "square", "steps": [392, 784], "ms": 220, "vol": 0.4, "duty": 0.25},
+  "over":   {"kind": "square", "steps": [392, 330, 262, 196], "ms": 900, "vol": 0.45, "duty": 0.5}
+}

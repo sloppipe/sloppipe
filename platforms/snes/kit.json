@@ -1,0 +1,11 @@
+{
+  "contract": 1,
+  "kit": "snes",
+  "title": "Super Nintendo / Super Famicom (PVSnesLib 4.8.0)",
+  "targets": [{"id": "snes", "title": "Super Nintendo (NTSC, LoROM)", "artifact": "rom"}],
+  "recipes": ["scroller"],
+  "default_target": "snes",
+  "default_recipe": "scroller",
+  "capabilities": ["setup", "doctor", "new", "build", "play", "test", "preview", "release", "selftest"],
+  "play_note": "Open build/<slug>.sfc (or dist/<slug>.sfc after release) in any SNES emulator (bsnes, Snes9x, Mesen, RetroArch). No BIOS needed."
+}

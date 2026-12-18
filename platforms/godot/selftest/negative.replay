@@ -1,0 +1,4 @@
+# Deliberately failing replay used by `kit selftest`: this assertion can never hold, so the run
+# must exit nonzero. Works on every starter (all expose `phase`).
+30 expect phase == this-phase-does-not-exist
+40 end

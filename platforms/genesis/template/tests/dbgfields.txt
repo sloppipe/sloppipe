@@ -1,0 +1,7 @@
+# Debug block fields, in the order of the DBG_* indices in src/debug.h.
+magic DEBUGBLK
+frame
+pad
+scene
+presses
+song

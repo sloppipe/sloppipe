@@ -1,0 +1,35 @@
+# Debug block layout: must match dbg_t in src/debug.h (name size-in-bytes, in order).
+magic SMSDBG01
+# 8x16 sprites (SPRITES_8x16): the harness counts 16 lines per sprite for the scanline limit
+spriteh 16
+frame 2
+scene 1
+level 1
+px 1
+py 1
+busy 1
+facing 1
+orbs_left 1
+placed 1
+m1x 1
+m1y 1
+m1dir 1
+m2x 1
+m2y 1
+time_left 1
+score 2
+steps 2
+pushes 2
+bumps 2
+retries 1
+restarts 1
+fails 1
+fail_reason 1
+cleared 1
+last_sfx 1
+sfx_count 2
+level_hash 2
+target 1
+bonus 2
+reward 1
+pal_step 1

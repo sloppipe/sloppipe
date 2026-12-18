@@ -1,0 +1,10 @@
+# Prism Lanes sound effects: the one editable source for SFX.
+# tools/sfx2adpcm.py synthesises each line at 22050 Hz and encodes it to SPU ADPCM at build time
+# (build/gen/sfx.h, plus build/gen/sfx_preview.wav for listening).
+#
+# name   wave     notes(Hz, comma list = arpeggio steps)  ms   volume(0-1)  end_hz(sweep, 0 = none)
+move     triangle 660                                      45   0.45         440
+gem      square   988,1319,1760                            150  0.40         0
+hit      noise    0                                        280  0.70         0
+clear    square   523,659,784,1047,1319                    700  0.40         0
+over     square   440                                      600  0.40         110

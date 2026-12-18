@@ -1,0 +1,143 @@
+{
+  "about": "Shared by tests/cli/test_kit_evidence.py (./gametime list --json) and sloppipe/src/server/studio/freshness.test.ts (the Studio). Build a git repo by applying the steps in order: each step writes files (text, or a status object written as JSON) and commits with its subject; 'mark' names the commit. In a status object, '@NAME' becomes the full id of the marked commit and '@NAME:7' its first 7 characters. Then compare each kit's evidence with 'expect' (keys not listed are not compared). 'nogit' repeats the check on a copy without .git. 'reverted' shows the rule compares the kit's files: commits that change it and change it back leave the evidence fresh.",
+  "kits": [
+    "fresh",
+    "short",
+    "dirty",
+    "stale",
+    "reverted",
+    "lost",
+    "norev",
+    "nostatus"
+  ],
+  "steps": [
+    {
+      "subject": "feat: add the kits",
+      "mark": "base",
+      "write": {
+        "platforms/fresh/kit": "v1\n",
+        "platforms/short/kit": "v1\n",
+        "platforms/dirty/kit": "v1\n",
+        "platforms/stale/kit": "v1\n",
+        "platforms/reverted/kit": "v1\n",
+        "platforms/lost/kit": "v1\n",
+        "platforms/norev/kit": "v1\n",
+        "platforms/nostatus/kit": "v1\n"
+      }
+    },
+    {
+      "subject": "chore: record selftests",
+      "write": {
+        "platforms/fresh/status.json": {
+          "source": {
+            "rev": "@base",
+            "dirty": false
+          }
+        },
+        "platforms/short/status.json": {
+          "source": {
+            "rev": "@base:7",
+            "dirty": false
+          }
+        },
+        "platforms/dirty/status.json": {
+          "source": {
+            "rev": "@base",
+            "dirty": true
+          }
+        },
+        "platforms/stale/status.json": {
+          "source": {
+            "rev": "@base",
+            "dirty": false
+          }
+        },
+        "platforms/reverted/status.json": {
+          "source": {
+            "rev": "@base",
+            "dirty": false
+          }
+        },
+        "platforms/lost/status.json": {
+          "source": {
+            "rev": "0123456789abcdef0123456789abcdef01234567",
+            "dirty": false
+          }
+        },
+        "platforms/norev/status.json": {
+          "timestamp": "2026-12-18T00:00:00Z"
+        }
+      }
+    },
+    {
+      "subject": "chore: re-record the fresh kit",
+      "write": {
+        "platforms/fresh/status.json": {
+          "source": {
+            "rev": "@base",
+            "dirty": false
+          },
+          "note": "rerun"
+        }
+      }
+    },
+    {
+      "subject": "fix: stale kit timing",
+      "write": {
+        "platforms/stale/kit": "v2\n",
+        "platforms/reverted/kit": "v2\n"
+      }
+    },
+    {
+      "subject": "fix: stale kit camera",
+      "write": {
+        "platforms/stale/src.txt": "camera\n",
+        "platforms/reverted/kit": "v1\n"
+      }
+    }
+  ],
+  "expect": {
+    "fresh": {
+      "state": "fresh",
+      "commits": 0
+    },
+    "short": {
+      "state": "fresh"
+    },
+    "dirty": {
+      "state": "dirty",
+      "dirty": true
+    },
+    "stale": {
+      "state": "stale",
+      "commits": 2,
+      "files": 2,
+      "newest": "fix: stale kit camera"
+    },
+    "reverted": {
+      "state": "fresh"
+    },
+    "lost": {
+      "state": "unknown"
+    },
+    "norev": {
+      "state": "unknown",
+      "rev": null
+    },
+    "nostatus": {
+      "state": "unknown",
+      "rev": null
+    }
+  },
+  "nogit": {
+    "fresh": {
+      "state": "unknown"
+    },
+    "stale": {
+      "state": "unknown"
+    },
+    "nostatus": {
+      "state": "unknown"
+    }
+  }
+}

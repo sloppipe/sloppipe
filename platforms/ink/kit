@@ -1,0 +1,677 @@
+#!/usr/bin/env python3
+"""ink (interactive fiction, web) kit entry point for ./gametime (contract v1, docs/KIT-CONTRACT.md).
+
+A game is ink script in story/*.ink plus a static web player in web/. The kit compiles the story
+with the pinned inkjs compiler, bundles dist/ (plain static files, no network at runtime), tests
+the story in Node (scripted paths + a coverage walk) and the real player in headless Chromium.
+Only `setup` downloads anything. Exit codes: 0 ok, 1 failed, 2 usage, 3 unsupported, 4 missing.
+"""
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import urllib.request
+
+KIT = os.path.dirname(os.path.realpath(__file__))
+ROOT = os.path.dirname(os.path.dirname(KIT))
+TOOLS = os.path.join(KIT, "tools")
+CACHE = os.path.join(ROOT, ".cache", "kits", "ink")
+SCRATCH = os.path.join(ROOT, ".cache", "scratch")
+OK, FAILED, USAGE, UNSUPPORTED, MISSING = 0, 1, 2, 3, 4
+TARGETS = ["web"]
+STARTERS = {"interactive-fiction": "starters/interactive-fiction"}
+SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")
+NODE_VERSION = "24.21.0"
+NODE_DIR = os.path.join(CACHE, "node")
+PRIME = os.path.join(CACHE, "prime")
+PW_BROWSERS = os.path.join(CACHE, "ms-playwright")
+PHASER_BROWSERS = os.path.join(ROOT, ".cache", "kits", "phaser", "ms-playwright")
+NPM_CACHE = os.path.join(CACHE, "npm-cache")
+SETUP_JSON = os.path.join(CACHE, "setup.json")
+COPY_IGNORE = shutil.ignore_patterns("dist", "dist.tmp", "release", "release.tmp", "preview", ".out", "node_modules")
+SETUP_HINT = "run: ./gametime setup --kit ink"
+PREVIEW_PICK = ["desktop-title.png", "desktop-story.png", "desktop-ending.png", "phone-title-dark.png",
+                "phone-story-dark.png", "phone-menu-dark.png", "phone-ending-dark.png", "phone-story-light.png"]
+KEYS = "tap or click a choice; keys 1-9 choose, Up/Down move, Enter picks or skips the text reveal, Esc opens the menu"
+
+
+def log(msg):
+    print("ink kit: %s" % msg, file=sys.stderr, flush=True)
+
+
+def die(code, msg):
+    log(msg)
+    sys.exit(code)
+
+
+def rel(path):
+    path = os.path.abspath(path)
+    r = os.path.relpath(path, ROOT)
+    return path if r == ".." or r.startswith(".." + os.sep) else r
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).astimezone().isoformat(timespec="seconds")
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def tree_manifest(d):
+    """(sha256 over sorted 'relpath sha256' lines, total bytes, {relpath: sha}) for every file under d.
+    Same format as tools/build.mjs, so the two hashes agree."""
+    files = {}
+    total = 0
+    for base, dirs, names in os.walk(d):
+        dirs.sort()
+        for n in sorted(names):
+            p = os.path.join(base, n)
+            files[os.path.relpath(p, d).replace(os.sep, "/")] = sha256_file(p)
+            total += os.path.getsize(p)
+    text = "".join("%s %s\n" % (k, files[k]) for k in sorted(files))
+    return hashlib.sha256(text.encode()).hexdigest(), total, files
+
+
+def env():
+    e = dict(os.environ)
+    e["PATH"] = os.path.join(NODE_DIR, "bin") + os.pathsep + e.get("PATH", "")
+    e["PLAYWRIGHT_BROWSERS_PATH"] = PW_BROWSERS
+    e["INK_KIT_PRIME"] = PRIME
+    e["npm_config_cache"] = NPM_CACHE
+    e["npm_config_update_notifier"] = "false"
+    e["npm_config_fund"] = "false"
+    e["npm_config_audit"] = "false"
+    e.pop("NODE_OPTIONS", None)
+    return e
+
+
+def run(argv, cwd=None, logfile=None, timeout=None):
+    """Run argv; output to logfile (appended) or stderr. Returns rc (124 on timeout)."""
+    sys.stderr.flush()
+    if logfile:
+        os.makedirs(os.path.dirname(logfile), exist_ok=True)
+        with open(logfile, "ab") as f:
+            f.write(("$ %s\n" % " ".join(argv)).encode())
+            f.flush()
+            try:
+                return subprocess.run(argv, cwd=cwd, env=env(), stdout=f, stderr=subprocess.STDOUT, timeout=timeout).returncode
+            except subprocess.TimeoutExpired:
+                f.write(b"\n[timed out]\n")
+                return 124
+    try:
+        return subprocess.run(argv, cwd=cwd, env=env(), stdout=sys.stderr, stderr=sys.stderr, timeout=timeout).returncode
+    except subprocess.TimeoutExpired:
+        return 124
+
+
+def capture_out(argv, cwd=None):
+    try:
+        return subprocess.run(argv, cwd=cwd, env=env(), capture_output=True, text=True, timeout=60).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def node(script, *args):
+    return ["node", os.path.join(TOOLS, script)] + list(args)
+
+
+# ---------------------------------------------------------------- tool checks
+
+def node_version():
+    exe = os.path.join(NODE_DIR, "bin", "node")
+    if not os.path.exists(exe):
+        return None
+    return capture_out([exe, "--version"]).lstrip("v") or None
+
+
+def read_setup():
+    try:
+        with open(SETUP_JSON) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def lock_hash():
+    return sha256_file(os.path.join(TOOLS, "package-lock.json"))
+
+
+def chromium_dirs():
+    if not os.path.isdir(PW_BROWSERS):
+        return []
+    return sorted(d for d in os.listdir(PW_BROWSERS) if d.startswith("chromium_headless_shell-"))
+
+
+def pkg_version(name):
+    try:
+        with open(os.path.join(PRIME, "node_modules", name, "package.json")) as f:
+            return json.load(f)["version"]
+    except (OSError, ValueError, KeyError):
+        return ""
+
+
+def doctor_report():
+    tools, missing = [], []
+    nv = node_version()
+    ok = nv == NODE_VERSION
+    tools.append({"name": "node", "version": nv or "", "ok": ok, "detail": rel(NODE_DIR) if ok else "need %s in %s" % (NODE_VERSION, rel(NODE_DIR))})
+    if not ok:
+        missing.append("node")
+    st = read_setup()
+    want = lock_hash()
+    primed = st.get("primed") == want and os.path.exists(os.path.join(PRIME, "node_modules", ".gametime-lock"))
+    with open(os.path.join(TOOLS, "package.json")) as f:
+        pins = json.load(f)["dependencies"]
+    for name, pin in sorted(pins.items()):
+        have = pkg_version(name)
+        good = primed and have == pin
+        tools.append({"name": name, "version": have, "ok": good, "detail": "pinned %s, lockfile sha512 integrity" % pin if good else "need %s (lockfile %s not installed)" % (pin, want[:12])})
+        if not good:
+            missing.append(name)
+    cds = chromium_dirs()
+    want_rev = st.get("chromium")
+    cok = bool(cds) and want_rev in cds
+    tools.append({"name": "chromium-headless-shell", "version": st.get("chromium_version", "") if cok else "", "ok": cok, "detail": "%s in %s" % (want_rev or "?", rel(PW_BROWSERS))})
+    if not cok:
+        missing.append("chromium-headless-shell")
+    return {"kit": "ink", "ok": not missing, "tools": tools, "missing": missing}
+
+
+def require_tools():
+    r = doctor_report()
+    if not r["ok"]:
+        die(MISSING, "missing: %s; %s" % (", ".join(r["missing"]), SETUP_HINT))
+    return r
+
+
+def tool_versions():
+    st = read_setup()
+    return {"node": node_version() or "", "inkjs": pkg_version("inkjs"), "playwright-core": pkg_version("playwright-core"),
+            "chromium": "%s (%s)" % (st.get("chromium_version", ""), st.get("chromium", ""))}
+
+
+# ---------------------------------------------------------------- setup
+
+def node_platform():
+    m = platform.machine().lower()
+    arch = {"x86_64": "x64", "amd64": "x64", "aarch64": "arm64", "arm64": "arm64"}.get(m)
+    if sys.platform != "linux" or not arch:
+        die(UNSUPPORTED, "setup knows Linux x64/arm64 only (found %s %s)" % (sys.platform, m))
+    return "node-v%s-linux-%s" % (NODE_VERSION, arch)
+
+
+def setup_node():
+    if node_version() == NODE_VERSION:
+        log("node %s: reuse %s" % (NODE_VERSION, rel(NODE_DIR)))
+        return
+    name = node_platform()
+    # Reuse an identical install already on this host (no download): the phaser kit's, the
+    # user-local one, or the node on PATH, if the version matches exactly.
+    candidates = [os.path.join(ROOT, ".cache", "kits", "phaser", "node"), os.path.join(os.path.expanduser("~"), ".local", "opt", name)]
+    which = shutil.which("node")
+    if which:
+        candidates.append(os.path.dirname(os.path.dirname(os.path.realpath(which))))
+    for c in candidates:
+        c = os.path.realpath(c)
+        exe = os.path.join(c, "bin", "node")
+        if os.path.exists(exe) and capture_out([exe, "--version"]) == "v" + NODE_VERSION:
+            if os.path.islink(NODE_DIR):
+                os.remove(NODE_DIR)
+            elif os.path.exists(NODE_DIR):
+                shutil.rmtree(NODE_DIR)
+            os.symlink(c, NODE_DIR)
+            log("node %s: linked existing install %s" % (NODE_VERSION, c))
+            return
+    base = "https://nodejs.org/dist/v%s/" % NODE_VERSION
+    tarname = name + ".tar.xz"
+    dl = os.path.join(CACHE, "downloads")
+    os.makedirs(dl, exist_ok=True)
+    sums = urllib.request.urlopen(base + "SHASUMS256.txt", timeout=60).read().decode()
+    want = next((l.split()[0] for l in sums.splitlines() if l.endswith("  " + tarname)), None)
+    if not want:
+        die(FAILED, "no checksum for %s in SHASUMS256.txt" % tarname)
+    path = os.path.join(dl, tarname)
+    if not (os.path.exists(path) and sha256_file(path) == want):
+        log("downloading %s" % (base + tarname))
+        urllib.request.urlretrieve(base + tarname, path + ".part")
+        os.replace(path + ".part", path)
+    if sha256_file(path) != want:
+        die(FAILED, "checksum mismatch for %s" % tarname)
+    with tarfile.open(path) as t:
+        t.extractall(CACHE, filter="data")
+    if os.path.islink(NODE_DIR):
+        os.remove(NODE_DIR)
+    os.symlink(os.path.join(CACHE, name), NODE_DIR)
+    log("node %s installed (sha256 verified against nodejs.org SHASUMS256.txt)" % NODE_VERSION)
+
+
+def link_phaser_chromium():
+    """Hard-link the exact browser build the pinned Playwright wants from the phaser kit's cache
+    when it is there (same bytes, no download, survives removing the phaser cache)."""
+    try:
+        with open(os.path.join(PRIME, "node_modules", "playwright-core", "browsers.json")) as f:
+            browsers = json.load(f)["browsers"]
+    except (OSError, ValueError, KeyError):
+        return
+    want = ["%s-%s" % (b["name"].replace("-", "_"), b["revision"]) for b in browsers if b.get("name") in ("chromium-headless-shell", "ffmpeg")]
+    for name in want:
+        src = os.path.join(PHASER_BROWSERS, name)
+        dst = os.path.join(PW_BROWSERS, name)
+        if os.path.isdir(dst) or not os.path.isfile(os.path.join(src, "INSTALLATION_COMPLETE")):
+            continue
+        os.makedirs(PW_BROWSERS, exist_ok=True)
+        tmp = dst + ".tmp"
+        if os.path.exists(tmp):
+            shutil.rmtree(tmp)
+        if subprocess.run(["cp", "-al", src, tmp]).returncode == 0:
+            os.replace(tmp, dst)
+            log("%s: hard-linked from %s (same build, no download)" % (name, rel(src)))
+        else:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+def cmd_setup(a):
+    os.makedirs(CACHE, exist_ok=True)
+    setup_node()
+    st = read_setup()
+    want = lock_hash()
+    marker = os.path.join(PRIME, "node_modules", ".gametime-lock")
+    if st.get("primed") == want and os.path.exists(marker):
+        log("tools: reuse (lockfile %s)" % want[:12])
+    else:
+        os.makedirs(PRIME, exist_ok=True)
+        for f in ("package.json", "package-lock.json"):
+            shutil.copy2(os.path.join(TOOLS, f), os.path.join(PRIME, f))
+        log("installing pinned tools from tools/package-lock.json (npm verifies each tarball's sha512)")
+        if run(["npm", "ci", "--no-audit", "--no-fund", "--ignore-scripts"], cwd=PRIME) != 0:
+            die(FAILED, "npm ci failed (network?)")
+        with open(marker, "w") as f:
+            f.write(want)
+        st["primed"] = want
+    link_phaser_chromium()
+    log("installing Chromium headless shell into %s (no-op when already present)" % rel(PW_BROWSERS))
+    cli = os.path.join(PRIME, "node_modules", "playwright-core", "cli.js")
+    if run(["node", cli, "install", "chromium", "--only-shell"], cwd=PRIME) != 0:
+        die(FAILED, "playwright install failed")
+    probe = ("const {chromium}=require('playwright-core');(async()=>{const b=await chromium.launch();"
+             "console.log(b.version());await b.close()})().catch(e=>{console.error(e);process.exit(1)})")
+    ver = capture_out(["node", "-e", probe], cwd=PRIME)
+    if not re.match(r"^\d+\.", ver or ""):
+        die(FAILED, "Chromium did not launch headless (missing system libraries?)")
+    st["chromium"] = (chromium_dirs() or [""])[-1]
+    st["chromium_version"] = ver
+    st["node"] = NODE_VERSION
+    st["inkjs"] = pkg_version("inkjs")
+    st["playwright-core"] = pkg_version("playwright-core")
+    st["updated"] = now()
+    with open(SETUP_JSON, "w") as f:
+        json.dump(st, f, indent=2)
+    log("ready: node %s, inkjs %s, playwright-core %s, %s (%s)" % (NODE_VERSION, st["inkjs"], st["playwright-core"], st["chromium"], ver))
+    return OK
+
+
+def cmd_doctor(a):
+    r = doctor_report()
+    if a.json:
+        print(json.dumps(r, indent=2))
+    else:
+        for t in r["tools"]:
+            print("%-24s %-4s %-14s %s" % (t["name"], "ok" if t["ok"] else "MISS", t["version"][:14], t["detail"]))
+        if not r["ok"]:
+            print(SETUP_HINT)
+    return OK if r["ok"] else MISSING
+
+
+# ---------------------------------------------------------------- games
+
+def game_dir(p):
+    g = os.path.abspath(p)
+    if not os.path.isfile(os.path.join(g, "game.json")) or not os.path.isfile(os.path.join(g, "story", "main.ink")):
+        die(USAGE, "%s is not an ink game (needs game.json and story/main.ink)" % p)
+    return g
+
+
+def read_game(g):
+    with open(os.path.join(g, "game.json")) as f:
+        return json.load(f)
+
+
+def check_target(t):
+    if t and t not in TARGETS:
+        die(USAGE, "unknown target %r (ink targets: %s)" % (t, ", ".join(TARGETS)))
+    return t or "web"
+
+
+def git(*args):
+    try:
+        return subprocess.run(["git", "-C", ROOT] + list(args), capture_output=True, text=True, timeout=30).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def source_rev():
+    return {"rev": git("rev-parse", "HEAD"), "dirty": bool(git("status", "--porcelain"))}
+
+
+def cmd_new(a):
+    if not SLUG_RE.match(a.slug or ""):
+        die(USAGE, "bad slug %r (lowercase letters, digits, dashes; 2-41 chars)" % a.slug)
+    check_target(a.target)
+    recipe = a.recipe or "interactive-fiction"
+    if recipe not in STARTERS:
+        die(USAGE, "unknown recipe %r (ink recipes: %s)" % (recipe, ", ".join(STARTERS)))
+    dest = os.path.abspath(a.dest)
+    if os.path.lexists(dest):
+        die(USAGE, "%s already exists; refusing to overwrite" % a.dest)
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    shutil.copytree(os.path.join(KIT, STARTERS[recipe]), dest, ignore=COPY_IGNORE, symlinks=False)
+    sub = "platforms/ink/" + STARTERS[recipe]
+    game = {
+        "contract": 1,
+        "slug": a.slug,
+        "kit": "ink",
+        "target": "web",
+        "recipe": recipe,
+        "created": datetime.date.today().isoformat(),
+        "starter": {
+            "kit": "ink",
+            "path": STARTERS[recipe],
+            "version": git("log", "-1", "--format=%H", "--", sub) or "untracked",
+            "dirty": bool(git("status", "--porcelain", "--", sub)),
+            "update": "Diff %s at a newer revision against this game's web/ and tests/ and merge by hand (story/ is yours); rerun ./gametime test." % sub,
+        },
+    }
+    with open(os.path.join(dest, "game.json"), "w") as f:
+        json.dump(game, f, indent=2)
+        f.write("\n")
+    print(rel(dest))
+    return OK
+
+
+def build(g, logfile=None, out=None, report=None):
+    argv = node("build.mjs", "--game", g)
+    if out:
+        argv += ["--out", out]
+    if report:
+        argv += ["--json", report]
+    return run(argv, cwd=g, logfile=logfile, timeout=300)
+
+
+def cmd_build(a):
+    g = game_dir(a.game)
+    check_target(a.target)
+    require_tools()
+    if build(g) != 0:
+        die(FAILED, "build failed (see the file:line messages above)")
+    print(rel(os.path.join(g, "dist", "index.html")))
+    return OK
+
+
+def play_text(g):
+    r = rel(g)
+    q = r if " " not in r else "'%s'" % r
+    return (
+        "Build:  ./gametime build %s   (or platforms/ink/kit build %s)\n"
+        "Play:   platforms/ink/kit serve %s   -> http://127.0.0.1:4173/  (Ctrl-C stops it)\n"
+        "        or open %s/dist/index.html directly in a browser (classic scripts: works from file://)\n"
+        "        %s\n"
+        "Phone:  copy %s/dist/ to any static web host (relative paths, no network needed), or\n"
+        "        ssh -L 4173:127.0.0.1:4173 <this-host> from a machine whose browser you use.\n"
+        % (os.path.basename(g), q, q, r, KEYS, r)
+    )
+
+
+def cmd_play(a):
+    g = game_dir(a.game)
+    check_target(a.target)
+    print(play_text(g), end="")
+    if not os.path.isfile(os.path.join(g, "dist", "index.html")):
+        print("(not built yet: build first)")
+    return OK
+
+
+def cmd_serve(a):
+    """Blocking local server for a human; not used by tests."""
+    g = game_dir(a.game)
+    require_tools()
+    if not os.path.isfile(os.path.join(g, "dist", "index.html")):
+        die(USAGE, "build first: platforms/ink/kit build %s" % a.game)
+    os.execvpe("node", node("serve.mjs", "--dir", os.path.join(g, "dist"), "--port", str(a.port)), env())
+
+
+def load_json(p):
+    try:
+        with open(p) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def run_test(g, out, browser=True, walk="full"):
+    """The gate: compile clean, deterministic rebuild, story paths, coverage walk, browser run.
+    walk: "full" (bounds from tests/paths.json), "skip", or an int state bound (selftest only).
+    Returns (ok, result dict). Writes out/result.json."""
+    if os.path.isdir(out):
+        shutil.rmtree(out)
+    os.makedirs(out)
+    logf = os.path.join(out, "test.log")
+    cmds, scenarios = [], []
+
+    def step(argv, timeout=600):
+        cmds.append([rel(x) if os.path.isabs(x) else x for x in argv])
+        return run(argv, cwd=g, logfile=logf, timeout=timeout)
+
+    bjson = os.path.join(out, "build.json")
+    rc = step(node("build.mjs", "--game", g, "--json", bjson), 300)
+    b = load_json(bjson) or {}
+    errs, warns, todos = b.get("errors", []), b.get("warnings", []), b.get("todos", [])
+    loc = lambda d: "%s:%s: %s" % (d.get("file"), d.get("line"), d.get("message"))
+    scenarios.append({"name": "compile (inkjs %s)" % pkg_version("inkjs"), "ok": rc == 0 and b.get("ok") is True,
+                      "detail": ("%d ink file(s), ~%d words, %d ending(s)" % (len(b.get("files", [])), b.get("words", 0), len(b.get("endings", []))))
+                      if rc == 0 else "; ".join([loc(d) for d in errs[:3]] + b.get("problems", [])[:3]) or "rc=%d, see %s" % (rc, rel(logf))})
+    artifact, story_info = {}, {"words": b.get("words", 0), "endings": [e["id"] for e in b.get("endings", [])]}
+    if rc == 0:
+        clean = not warns and not todos and not b.get("unincluded")
+        scenarios.append({"name": "compile clean (no warnings, TODOs or stray .ink files)", "ok": clean,
+                          "detail": "0 warnings, 0 TODOs" if clean else "; ".join([loc(d) for d in (warns + todos)[:3]] + b.get("unincluded", [])[:2])})
+        scenarios.append({"name": "bundle self-contained", "ok": True,
+                          "detail": "%d files, %d bytes; relative refs only, no absolute URLs, classic scripts (file:// and sandbox safe)" % (b["bundle"]["files"], b["bundle"]["bytes"])})
+        h1, total, _ = tree_manifest(os.path.join(g, "dist"))
+        artifact = {"path": rel(os.path.join(g, "dist")), "sha256": h1, "bytes": total, "hash_of": "sorted 'path sha256' manifest of dist/"}
+        again = os.path.join(out, "rebuild")
+        rc2 = step(node("build.mjs", "--game", g, "--out", again), 300)
+        h2 = tree_manifest(again)[0] if rc2 == 0 else ""
+        shutil.rmtree(again, ignore_errors=True)
+        scenarios.append({"name": "deterministic rebuild (same bytes twice)", "ok": rc2 == 0 and h1 == h2, "detail": "dist manifest %s vs %s" % (h1[:12], h2[:12])})
+        sjson = os.path.join(out, "story.json")
+        extra = ["--no-walk"] if walk == "skip" else ["--max-states", str(walk)] if isinstance(walk, int) else []
+        step(node("storytest.mjs", "--game", g, "--json", sjson, *extra), 900)
+        sj = load_json(sjson)
+        if sj:
+            scenarios.extend(sj["scenarios"])
+            w = sj.get("walk") or {}
+            story_info.update({
+                "paths": [{"name": p["name"], "ok": p["ok"], "ending": p["ending"], "choices": p["choices"], "words": p["words"], "minutes": p["minutes"]} for p in sj["paths"]],
+                "walk": {k: w.get(k) for k in ("states", "complete", "reached", "unreached", "reachableWords")},
+                "knots": (w.get("knots") or {}).get("total"),
+                "endings_reached": len(w.get("reached") or []),
+            })
+        else:
+            scenarios.append({"name": "story tests", "ok": False, "detail": "storytest crashed; see %s" % rel(logf)})
+        if browser:
+            bj = os.path.join(out, "browser.json")
+            step(node("browsertest.mjs", "--game", g, "--out", out, "--json", bj), 900)
+            br = load_json(bj)
+            if br:
+                scenarios.extend(br["scenarios"])
+                story_info["browser"] = br.get("summary", {})
+            else:
+                scenarios.append({"name": "browser run", "ok": False, "detail": "browsertest crashed; see %s" % rel(logf)})
+    caps_dir = os.path.join(out, "captures")
+    captures = sorted(rel(os.path.join(caps_dir, c)) for c in os.listdir(caps_dir)) if os.path.isdir(caps_dir) else []
+    gj = read_game(g)
+    result = {
+        "contract": 1,
+        "kit": "ink",
+        "target": "web",
+        "recipe": gj.get("recipe", ""),
+        "game": rel(g),
+        "paths": "relative to the repo root (absolute when outside it)",
+        "source": source_rev(),
+        "tools": tool_versions(),
+        "commands": cmds,
+        "artifact": artifact,
+        "launch": "platforms/ink/kit serve %s, then open http://127.0.0.1:4173/ (or open dist/index.html directly)" % rel(g),
+        "scenarios": scenarios,
+        "scope": (("Story: every scripted path and a bounded depth-first walk of every choice in Node with the shipped inkjs runtime "
+                   "(states deduplicated by variables, visited knots/stitches/labels and offered choices; fixed seed). " if walk != "skip" else
+                   "Story: every scripted path in Node with the shipped inkjs runtime; coverage walk skipped (--quick, not a gate). ")
+                  + ("Player: dist/ served on 127.0.0.1 and played in headless Chromium %s with real keyboard input (1280x800) and CDP touch "
+                     "taps (390x844, isMobile), including reload-and-resume and the SlopPipe Studio sandbox (iframe sandbox + CSP, no storage). "
+                     "No real phone was used; touch is emulated." % read_setup().get("chromium_version", "?") if browser else
+                     "Browser run skipped (story-level check only).")),
+        "captures": captures,
+        "audio": {"checked": False, "detail": "the starter has no sound (text and typography only)"},
+        "story": story_info,
+        "blockers": [],
+        "timestamp": now(),
+    }
+    with open(os.path.join(out, "result.json"), "w") as f:
+        json.dump(result, f, indent=2)
+    return all(s["ok"] for s in scenarios), result
+
+
+def default_out(g):
+    return os.path.join(SCRATCH, "ink-test", os.path.basename(g))
+
+
+def print_result(res, out):
+    for s in res["scenarios"]:
+        print("%s  %s  %s" % ("PASS" if s["ok"] else "FAIL", s["name"], s.get("detail", "")))
+    st = res.get("story", {})
+    if st.get("words"):
+        print("story: ~%d words, %d ending(s), %s reached by the walk" % (st["words"], len(st.get("endings", [])), st.get("endings_reached", "?")))
+    print("result: %s" % rel(os.path.join(out, "result.json")))
+
+
+def cmd_test(a):
+    g = game_dir(a.game)
+    check_target(a.target)
+    require_tools()
+    out = os.path.abspath(a.out) if a.out else default_out(g)
+    ok, res = run_test(g, out, walk="skip" if a.quick else "full")
+    print_result(res, out)
+    if a.quick:
+        log("--quick skipped the coverage walk: this run is not the gate (release runs the full test)")
+    return OK if ok else FAILED
+
+
+def cmd_preview(a):
+    g = game_dir(a.game)
+    check_target(a.target)
+    require_tools()
+    out = default_out(g)
+    ok, res = run_test(g, out)
+    print_result(res, out)
+    if not ok:
+        die(FAILED, "test failed; preview not updated")
+    pv = os.path.join(g, "preview")
+    os.makedirs(pv, exist_ok=True)
+    for n in PREVIEW_PICK:
+        src = os.path.join(out, "captures", n)
+        if os.path.isfile(src):
+            shutil.copy2(src, os.path.join(pv, n))
+            print(rel(os.path.join(pv, n)))
+    return OK
+
+
+def cmd_release(a):
+    g = game_dir(a.game)
+    check_target(a.target)
+    require_tools()
+    out = os.path.join(SCRATCH, "ink-release", os.path.basename(g))
+    ok, res = run_test(g, out)
+    print_result(res, out)
+    if not ok:
+        die(FAILED, "gate failed; the existing release (if any) is untouched")
+    rel_dir = os.path.join(g, "release")
+    tmp = rel_dir + ".tmp"
+    if os.path.exists(tmp):
+        shutil.rmtree(tmp)
+    shutil.copytree(os.path.join(g, "dist"), tmp)
+    h, total, files = tree_manifest(tmp)
+    if h != res["artifact"].get("sha256"):
+        shutil.rmtree(tmp)
+        die(FAILED, "dist/ changed after the gate ran; nothing released")
+    st = res.get("story", {})
+    with open(os.path.join(tmp, "RELEASE.json"), "w") as f:
+        json.dump({"slug": read_game(g).get("slug"), "bundle_sha256": h, "bytes": total, "files": files,
+                   "words": st.get("words"), "endings": st.get("endings"), "source": res["source"], "tools": res["tools"],
+                   "gate": rel(os.path.join(out, "result.json")), "timestamp": now()}, f, indent=2)
+    old = rel_dir + ".old"
+    if os.path.exists(rel_dir):
+        os.replace(rel_dir, old)
+    os.replace(tmp, rel_dir)
+    if os.path.exists(old):
+        shutil.rmtree(old)
+    print(rel(os.path.join(rel_dir, "index.html")))
+    log("released bundle %s (%d bytes, ~%s words, %d endings)" % (h[:16], total, st.get("words"), len(st.get("endings", []))))
+    return OK
+
+
+def cmd_selftest(a):
+    sys.path.insert(0, TOOLS)
+    import selftest  # noqa: E402  (tools/selftest.py; kept separate to keep this file readable)
+    return selftest.main(sys.modules[__name__], a)
+
+
+# ---------------------------------------------------------------- main
+
+def main():
+    p = argparse.ArgumentParser(prog="platforms/ink/kit", description=__doc__.splitlines()[0])
+    sp = p.add_subparsers(dest="cmd", required=True)
+    s = sp.add_parser("doctor")
+    s.add_argument("--json", action="store_true")
+    sp.add_parser("setup")
+    s = sp.add_parser("new")
+    s.add_argument("dest")
+    s.add_argument("--slug", required=True)
+    s.add_argument("--target")
+    s.add_argument("--recipe")
+    for name in ("build", "play", "preview", "release"):
+        s = sp.add_parser(name)
+        s.add_argument("game")
+        s.add_argument("--target")
+    s = sp.add_parser("test")
+    s.add_argument("game")
+    s.add_argument("--target")
+    s.add_argument("--out")
+    s.add_argument("--quick", action="store_true", help="skip the coverage walk while iterating (not a gate)")
+    s = sp.add_parser("serve", help="blocking 127.0.0.1 server for a human to play the built game")
+    s.add_argument("game")
+    s.add_argument("--port", type=int, default=4173)
+    s = sp.add_parser("selftest")
+    s.add_argument("--scratch")
+    try:
+        a = p.parse_args()
+    except SystemExit as e:
+        sys.exit(USAGE if e.code else 0)
+    fn = {"doctor": cmd_doctor, "setup": cmd_setup, "new": cmd_new, "build": cmd_build, "play": cmd_play,
+          "test": cmd_test, "preview": cmd_preview, "release": cmd_release, "serve": cmd_serve, "selftest": cmd_selftest}[a.cmd]
+    sys.exit(fn(a))
+
+
+if __name__ == "__main__":
+    main()

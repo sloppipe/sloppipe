@@ -1,0 +1,26 @@
+# Debug block layout: must match dbg_t in src/debug.h (name size-in-bytes, 's' suffix = signed).
+magic NESDBG01
+frame 2
+scene 1
+level 1
+px 1
+py 1
+vx 1s
+vy 1s
+ground 1
+coyote 1
+deaths 1
+restarts 1
+spawns 1
+cleared 1
+cause 1
+last_sfx 1
+sfx_count 2
+level_hash 2
+jumps 2
+seconds 2
+bx 1
+by 1
+bdir 1
+sprites 1
+games 1

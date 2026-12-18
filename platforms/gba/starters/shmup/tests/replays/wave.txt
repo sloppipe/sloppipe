@@ -1,0 +1,20 @@
+# Fight wave 1: sweep up and down while firing, until the wave ends; then wave 2 starts.
+until 120 scene == 1
+wait 30
+press START
+until 60 scene == 2
+hold 40 UP+A
+hold 30 A
+hold 60 DOWN+A
+until 900 wave_clears >= 1 A
+expect kills >= 4
+expect score >= 400
+expect wave == 1
+expect banner > 0
+wait 6
+shot3x banner
+until 120 banner == 0
+wait 2
+expect wave == 2
+expect lives >= 1
+shot3x wave2

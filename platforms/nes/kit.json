@@ -1,0 +1,11 @@
+{
+  "contract": 1,
+  "kit": "nes",
+  "title": "NES / Famicom (cc65, NROM)",
+  "targets": [{"id": "nes", "title": "NES / Famicom, NTSC, iNES mapper 0 (NROM-256: 32 KiB PRG + 8 KiB CHR)", "artifact": "rom"}],
+  "recipes": ["platformer"],
+  "default_target": "nes",
+  "default_recipe": "platformer",
+  "capabilities": ["setup", "doctor", "new", "build", "play", "test", "preview", "release", "selftest"],
+  "play_note": "Open dist/<slug>.nes (after release) or build/out/<slug>.nes in any NES emulator (Mesen, FCEUX, Nestopia, RetroArch). NTSC, no BIOS."
+}

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#07031a" />
+    <title>Pulse Relay</title>
+  </head>
+  <body data-mode="title">
+    <div id="game"></div>
+    <div id="menu">
+      <button type="button" data-act="calibrate" data-show="title" aria-label="Calibrate audio offset">Calibrate</button>
+      <button type="button" data-act="nudgeDown" data-show="title calibrate paused" aria-label="Offset minus 5 ms">&minus;5 ms</button>
+      <button type="button" data-act="nudgeUp" data-show="title calibrate paused" aria-label="Offset plus 5 ms">+5 ms</button>
+      <button type="button" data-act="confirm" data-show="calibrate" aria-label="Apply calibration">Done</button>
+      <button type="button" data-act="pause" data-show="playing" aria-label="Pause">II</button>
+      <button type="button" data-act="retry" data-show="paused" aria-label="Retry">Retry</button>
+      <button type="button" data-act="quit" data-show="paused results" aria-label="Back to title">Title</button>
+    </div>
+    <div id="pads">
+      <button type="button" data-lane="0" aria-label="Lane 1"></button>
+      <button type="button" data-lane="1" aria-label="Lane 2"></button>
+      <button type="button" data-lane="2" aria-label="Lane 3"></button>
+      <button type="button" data-lane="3" aria-label="Lane 4"></button>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

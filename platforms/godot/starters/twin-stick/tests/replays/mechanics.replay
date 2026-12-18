@@ -1,0 +1,331 @@
+# Recorded by `kit record` from mechanics.plan. Frame-exact: re-record after code or content changes.
+40 press Enter
+41 release Enter
+42 expect phase == playing
+42 press D
+72 release D
+72 expect x > 540
+72 press Left
+92 release Left
+92 expect aim_x == -1
+92 expect shots_fired >= 2
+92 mouse 560 60
+94 expect aim_device == mouse
+94 press MOUSE_LEFT
+118 release MOUSE_LEFT
+118 expect aim_y < -0.9
+118 expect shots_fired >= 4
+118 capture mouse_aim
+118 axis 3 1.0
+138 axis 3 0.0
+138 expect aim_device == stick
+138 expect aim_y == 1
+138 expect shots_fired >= 6
+142 press Space
+143 release Space
+143 expect dashes == 1
+143 expect invulnerable == true
+156 expect dash_iframes == 0
+156 expect dash_cool == 40
+156 capture dashed
+156 axis 0 -0.19
+156 axis 1 -0.19
+156 axis 2 0.06
+156 axis 3 -1.0
+169 axis 2 0.07
+176 axis 0 -0.18
+179 axis 2 -0.63
+179 axis 3 -0.77
+186 axis 1 -0.18
+187 axis 0 -0.19
+187 axis 1 -0.21
+187 axis 2 0.46
+187 axis 3 0.89
+188 axis 0 -0.2
+189 axis 1 -0.22
+189 axis 2 0.47
+190 axis 1 -0.23
+191 axis 0 -0.21
+191 axis 3 0.88
+192 axis 1 -0.24
+193 axis 1 -0.25
+194 axis 0 -0.22
+194 axis 1 -0.26
+195 axis 1 -0.27
+196 axis 0 -0.23
+196 axis 1 -0.28
+198 axis 0 -0.24
+198 axis 1 -0.29
+199 axis 1 -0.3
+200 axis 0 -0.25
+200 axis 1 -0.31
+201 axis 0 -0.17
+201 axis 1 -0.17
+201 axis 2 -0.63
+201 axis 3 -0.77
+227 axis 2 -0.85
+227 axis 3 0.53
+228 axis 0 -0.16
+235 axis 1 -0.16
+239 axis 0 -0.38
+239 axis 1 -0.46
+241 axis 2 -0.84
+241 axis 3 0.54
+243 axis 3 0.55
+244 axis 2 -0.83
+245 axis 3 0.56
+247 axis 2 -0.82
+247 axis 3 0.57
+249 axis 2 -0.81
+249 axis 3 0.58
+250 axis 3 0.59
+252 axis 2 -0.8
+252 axis 3 0.6
+254 axis 2 -0.79
+254 axis 3 0.61
+255 axis 3 0.62
+256 axis 2 -0.71
+256 axis 3 0.71
+257 axis 2 -0.7
+258 axis 3 0.72
+259 axis 2 -0.69
+260 axis 2 -0.68
+260 axis 3 0.73
+261 axis 3 0.74
+262 axis 2 -0.67
+263 axis 3 0.75
+264 axis 2 -0.66
+265 axis 2 -0.65
+265 axis 3 0.76
+267 axis 1 -0.47
+267 axis 2 -0.64
+267 axis 3 0.77
+268 axis 2 -0.63
+269 axis 3 0.78
+270 axis 2 -0.62
+270 axis 3 0.79
+271 axis 2 -0.61
+272 axis 2 -0.51
+272 axis 3 -0.86
+273 axis 1 -0.46
+278 axis 0 -0.37
+279 axis 1 -0.45
+279 axis 2 -0.5
+280 axis 0 -0.36
+280 axis 1 -0.44
+281 axis 1 -0.43
+281 axis 3 -0.87
+282 axis 0 -0.35
+282 axis 1 -0.41
+283 axis 0 -0.34
+283 axis 1 -0.39
+284 axis 0 -0.33
+284 axis 1 -0.37
+285 axis 0 -0.31
+285 axis 1 -0.35
+285 axis 2 -0.49
+286 axis 0 -0.3
+286 axis 1 -0.33
+287 axis 0 -0.29
+287 axis 1 -0.3
+288 axis 0 -0.27
+288 axis 1 -0.28
+289 axis 0 -0.26
+289 axis 1 -0.25
+290 axis 0 -0.37
+290 axis 1 -0.47
+290 axis 2 -0.84
+290 axis 3 -0.55
+291 axis 1 -0.46
+292 axis 0 -0.36
+292 axis 3 -0.54
+293 axis 0 -0.34
+294 axis 0 -0.32
+294 axis 1 -0.45
+295 axis 0 -0.3
+296 axis 0 -0.27
+296 axis 1 -0.44
+296 axis 2 -0.85
+296 axis 3 -0.53
+297 axis 0 -0.23
+297 axis 1 -0.43
+298 axis 0 -0.19
+298 axis 1 -0.42
+299 axis 0 -0.15
+299 axis 1 -0.41
+299 axis 3 -0.52
+300 axis 0 -0.1
+300 axis 1 -0.4
+300 axis 2 -0.86
+301 axis 0 -0.05
+301 axis 1 -0.39
+301 axis 3 -0.51
+302 axis 0 0.0
+302 axis 1 -0.38
+303 axis 0 0.05
+303 axis 1 -0.37
+303 axis 3 -0.5
+304 axis 0 0.11
+304 axis 1 -0.36
+304 axis 2 -0.87
+305 axis 0 0.16
+305 axis 1 -0.35
+305 axis 3 -0.49
+306 axis 0 0.6
+306 axis 1 0.12
+307 axis 0 0.65
+307 axis 2 -0.88
+307 axis 3 -0.48
+308 axis 0 0.68
+308 axis 1 0.13
+309 axis 0 -0.01
+309 axis 1 -0.49
+309 axis 2 -0.93
+309 axis 3 0.36
+310 axis 0 0.01
+311 axis 0 0.04
+311 axis 3 0.37
+312 axis 0 0.07
+312 axis 1 -0.5
+313 axis 0 0.1
+313 axis 3 0.38
+314 axis 0 0.13
+314 axis 1 -0.51
+314 axis 2 -0.92
+314 axis 3 0.39
+315 axis 0 0.17
+316 axis 0 0.61
+316 axis 1 -0.08
+316 axis 2 -0.99
+316 axis 3 -0.14
+317 axis 0 0.64
+317 axis 1 -0.09
+317 axis 3 -0.13
+318 axis 0 0.66
+319 axis 0 0.68
+319 axis 1 -0.1
+319 axis 3 -0.12
+320 axis 0 -0.06
+320 axis 1 -0.38
+320 axis 3 -0.11
+321 axis 0 -0.05
+321 axis 1 -0.37
+322 axis 0 -0.03
+322 axis 3 -0.1
+323 axis 0 -0.01
+323 axis 2 -1.0
+324 axis 0 0.02
+324 axis 3 -0.09
+325 axis 0 0.04
+325 axis 3 -0.08
+326 axis 0 0.07
+326 axis 3 -0.07
+327 axis 0 0.1
+328 axis 0 0.13
+328 axis 3 -0.06
+329 axis 0 -0.45
+329 axis 1 -0.4
+329 axis 2 0.98
+329 axis 3 0.22
+330 axis 2 0.97
+331 axis 3 0.23
+335 axis 3 0.24
+339 axis 3 0.25
+342 axis 3 0.26
+345 axis 2 0.96
+346 axis 3 0.27
+350 axis 3 0.28
+354 axis 3 0.29
+357 axis 2 0.0
+357 axis 3 0.0
+366 axis 1 -0.39
+372 axis 1 -0.4
+374 axis 1 -0.39
+377 axis 1 -0.4
+378 axis 1 -0.39
+380 axis 1 -0.4
+382 axis 1 -0.39
+386 axis 1 -0.4
+388 axis 1 -0.39
+391 axis 1 -0.4
+392 axis 1 -0.39
+394 axis 1 -0.4
+395 axis 1 -0.39
+396 axis 1 -0.4
+397 axis 1 -0.39
+400 axis 1 -0.4
+402 axis 1 -0.39
+406 axis 1 -0.4
+407 axis 0 0.0
+407 axis 1 0.0
+413 capture pick
+413 press 2
+414 release 2
+415 expect picks == 1
+415 expect phase == playing
+425 press Escape
+426 release Escape
+427 expect phase == paused
+427 capture paused
+431 press Down
+432 release Down
+435 press Down
+436 release Down
+439 press Enter
+440 release Enter
+441 expect phase == settings
+445 press Left
+446 release Left
+447 expect volume == 7
+451 press Down
+452 release Down
+455 press Enter
+456 release Enter
+457 expect shake == false
+461 press Down
+462 release Down
+465 press Enter
+466 release Enter
+467 expect reduced_motion == true
+471 press Down
+472 release Down
+475 press Enter
+476 release Enter
+477 expect colour_safe == true
+477 capture settings
+481 press Escape
+482 release Escape
+483 expect phase == paused
+487 press Escape
+488 release Escape
+489 expect phase == playing
+489 axis 0 -0.45
+489 axis 1 -0.4
+490 axis 0 0.11
+490 axis 1 0.18
+554 axis 2 0.98
+554 axis 3 0.22
+565 axis 1 0.17
+616 axis 2 -0.34
+616 axis 3 0.94
+634 axis 2 -0.89
+634 axis 3 -0.46
+667 axis 2 -0.98
+667 axis 3 -0.2
+689 axis 0 0.0
+689 axis 1 0.0
+689 axis 2 0.0
+689 axis 3 0.0
+689 capture colour_safe
+693 press Escape
+694 release Escape
+697 press Down
+698 release Down
+701 press Enter
+702 release Enter
+703 expect restarts == 1
+703 expect seed == 1
+703 expect wave == 1
+703 expect picks == 0
+703 expect frames <= 3
+723 end

@@ -1,0 +1,823 @@
+#!/usr/bin/env python3
+"""GBA kit entry point for ./gametime (contract v1, docs/KIT-CONTRACT.md).
+
+Butano (C++) built by `build.sh` in the pinned devkitARM Docker image; games tested headless on
+two libretro cores (mGBA, gpSP) through `harness/run.sh` (adapted from the Genesis harness). Only `setup`
+downloads or installs anything, and only into .cache/kits/gba/.
+Exit codes: 0 ok, 1 failed, 2 usage, 3 unsupported, 4 missing dependency.
+"""
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tarfile
+import urllib.request
+import zlib
+
+KIT = os.path.dirname(os.path.realpath(__file__))
+ROOT = os.path.dirname(os.path.dirname(KIT))
+CACHE = os.path.join(ROOT, ".cache", "kits", "gba")
+SCRATCH = os.path.join(ROOT, ".cache", "scratch")
+OK, FAILED, USAGE, UNSUPPORTED, MISSING = 0, 1, 2, 3, 4
+TARGETS = ["gba"]
+RECIPES = {"shmup": "starters/shmup"}
+SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")
+BUTANO_SHA256 = "497fb45fb64117be5a9f96d078dea57a3f782c59df0d9e000d2f63eccf8a44c8"   # GitHub tag tarball
+VENV_PINS = ["cmake==4.5.1", "ninja==1.13.2"]
+HOST_TIMEOUT = 300   # seconds per replay run
+STARTER_IGNORE = shutil.ignore_patterns("build", "graphics", "audio", "rom.elf", "rom.gba", "dist",
+                                        "preview", "__pycache__")
+
+
+def die(code, msg):
+    print("gba kit: %s" % msg, file=sys.stderr)
+    sys.exit(code)
+
+
+def rel(path):
+    path = os.path.abspath(path)
+    r = os.path.relpath(path, ROOT)
+    return path if r == ".." or r.startswith(".." + os.sep) else r
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).astimezone().isoformat(timespec="seconds")
+
+
+def run(argv, log=None, env=None, timeout=None):
+    """Run argv from the repo root; combined output to `log` when given. Returns rc (124 on timeout)."""
+    sys.stdout.flush()
+    e = dict(os.environ, **(env or {}))
+    try:
+        if log:
+            os.makedirs(os.path.dirname(log), exist_ok=True)
+            with open(log, "w") as fh:
+                return subprocess.run(argv, cwd=ROOT, stdout=fh, stderr=subprocess.STDOUT,
+                                      stdin=subprocess.DEVNULL, env=e, timeout=timeout).returncode
+        return subprocess.run(argv, cwd=ROOT, stdin=subprocess.DEVNULL, env=e, timeout=timeout).returncode
+    except subprocess.TimeoutExpired:
+        if log:
+            with open(log, "a") as fh:
+                fh.write("\nkit: timed out after %ss\n" % timeout)
+        return 124
+
+
+def capture(argv):
+    try:
+        p = subprocess.run(argv, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        return p.returncode, (p.stdout + p.stderr).strip()
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return None, str(e)
+
+
+def tail(path, n=5):
+    try:
+        with open(path, errors="replace") as f:
+            return [l.rstrip("\n") for l in f.readlines()[-n:]]
+    except OSError:
+        return []
+
+
+def write_json(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(data, f, indent=2)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+# ------------------------------------------------------------------ pinned facts (read from the scripts)
+
+def script_value(rel_path, pattern):
+    with open(os.path.join(KIT, rel_path)) as f:
+        m = re.search(pattern, f.read(), re.M)
+    return m.group(1) if m else None
+
+
+def image_ref():
+    return script_value("build.sh", r'^IMAGE="([^"]+)"')
+
+
+def butano_ver():
+    return script_value("build.sh", r"^BUTANO_VER=(\S+)")
+
+
+def mgba_pin():
+    return script_value("harness/build_core.sh", r"^VER=(\S+)"), script_value("harness/build_core.sh", r"^SHA=([0-9a-f]{64})")
+
+
+def gpsp_pin():
+    return (script_value("harness/build_gpsp.sh", r"^PIN=([0-9a-f]{40})"),
+            script_value("harness/build_gpsp.sh", r"^SHA=([0-9a-f]{64})"))
+
+
+CORES = ("mgba", "gpsp")
+
+
+def core_paths(core):
+    """(.so, stamp) for a core at its pin."""
+    if core == "mgba":
+        ver, sha = mgba_pin()
+        d = os.path.join(CACHE, "build-mgba")
+        return os.path.join(d, "mgba_libretro.so"), os.path.join(d, ".built-%s-%s" % (ver, sha))
+    pin, sha = gpsp_pin()
+    d = os.path.join(CACHE, "gpsp-%s" % pin)
+    return os.path.join(d, "gpsp_libretro.so"), os.path.join(d, ".built-%s" % sha)
+
+
+def butano_dir():
+    return os.path.join(CACHE, "butano-%s" % butano_ver())
+
+
+def core_so():
+    return os.path.join(CACHE, "build-mgba", "mgba_libretro.so")
+
+
+def tools_doc():
+    ver, _ = mgba_pin()
+    return {"devkitarm-image": image_ref(), "butano": butano_ver(), "mgba-libretro": ver,
+            "gpsp-libretro": gpsp_pin()[0], "cmake/ninja (core build)": " ".join(VENV_PINS)}
+
+
+def kit_rev():
+    paths = ["platforms/gba/starters", "platforms/gba/build.sh"]
+    rc, out = capture(["git", "-C", ROOT, "log", "-1", "--format=%H", "--"] + paths)
+    rev = out if rc == 0 and out else "unknown"
+    rc, st = capture(["git", "-C", ROOT, "status", "--porcelain", "--"] + paths)
+    return rev, (bool(st) if rc == 0 else None)
+
+
+def source_state():
+    rc, rev = capture(["git", "-C", ROOT, "rev-parse", "HEAD"])
+    rc2, st = capture(["git", "-C", ROOT, "status", "--porcelain", "--untracked-files=no"])
+    rc3, kit = capture(["git", "-C", ROOT, "status", "--porcelain", "--", "platforms/gba"])
+    kit_new = [l for l in kit.splitlines() if l.startswith("??") and not l.endswith("status.json")]
+    dirty = (bool(st) or bool(kit_new)) if rc2 == 0 and rc3 == 0 else None
+    return {"rev": rev if rc == 0 else "unknown", "dirty": dirty}
+
+
+# ------------------------------------------------------------------ doctor
+
+def doctor_data():
+    tools, missing = [], []
+
+    def add(name, ok, version="", detail="", required=True):
+        tools.append({"name": name, "ok": bool(ok), "version": version, "detail": detail, "required": required})
+        if required and not ok:
+            missing.append(name)
+
+    rc, out = capture(["docker", "--version"])
+    add("docker", rc == 0, out.replace("Docker version ", "") if rc == 0 else "",
+        "" if rc == 0 else "Docker is a host prerequisite (not installed by setup)")
+    ref = image_ref()
+    if rc == 0:
+        irc, _ = capture(["docker", "image", "inspect", "--format", "{{.Id}}", ref])
+        add("devkitarm-image", irc == 0, "@" + ref.split("@")[-1][:19], "pinned by digest in build.sh" if irc == 0 else "not pulled")
+    else:
+        add("devkitarm-image", False, "", "needs docker")
+    bd = butano_dir()
+    stamp = os.path.join(bd, ".verified-" + BUTANO_SHA256[:16])
+    add("butano", os.path.isfile(os.path.join(bd, "butano", "butano.mak")) and os.path.isfile(stamp),
+        butano_ver(), rel(bd) if os.path.isdir(bd) else "not downloaded")
+    for tool in ("gcc", "python3", "git"):
+        trc, out = capture([tool, "--version"])
+        add(tool, trc == 0, out.splitlines()[0] if trc == 0 and out else "", "" if trc == 0 else "not on PATH")
+    for core in CORES:
+        so, stamp = core_paths(core)
+        built = os.path.isfile(so) and os.path.isfile(stamp)
+        add("core-" + core, built, mgba_pin()[0] if core == "mgba" else gpsp_pin()[0][:12],
+            rel(so) if built else "not built at the pinned source")
+    host = os.path.join(CACHE, "harness", "host")
+    add("harness-host", True, "", "compiled" if os.path.isfile(host) else "compiled on first run (gcc, offline)",
+        required=False)
+    vpy = os.path.join(CACHE, "venv", "bin", "cmake")
+    add("cmake (core build only)", os.path.isfile(vpy), VENV_PINS[0], "kit venv; needed only to rebuild the core",
+        required=False)
+    return {"kit": "gba", "ok": not missing, "tools": tools, "missing": missing}
+
+
+def cmd_doctor(a):
+    d = doctor_data()
+    if a.json:
+        print(json.dumps(d, indent=2))
+    else:
+        for t in d["tools"]:
+            print("%-4s %-24s %-28s %s" % ("ok" if t["ok"] else "--", t["name"], str(t["version"])[:28], t["detail"]))
+        if d["missing"]:
+            print("missing: %s -> ./gametime setup --kit gba" % ", ".join(d["missing"]))
+    return OK if d["ok"] else MISSING
+
+
+def preflight(need_core=True):
+    d = doctor_data()
+    need = {"docker", "devkitarm-image", "butano", "python3"}
+    if need_core:
+        need |= {"core-mgba", "core-gpsp", "gcc"}
+    miss = [m for m in d["missing"] if m in need]
+    if miss:
+        die(MISSING, "missing %s; run ./gametime setup --kit gba" % ", ".join(miss))
+
+
+# ------------------------------------------------------------------ setup
+
+def fetch(url, dest, want_sha):
+    if os.path.isfile(dest) and sha256(dest) == want_sha:
+        return True
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    print("downloading %s" % url)
+    tmp = dest + ".part"
+    try:
+        with urllib.request.urlopen(url, timeout=120) as r, open(tmp, "wb") as f:
+            shutil.copyfileobj(r, f)
+    except OSError as e:
+        print("FAIL download: %s" % e)
+        return False
+    got = sha256(tmp)
+    if got != want_sha:
+        os.remove(tmp)
+        print("FAIL checksum for %s: got %s want %s" % (url, got, want_sha))
+        return False
+    os.replace(tmp, dest)
+    return True
+
+
+def setup_butano():
+    bd = butano_dir()
+    stamp = os.path.join(bd, ".verified-" + BUTANO_SHA256[:16])
+    if os.path.isfile(stamp) and os.path.isfile(os.path.join(bd, "butano", "butano.mak")):
+        print("ok   butano %s present (%s)" % (butano_ver(), rel(bd)))
+        return True
+    tgz = os.path.join(CACHE, "dl", "butano-%s.tar.gz" % butano_ver())
+    if not fetch("https://github.com/GValiente/butano/archive/refs/tags/%s.tar.gz" % butano_ver(), tgz, BUTANO_SHA256):
+        return False
+    tmp = os.path.join(CACHE, ".extract-butano")
+    shutil.rmtree(tmp, ignore_errors=True)
+    os.makedirs(tmp)
+    with tarfile.open(tgz) as t:
+        t.extractall(tmp, filter="data")
+    src = os.path.join(tmp, "butano-%s" % butano_ver())
+    if not os.path.isfile(os.path.join(src, "butano", "butano.mak")):
+        print("FAIL butano tarball layout unexpected")
+        return False
+    shutil.rmtree(bd, ignore_errors=True)
+    os.replace(src, bd)
+    shutil.rmtree(tmp, ignore_errors=True)
+    open(stamp, "w").close()
+    print("ok   butano %s extracted and verified (sha256 %s)" % (butano_ver(), BUTANO_SHA256[:16]))
+    return True
+
+
+def setup_venv():
+    venv = os.path.join(CACHE, "venv")
+    py = os.path.join(venv, "bin", "python")
+    want = {p.split("==")[0]: p.split("==")[1] for p in VENV_PINS}
+    have = {}
+    if os.path.isfile(py):
+        rc, out = capture([py, "-I", "-c", "import importlib.metadata as m;print(m.version('cmake'),m.version('ninja'))"])
+        if rc == 0 and len(out.split()) == 2:
+            have = dict(zip(("cmake", "ninja"), out.split()))
+    if have == want:
+        print("ok   kit venv (%s)" % ", ".join(VENV_PINS))
+        return True
+    if shutil.which("uv"):
+        if not os.path.isfile(py) and run(["uv", "venv", "-q", venv]) != 0:
+            return False
+        return run(["uv", "pip", "install", "-q", "--python", py] + VENV_PINS) == 0
+    if not os.path.isfile(py) and run([sys.executable, "-m", "venv", venv]) != 0:
+        return False
+    return run([py, "-m", "pip", "install", "-q"] + VENV_PINS) == 0
+
+
+def cmd_setup(a):
+    if capture(["docker", "--version"])[0] != 0:
+        die(MISSING, "Docker is required and is a host prerequisite; this kit does not install it")
+    ref = image_ref()
+    if capture(["docker", "image", "inspect", ref])[0] != 0:
+        print("pulling %s" % ref)
+        if run(["docker", "pull", ref]) != 0:
+            die(FAILED, "docker pull failed")
+    else:
+        print("ok   devkitARM image present (%s)" % ref.split("@")[-1][:19])
+    if not setup_butano():
+        die(FAILED, "butano download/verify failed")
+    if not setup_venv():
+        die(FAILED, "kit venv (cmake/ninja) install failed")
+    log = os.path.join(CACHE, "logs", "build_core.log")
+    rc = run([os.path.join(KIT, "harness", "build_core.sh")], log=log)
+    if rc != 0:
+        die(FAILED if rc != MISSING else MISSING, "mGBA core build failed: %s" % " | ".join(tail(log, 3)))
+    ver, _ = mgba_pin()
+    print("ok   mGBA %s libretro core (%s)" % (ver, rel(core_so())))
+    log = os.path.join(CACHE, "logs", "build_gpsp.log")
+    if run([os.path.join(KIT, "harness", "build_gpsp.sh")], log=log) != 0:
+        die(FAILED, "gpSP core build failed: %s" % " | ".join(tail(log, 3)))
+    print("ok   gpSP %s libretro core (%s)" % (gpsp_pin()[0][:12], rel(core_paths("gpsp")[0])))
+    d = doctor_data()
+    if d["missing"]:
+        die(FAILED, "still missing after setup: %s" % ", ".join(d["missing"]))
+    print("ok   doctor clean. Verify end to end with: ./gametime selftest --kit gba")
+    return OK
+
+
+# ------------------------------------------------------------------ new
+
+def rom_title(slug):
+    return re.sub(r"[^A-Z0-9 ]", "", slug.upper().replace("-", " "))[:12].strip() or "GAMETIME"
+
+
+def rom_code(slug):
+    letters = re.sub(r"[^A-Z0-9]", "", slug.upper()) + "XX"
+    return "B" + letters[:2] + "E"
+
+
+def write_game_json(dest, slug, target, recipe):
+    rev, dirty = kit_rev()
+    data = {"contract": 1, "slug": slug, "kit": "gba", "target": target, "recipe": recipe,
+            "created": datetime.date.today().isoformat(),
+            "starter": {"kit": "gba", "path": RECIPES[recipe], "version": rev, "dirty": dirty,
+                        "update": "diff platforms/gba/%s against this game and port changes by hand; "
+                                  "the kit never rewrites an existing game" % RECIPES[recipe]}}
+    write_json(os.path.join(dest, "game.json"), data)
+
+
+def cmd_new(a):
+    if a.target not in TARGETS:
+        die(USAGE, "unknown target %r (targets: %s)" % (a.target, ", ".join(TARGETS)))
+    if a.recipe not in RECIPES:
+        die(USAGE, "unknown recipe %r (recipes: %s)" % (a.recipe, ", ".join(RECIPES)))
+    if not SLUG_RE.match(a.slug):
+        die(USAGE, "bad slug %r" % a.slug)
+    dest = os.path.abspath(a.dest)
+    if os.path.lexists(dest):
+        die(USAGE, "refusing to overwrite existing %s" % dest)
+    src = os.path.join(KIT, RECIPES[a.recipe])
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    shutil.copytree(src, dest, ignore=STARTER_IGNORE)
+    title, code = rom_title(a.slug), rom_code(a.slug)
+    with open(os.path.join(dest, "game.mk"), "w") as f:
+        f.write("# Written by `kit new`; ROM header fields (gbafix). Title: max 12 chars A-Z 0-9 space. Code: 4 chars.\n"
+                "ROMTITLE        :=  %s\nROMCODE         :=  %s\n" % (title, code))
+    screen_title = a.slug.upper().replace("-", " ")[:26]
+    with open(os.path.join(dest, "include", "game_title.h"), "w") as f:
+        f.write("// Written by `kit new` from the game's slug; edit freely.\n#ifndef GAME_TITLE_H\n"
+                "#define GAME_TITLE_H\n\nnamespace game_title\n{\n    constexpr const char* text = \"%s\";\n}\n\n"
+                "#endif\n" % screen_title)
+    pm = os.path.join(dest, "PLAY-ME.md")
+    if os.path.isfile(pm):
+        txt = open(pm).read().replace("{{SLUG}}", a.slug).replace("{{TITLE}}", screen_title)
+        open(pm, "w").write(txt)
+    write_game_json(dest, a.slug, a.target, a.recipe)
+    print("artifact will be: %s/build/%s.gba (release: dist/%s.gba)" % (rel(dest), a.slug, a.slug))
+    return OK
+
+
+# ------------------------------------------------------------------ build / play / preview
+
+def game_dir(path):
+    g = os.path.abspath(path)
+    if not os.path.isfile(os.path.join(g, "Makefile")) or not os.path.isfile(os.path.join(g, "game.mk")):
+        die(USAGE, "%s is not a GBA kit game (needs Makefile and game.mk)" % g)
+    return g
+
+
+def game_slug(g):
+    try:
+        slug = json.load(open(os.path.join(g, "game.json"))).get("slug")
+        if isinstance(slug, str) and SLUG_RE.match(slug):
+            return slug
+    except (OSError, ValueError):
+        pass
+    name = os.path.basename(g).lower()
+    return name if SLUG_RE.match(name) else "game"
+
+
+def check_target(t):
+    if t and t not in TARGETS:
+        die(USAGE, "unknown target %r (targets: %s)" % (t, ", ".join(TARGETS)))
+
+
+def do_build(g, log=None):
+    """build.sh, then copy rom.gba to build/<slug>.gba. Returns (ok, artifact path)."""
+    rc = run([os.path.join(KIT, "build.sh"), g], log=log)
+    if rc == MISSING:
+        die(MISSING, "toolchain missing; run ./gametime setup --kit gba")
+    rom = os.path.join(g, "rom.gba")
+    if rc != 0 or not os.path.isfile(rom):
+        return False, None
+    art = os.path.join(g, "build", game_slug(g) + ".gba")
+    os.makedirs(os.path.dirname(art), exist_ok=True)
+    shutil.copyfile(rom, art + ".tmp")
+    os.replace(art + ".tmp", art)
+    return True, art
+
+
+def cmd_build(a):
+    check_target(a.target)
+    g = game_dir(a.game)
+    preflight(need_core=False)
+    ok, art = do_build(g)
+    if not ok:
+        return FAILED
+    print("artifact: %s  sha256 %s  (%d bytes)" % (rel(art), sha256(art), os.path.getsize(art)))
+    return OK
+
+
+def cmd_play(a):
+    check_target(a.target)
+    g = game_dir(a.game)
+    slug = game_slug(g)
+    roms = [p for p in (os.path.join(g, "dist", slug + ".gba"), os.path.join(g, "build", slug + ".gba"))
+            if os.path.isfile(p)]
+    if not roms:
+        print("No ROM yet. Build first: ./gametime build \"%s\"" % rel(g))
+        return FAILED
+    print("ROM: %s" % rel(roms[0]))
+    print("Play it in any GBA emulator (no BIOS file needed):")
+    print("  mGBA:      mgba-qt \"%s\"" % roms[0])
+    print("  RetroArch: load the mGBA core, then Load Content -> the .gba")
+    print("  Hardware:  copy the .gba to a flash cart (untested by this kit)")
+    print("Controls: d-pad move, A fire (hold), B barrel roll, START start/restart. More: %s"
+          % rel(os.path.join(g, "PLAY-ME.md")))
+    print("(This host is headless; the kit never launches an emulator window.)")
+    return OK
+
+
+def run_replay(rom, script, out, fields, core="mgba"):
+    log = out + ".log"
+    rc = run([os.path.join(KIT, "harness", "run.sh"), rom, script, out, "--fields", fields],
+             log=log, timeout=HOST_TIMEOUT, env={"CORE": core})
+    if rc == MISSING:
+        die(MISSING, "%s core missing; run ./gametime setup --kit gba" % core)
+    return rc
+
+
+def cmd_preview(a):
+    check_target(a.target)
+    g = game_dir(a.game)
+    preflight()
+    script = os.path.join(g, "tests", "preview.txt")
+    if not os.path.isfile(script):
+        die(USAGE, "%s has no tests/preview.txt capture script" % rel(g))
+    ok, art = do_build(g, log=os.path.join(SCRATCH, "runs", "gba", game_slug(g) + "-preview", "build.log"))
+    if not ok:
+        return FAILED
+    out = os.path.join(SCRATCH, "runs", "gba", game_slug(g) + "-preview", "capture")
+    shutil.rmtree(out, ignore_errors=True)
+    rc = run_replay(art, script, out, os.path.join(g, "tests", "dbgfields.txt"))
+    shots = sorted(f for f in os.listdir(out) if f.endswith(".png")) if os.path.isdir(out) else []
+    if rc != 0 or not shots:
+        print("preview capture failed (rc %d): %s" % (rc, " | ".join(tail(os.path.join(out, "log.txt"), 3))))
+        return FAILED
+    dst = os.path.join(g, "preview")
+    os.makedirs(dst, exist_ok=True)
+    for f in shots:
+        shutil.copyfile(os.path.join(out, f), os.path.join(dst, f))
+        print("preview: %s" % rel(os.path.join(dst, f)))
+    return OK
+
+
+# ------------------------------------------------------------------ test / release
+
+AUDIO_RE = re.compile(r"audio: (\d+) full seconds, (\d+) silent \(peak<=2\), overall rms=([\d.]+) peak=(\d+) clipped=(\d+)")
+
+
+def png_distinct_bytes(path):
+    """Distinct pixel-byte values in an 8-bit PNG (stdlib only); <= 2 means a blank frame."""
+    with open(path, "rb") as f:
+        data = f.read()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        return 0
+    pos, idat, h = 8, b"", 0
+    while pos < len(data):
+        ln, typ = struct.unpack(">I4s", data[pos:pos + 8])
+        body = data[pos + 8:pos + 8 + ln]
+        if typ == b"IHDR":
+            h = struct.unpack(">II", body[:8])[1]
+        elif typ == b"IDAT":
+            idat += body
+        pos += 12 + ln
+    raw = zlib.decompress(idat)
+    stride = len(raw) // h if h else 0
+    seen = set()
+    for y in range(h):
+        seen.update(raw[y * stride + 1:(y + 1) * stride])
+        if len(seen) > 8:
+            break
+    return len(seen)
+
+
+def replays_of(g):
+    d = os.path.join(g, "tests", "replays")
+    return sorted(os.path.join(d, f) for f in os.listdir(d) if f.endswith(".txt")) if os.path.isdir(d) else []
+
+
+def run_gate(g, art, out):
+    """Every tests/replays/*.txt on both cores (mGBA, gpSP). Returns (scenarios, captures, audio, audio_ok)."""
+    fields = os.path.join(g, "tests", "dbgfields.txt")
+    scen, caps, audio, audio_ok = [], [], [], True
+    reps = replays_of(g)
+    if not reps:
+        scen.append({"name": "replays", "ok": False, "detail": "no tests/replays/*.txt"})
+    for core, script in [(c, r) for c in CORES for r in reps]:
+        name = core + "/" + os.path.splitext(os.path.basename(script))[0]
+        d = os.path.join(out, "replays", name)
+        shutil.rmtree(d, ignore_errors=True)
+        rc = run_replay(art, script, d, fields, core)
+        log = os.path.join(d, "log.txt")
+        txt = open(log, errors="replace").read() if os.path.isfile(log) else ""
+        fails = re.findall(r"^FAIL.*$", txt, re.M)
+        oks = len(re.findall(r"^ok   (?:expect|until)", txt, re.M))
+        m = re.search(r"frames run: (\d+)", txt)
+        res = re.search(r"result: (\w+)", txt)
+        ok = rc == 0 and bool(res) and res.group(1) == "PASS" and not fails
+        shots = sorted(f for f in os.listdir(d) if f.endswith(".png")) if os.path.isdir(d) else []
+        caps += [rel(os.path.join(d, f)) for f in shots]
+        am = AUDIO_RE.search(txt)
+        if am:
+            secs, silent, rms, peak, clipped = am.groups()
+            audio.append("%s: %s s, %s silent, rms %s, peak %s, clipped %s" % (name, secs, silent, rms, peak, clipped))
+            if int(clipped) > 0 or (int(secs) > 0 and int(silent) >= int(secs)):
+                audio_ok = False
+        else:
+            audio_ok = False
+        scen.append({"name": name, "ok": ok,
+                     "detail": "%s frames, %d checks ok, %d failed%s" % (
+                         m.group(1) if m else "?", oks, len(fails), ("; first: " + fails[0]) if fails else
+                         ("" if ok else "; rc %d: %s" % (rc, " | ".join(tail(d + ".log", 2))))),
+                     "last_good_frame": rel(os.path.join(d, shots[-1])) if shots else None,
+                     "log": rel(log)})
+    return scen, caps, audio, audio_ok
+
+
+def result_doc(g, scenarios, captures, audio, art, commands, blockers, recipe=None):
+    gj = {}
+    try:
+        gj = json.load(open(os.path.join(g, "game.json")))
+    except (OSError, ValueError):
+        pass
+    return {
+        "contract": 1, "kit": "gba", "target": "gba", "recipe": gj.get("recipe", recipe),
+        "game": rel(g), "paths": "relative to the repo root (absolute when outside it)",
+        "source": source_state(),
+        "tools": tools_doc(),
+        "commands": commands,
+        "artifact": ({"path": rel(art), "sha256": sha256(art), "bytes": os.path.getsize(art)}
+                     if art and os.path.isfile(art) else None),
+        "launch": "Open %s in a GBA emulator (mGBA, RetroArch + mGBA core); no BIOS file needed; see %s"
+                  % (rel(art) if art else "the ROM", rel(os.path.join(g, "PLAY-ME.md"))),
+        "scenarios": scenarios,
+        "scope": "Real ROM built with Butano in the pinned devkitARM image, header validated, booted headless "
+                 "on two independent libretro cores (mGBA with its HLE BIOS, gpSP with its open-source "
+                 "BIOS; no BIOS file) with scripted GBA pad input; checks read the game's debug block in "
+                 "IWRAM (read-only). Not tested: real hardware, the official BIOS.",
+        "captures": captures,
+        "audio": {"checked": bool(audio), "detail": "; ".join(audio) if audio else "no audio summary in logs"},
+        "blockers": blockers,
+        "timestamp": now(),
+    }
+
+
+def run_test(g, out):
+    os.makedirs(out, exist_ok=True)
+    build_log = os.path.join(out, "build.log")
+    ok, art = do_build(g, log=build_log)
+    commands = [[rel(os.path.join(KIT, "build.sh")), rel(g)]]
+    if not ok:
+        scen = [{"name": "build", "ok": False, "detail": " | ".join(tail(build_log, 3))}]
+        return False, result_doc(g, scen, [], [], None, commands, ["build failed"])
+    romchk = [l for l in tail(build_log, 40) if l.startswith("check_rom:")]
+    scen = [{"name": "build", "ok": True, "detail": "%s sha256 %s" % (rel(art), sha256(art))},
+            {"name": "check_rom", "ok": bool(romchk) and romchk[-1].startswith("check_rom: PASS"),
+             "detail": "entry branch, logo, 0x96, complement, title/code vs game.mk"}]
+    commands.append([rel(os.path.join(KIT, "harness", "run.sh")), rel(art), "<tests/replays/*.txt>",
+                     rel(os.path.join(out, "replays", "<name>"))])
+    s2, caps, audio, audio_ok = run_gate(g, art, out)
+    scen += s2
+    nonblank = [c for c in caps if png_distinct_bytes(os.path.join(ROOT, c) if not os.path.isabs(c) else c) > 2]
+    scen.append({"name": "captures not blank", "ok": bool(caps) and len(nonblank) == len(caps),
+                 "detail": "%d/%d frames have content" % (len(nonblank), len(caps))})
+    scen.append({"name": "audio", "ok": audio_ok, "detail": "every replay has sound and 0 clipped samples"
+                 if audio_ok else "silent run or clipping: " + "; ".join(audio)})
+    allok = all(s["ok"] for s in scen)
+    return allok, result_doc(g, scen, caps, audio, art, commands, [])
+
+
+def cmd_test(a):
+    check_target(a.target)
+    g = game_dir(a.game)
+    preflight()
+    out = os.path.abspath(a.out or os.path.join(SCRATCH, "runs", "gba", game_slug(g)))
+    ok, doc = run_test(g, out)
+    write_json(os.path.join(out, "result.json"), doc)
+    for s in doc["scenarios"]:
+        print("%-4s %-24s %s" % ("ok" if s["ok"] else "FAIL", s["name"], s["detail"]))
+    print("result: %s  (%s)" % ("PASS" if ok else "FAIL", rel(os.path.join(out, "result.json"))))
+    return OK if ok else FAILED
+
+
+def cmd_release(a):
+    check_target(a.target)
+    g = game_dir(a.game)
+    preflight()
+    slug = game_slug(g)
+    dest = os.path.join(g, "dist", slug + ".gba")
+    out = os.path.join(SCRATCH, "runs", "gba", slug + "-release")
+    ok, doc = run_test(g, out)
+    write_json(os.path.join(out, "result.json"), doc)
+    if not ok:
+        for s in doc["scenarios"]:
+            if not s["ok"]:
+                print("FAIL %s: %s" % (s["name"], s["detail"]))
+        die(FAILED, "gate failed; %s left unchanged (%s)" % (rel(dest), rel(os.path.join(out, "result.json"))))
+    art = os.path.join(g, "build", slug + ".gba")
+    new = sha256(art)
+    if os.path.isfile(dest) and sha256(dest) == new:
+        print("release unchanged: %s sha256 %s" % (rel(dest), new))
+        return OK
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    shutil.copyfile(art, dest + ".tmp")
+    os.replace(dest + ".tmp", dest)
+    print("released %s sha256 %s (gate PASS on mGBA and gpSP)" % (rel(dest), new))
+    return OK
+
+
+# ------------------------------------------------------------------ selftest
+
+def cmd_selftest(a):
+    scratch = os.path.abspath(a.scratch or os.path.join(SCRATCH, "gba-selftest"))
+    marker = os.path.join(scratch, ".gba-selftest")
+    if os.path.isdir(scratch) and os.listdir(scratch) and not os.path.isfile(marker):
+        die(USAGE, "scratch %s exists and is not a previous selftest dir; pick an empty one" % scratch)
+    preflight()
+    shutil.rmtree(scratch, ignore_errors=True)
+    os.makedirs(scratch)
+    open(marker, "w").close()
+    me = os.path.realpath(__file__)
+    scen, commands, caps, audio = [], [], [], []
+
+    def step(name, ok, detail=""):
+        scen.append({"name": name, "ok": bool(ok), "detail": detail})
+        print("%-4s %-34s %s" % ("ok" if ok else "FAIL", name, detail))
+        return ok
+
+    def cmdline(argv):
+        commands.append([rel(x) if os.path.isabs(x) else x for x in argv])
+
+    # 1. fresh game from the shmup starter, in a path with a space
+    game = os.path.join(scratch, "with space", "gt-shmup")
+    argv = [me, "new", game, "--slug", "gt-shmup", "--target", "gba", "--recipe", "shmup"]
+    cmdline(argv)
+    rc = run(argv, log=os.path.join(scratch, "new.log"))
+    gj = {}
+    try:
+        gj = json.load(open(os.path.join(game, "game.json")))
+    except (OSError, ValueError):
+        pass
+    if not step("new (path with a space)", rc == 0 and gj.get("kit") == "gba", "game.json %s" % ("written" if gj else "missing")):
+        return finish_selftest(scen, commands, caps, audio, None, game)
+    rc = run(argv, log=os.path.join(scratch, "new-again.log"))
+    step("new refuses overwrite", rc == USAGE, "exit %d (want %d)" % (rc, USAGE))
+
+    # 2. build + header validation
+    ok, art = do_build(game, log=os.path.join(scratch, "build.log"))
+    romchk = [l for l in tail(os.path.join(scratch, "build.log"), 40) if l.startswith("check_rom:")]
+    step("build + check_rom", ok and romchk and romchk[-1].startswith("check_rom: PASS"),
+         "%s %s" % (rel(art) if ok else "no ROM", sha256(art)[:16] if ok else ""))
+    if not ok:
+        return finish_selftest(scen, commands, caps, audio, None, game)
+    first = sha256(art)
+
+    # 3. clean rebuild from a copy without any build output or generated assets: identical bytes
+    copy = os.path.join(scratch, "rebuild", "gt-shmup")
+    shutil.copytree(game, copy, ignore=STARTER_IGNORE)
+    ok2, art2 = do_build(copy, log=os.path.join(scratch, "rebuild.log"))
+    same = ok2 and sha256(art2) == first
+    step("clean rebuild identical", same, "sha256 %s" % ("match " + first[:16] if same else "MISMATCH or build failed"))
+
+    # 4. asset edit -> regeneration: change one palette colour in assets/sprites.txt, rebuild incrementally
+    edit = os.path.join(scratch, "asset-edit", "gt-shmup")
+    shutil.copytree(game, edit)
+    sp = os.path.join(edit, "assets", "sprites.txt")
+    txt = open(sp).read()
+    txt2 = txt.replace("\nb 48 120 224\n", "\nb 224 64 64\n", 1)
+    open(sp, "w").write(txt2)
+    before = sha256(os.path.join(edit, "graphics", "ship.bmp"))
+    ok3, art3 = do_build(edit, log=os.path.join(scratch, "asset-edit.log"))
+    changed = ok3 and txt2 != txt and sha256(os.path.join(edit, "graphics", "ship.bmp")) != before and sha256(art3) != first
+    step("asset edit regenerates", changed, "ship.bmp and ROM changed after editing assets/sprites.txt"
+         if changed else "edit did not propagate")
+
+    # 5. the real test path: build, replays on mGBA, result.json
+    run_out = os.path.join(scratch, "run")
+    argv = [me, "test", game, "--target", "gba", "--out", run_out]
+    cmdline(argv)
+    rc = run(argv, log=os.path.join(scratch, "test.log"))
+    res = {}
+    try:
+        res = json.load(open(os.path.join(run_out, "result.json")))
+    except (OSError, ValueError):
+        pass
+    sub = res.get("scenarios", [])
+    step("test (5 replays x 2 cores)", rc == 0 and sub and all(s["ok"] for s in sub),
+         "%d/%d scenarios" % (sum(1 for s in sub if s["ok"]), len(sub)))
+    for s in sub:
+        if s["name"].split("/")[0] in CORES or s["name"] in ("captures not blank", "audio", "check_rom"):
+            step("  " + s["name"], s["ok"], s["detail"])
+    caps = res.get("captures", [])
+    if res.get("audio", {}).get("checked"):
+        audio.append(res["audio"]["detail"])
+
+    # 6. negatives: a wrong expect fails the harness; the same replay in a game fails `kit test`
+    bad = os.path.join(KIT, "selftest", "must_fail.txt")
+    neg_run = os.path.join(scratch, "negative", "run")
+    rc = run([os.path.join(KIT, "harness", "run.sh"), art, bad, neg_run, "--fields",
+              os.path.join(game, "tests", "dbgfields.txt")], log=os.path.join(scratch, "negative", "run.log"))
+    step("failing expect -> harness nonzero", rc != 0, "exit %d" % rc)
+    neg = os.path.join(scratch, "negative", "gt-shmup-neg")
+    shutil.copytree(game, neg, ignore=STARTER_IGNORE)
+    shutil.copyfile(bad, os.path.join(neg, "tests", "replays", "zz_must_fail.txt"))
+    rc = run([me, "test", neg, "--target", "gba", "--out", os.path.join(scratch, "negative", "test-run")],
+             log=os.path.join(scratch, "negative", "test.log"))
+    step("failing replay -> kit test exits 1", rc == FAILED, "exit %d" % rc)
+    nogame = os.path.join(scratch, "negative", "not-a-game")
+    os.makedirs(nogame)
+    rc = run([me, "build", nogame, "--target", "gba"], log=os.path.join(scratch, "negative", "bad-dir.log"))
+    step("bad game dir -> exit 2", rc == USAGE, "exit %d" % rc)
+    rc = run([me, "new", os.path.join(scratch, "negative", "x"), "--slug", "x-y", "--target", "dmg",
+              "--recipe", "shmup"], log=os.path.join(scratch, "negative", "bad-target.log"))
+    step("unknown target -> exit 2", rc == USAGE, "exit %d" % rc)
+
+    return finish_selftest(scen, commands, caps, audio, art, game)
+
+
+def finish_selftest(scen, commands, caps, audio, art, game):
+    top = [s for s in scen if not s["name"].startswith("  ")]
+    ok = bool(top) and all(s["ok"] for s in scen)
+    doc = result_doc(game, scen, caps, audio, art, commands,
+                     [] if ok else ["selftest failed: " + ", ".join(s["name"].strip() for s in scen if not s["ok"])],
+                     recipe="shmup")
+    doc["scope"] = ("Fresh game from starters/shmup in scratch (path with a space), built with Butano in the pinned "
+                    "devkitARM image, header validated, clean rebuild compared byte-for-byte, an asset-source edit "
+                    "regenerated, five replays (move/shoot, wave clear, hit + recovery, barrel-roll dodge, game "
+                    "over + restart) on mGBA (HLE BIOS) and gpSP (open-source BIOS), captures non-blank, audio "
+                    "non-silent without clipping, negative replay and usage checks. Not tested: real hardware, "
+                    "the official BIOS.")
+    doc["targets"] = {"gba": {"ok": ok, "scenarios": "%d/%d" % (sum(s["ok"] for s in scen), len(scen)),
+                              "cores": list(CORES)}}
+    write_json(os.path.join(KIT, "status.json"), doc)
+    print("selftest: %s (status: %s)" % ("PASS" if ok else "FAIL", rel(os.path.join(KIT, "status.json"))))
+    return OK if ok else FAILED
+
+
+# ------------------------------------------------------------------ main
+
+def main():
+    p = argparse.ArgumentParser(prog="platforms/gba/kit", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", metavar="COMMAND")
+    sub.required = True
+    sp = sub.add_parser("doctor", help="report tools; never installs")
+    sp.add_argument("--json", action="store_true")
+    sp.set_defaults(func=cmd_doctor)
+    sub.add_parser("setup", help="pull devkitARM image, fetch Butano, build the mGBA and gpSP cores").set_defaults(func=cmd_setup)
+    sp = sub.add_parser("new", help="new game from a starter")
+    sp.add_argument("dest")
+    sp.add_argument("--slug", required=True)
+    sp.add_argument("--target", default="gba")
+    sp.add_argument("--recipe", default="shmup")
+    sp.set_defaults(func=cmd_new)
+    for name, func in (("build", cmd_build), ("play", cmd_play), ("preview", cmd_preview),
+                       ("release", cmd_release), ("test", cmd_test)):
+        sp = sub.add_parser(name)
+        sp.add_argument("game")
+        sp.add_argument("--target")
+        if name == "test":
+            sp.add_argument("--out")
+        sp.set_defaults(func=func)
+    sp = sub.add_parser("selftest", help="fresh game in scratch: build, rebuild, replays, negative tests")
+    sp.add_argument("--scratch")
+    sp.set_defaults(func=cmd_selftest)
+    try:
+        a = p.parse_args()
+    except SystemExit as e:
+        return USAGE if e.code not in (0, None) else OK
+    return a.func(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

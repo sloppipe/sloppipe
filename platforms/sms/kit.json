@@ -1,0 +1,12 @@
+{
+  "contract": 1,
+  "kit": "sms",
+  "title": "Sega Master System / Game Gear (GBDK-2020, Z80)",
+  "targets": [{"id": "sms", "title": "Sega Master System, NTSC, 256x192, 2 palettes of 16 from 64 colours, .sms", "artifact": "rom"},
+              {"id": "gg", "title": "Sega Game Gear, 160x144 window, 12-bit (4096-colour) palette, .gg", "artifact": "rom"}],
+  "recipes": ["action-puzzle"],
+  "default_target": "sms",
+  "default_recipe": "action-puzzle",
+  "capabilities": ["setup", "doctor", "new", "build", "play", "test", "preview", "release", "selftest"],
+  "play_note": "Open dist/<slug>.sms or dist/<slug>.gg (after release; build/out/ after build) in any SMS/GG emulator (Genesis Plus GX, Gearsystem, Emulicious, RetroArch). No BIOS needed."
+}

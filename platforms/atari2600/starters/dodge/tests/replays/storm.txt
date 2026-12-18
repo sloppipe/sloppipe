@@ -1,0 +1,21 @@
+# Storm 3 (fastest hail): survive to level 4, where the hail falls three in a row (NUSIZ1 copies).
+# The dodge command steers the joystick from read-only RAM, so it plays like a careful human.
+until state == 0 600
+wait 20
+press SELECT
+wait 4
+press SELECT
+wait 4
+expect storm == 3
+press FIRE
+until state == 1 60
+expect hp == 3
+dodge level >= 4 3600
+expect level == 4
+dodge cluster == 6 900
+wait 8
+expect state == 1
+shot3x three_in_a_row
+dodge dodged >= 40 2400
+peek
+expect hp >= 1

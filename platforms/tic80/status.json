@@ -1,0 +1,217 @@
+{
+ "contract": 1,
+ "kit": "tic80",
+ "target": "tic80",
+ "recipe": "score-chase",
+ "game": ".cache/scratch/tic80-selftest/my games/skimmer",
+ "paths": "relative to the repo root (scratch lives in the ignored .cache/)",
+ "source": {
+  "rev": "993fc2231871",
+  "dirty": false
+ },
+ "tools": {
+  "tic80": "1.4.1 (b3dbd597eecf) + 1 kit patch(es)",
+  "pillow": "13.0.0",
+  "numpy": "2.5.5",
+  "cmake": "4.5.1",
+  "ninja": "1.13.2"
+ },
+ "commands": [
+  [
+   "platforms/tic80/kit",
+   "selftest"
+  ]
+ ],
+ "artifact": {
+  "path": ".cache/scratch/tic80-selftest/my games/skimmer/build/skimmer.tic",
+  "sha256": "d9e9c8a5c49b243152a0238fbadefa3e038a50425439a63b0e9f7ba910a51af7",
+  "bytes": 14359,
+  "chunks": [
+   "PALETTE:0:48",
+   "WAVES:0:52",
+   "TILES:0:310",
+   "SFX:0:1051",
+   "PATTERNS:0:861",
+   "TRACKS:0:50",
+   "CODE:0:11959"
+  ]
+ },
+ "launch": "Open the .tic in TIC-80 1.4 (tic80 --skip <cart>) or RetroArch's TIC-80 core; arrows move, Z start/dash/retry.",
+ "scenarios": [
+  {
+   "name": "doctor",
+   "ok": true,
+   "detail": "exit 0, missing []"
+  },
+  {
+   "name": "setup-idempotent",
+   "ok": true,
+   "detail": "second setup: exit 0, 2/2 components reused (venv, TIC-80 core + tools), no downloads"
+  },
+  {
+   "name": "refuse-bad-slug",
+   "ok": true,
+   "detail": "exit 2 (want 2)"
+  },
+  {
+   "name": "refuse-dotdot",
+   "ok": true,
+   "detail": "exit 2 (want 2)"
+  },
+  {
+   "name": "new",
+   "ok": true,
+   "detail": "exit 0, game.json ok, path has a space: True"
+  },
+  {
+   "name": "refuse-overwrite",
+   "ok": true,
+   "detail": "exit 2 (want 2)"
+  },
+  {
+   "name": "refuse-bad-metadata",
+   "ok": true,
+   "detail": "build with kit=genesis in game.json: exit 2 (want 2)"
+  },
+  {
+   "name": "missing-dependency",
+   "ok": true,
+   "detail": "build exit 4, doctor exit 4 with an empty tool cache (want 4)"
+  },
+  {
+   "name": "build",
+   "ok": true,
+   "detail": "exit 0, .cache/scratch/tic80-selftest/my games/skimmer/build/skimmer.tic 14359 bytes sha256 d9e9c8a5c49b243152a0238fbadefa3e038a50425439a63b0e9f7ba910a51af7; chunks ['PALETTE:0:48', 'WAVES:0:52', 'TILES:0:310', 'SFX:0:1051', 'PATTERNS:0:861', 'TRACKS:0:50', 'CODE:0:11959']; tic-chunks ok; tic-code ok; tic-sections ok"
+  },
+  {
+   "name": "play-instructions",
+   "ok": true,
+   "detail": "exit 0; prints the cart path and controls"
+  },
+  {
+   "name": "test",
+   "ok": true,
+   "detail": "exit 0, 7/7 scenarios (play, survive, visual, determinism, audio)"
+  },
+  {
+   "name": "failing-replay-exits-nonzero",
+   "ok": true,
+   "detail": "exit 1 (want 1), failing scenarios ['zz_fail', 'zz_fail.visual']"
+  },
+  {
+   "name": "debug-layout-drift-refused",
+   "ok": true,
+   "detail": "tests/dbgfields.txt says tleft is 1 byte, cart.lua DBGF says 2: build exit 1 (want 1), names debug-fields-sync"
+  },
+  {
+   "name": "clean-rebuild-identical",
+   "ok": true,
+   "detail": "rebuilt from a clean copy in a different path (no spaces): identical sha256 d9e9c8a5c49b243152a0238fbadefa3e038a50425439a63b0e9f7ba910a51af7"
+  },
+  {
+   "name": "source-edit-rebuild-replay",
+   "ok": true,
+   "detail": "ROUND_SECONDS=45 -> ROUND_SECONDS=30 in cart.lua; new .tic sha256 c14f45f5479b71d4ad2239834cbab0d1c9d2060cc85ee154a5cac3e2f1b0ddda; `kit test` exit 0: the running cart reported round_len 30 and a 1800-frame timer, and the round was over within 1800 frames of idling (no input, so no gold time bonus); capture .cache/scratch/tic80-selftest/source-edit/skimmer/build/test/tic80/edit_check/edited_round@3x.png"
+  },
+  {
+   "name": "release",
+   "ok": true,
+   "detail": "exit 0; dist/skimmer.tic == the tested build"
+  }
+ ],
+ "scope": "Fresh project from the starter, packed by TIC-80's prj2cart into a .tic, chunk-checked and round-tripped, booted headless in the TIC-80 libretro core (pinned source build, fixed 1/60 s clock) with scripted gamepad input, read-only debug-block observation, screenshots, audio peaks/clipping, and a run-twice determinism digest. One runtime: TIC-80 has no second independent implementation. Not covered: the desktop (sokol) player and web player, real keyboards, the in-console editors.",
+ "captures": [
+  ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/play/title@3x.png",
+  ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/play/play_start@3x.png",
+  ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/play/chain@3x.png",
+  ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/play/gold@3x.png",
+  ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/play/hit@3x.png",
+  ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/play/game_over.gif",
+  ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/play/game_over@3x.png",
+  ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/play/retry@3x.png",
+  ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/play/audio.wav",
+  ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/survive/tier2@3x.png",
+  ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/survive/tier4@3x.png",
+  ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/survive/time_up@3x.png"
+ ],
+ "audio": {
+  "checked": true,
+  "detail": "peaks and clipping per replay run; sound effects asserted by id (see the test result)"
+ },
+ "blockers": [],
+ "targets": {
+  "tic80": {
+   "ok": true,
+   "scenarios": "7/7",
+   "artifact": {
+    "path": ".cache/scratch/tic80-selftest/my games/skimmer/build/skimmer.tic",
+    "sha256": "d9e9c8a5c49b243152a0238fbadefa3e038a50425439a63b0e9f7ba910a51af7",
+    "bytes": 14359,
+    "chunks": [
+     "PALETTE:0:48",
+     "WAVES:0:52",
+     "TILES:0:310",
+     "SFX:0:1051",
+     "PATTERNS:0:861",
+     "TRACKS:0:50",
+     "CODE:0:11959"
+    ]
+   },
+   "result": ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/result.json",
+   "captures": [
+    ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/play/title@3x.png",
+    ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/play/play_start@3x.png",
+    ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/play/chain@3x.png",
+    ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/play/gold@3x.png",
+    ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/play/hit@3x.png",
+    ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/play/game_over.gif",
+    ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/play/game_over@3x.png",
+    ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/play/retry@3x.png",
+    ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/play/audio.wav",
+    ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/survive/tier2@3x.png",
+    ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/survive/tier4@3x.png",
+    ".cache/scratch/tic80-selftest/my games/skimmer/build/test/tic80/survive/time_up@3x.png"
+   ],
+   "scenario_results": [
+    {
+     "name": "cart",
+     "ok": true,
+     "detail": "source-lua: header says `-- script: lua`; source-code-size: 11958 of 65536 bytes (one code bank); source-section-rows: PALETTE 1, PATTERNS 5, SFX 11, TILES 9, TRACKS 1, WAVES 4; debug-fields-sync: 28 fields in the same order and sizes; tic-chunks: 7 chunks (PALETTE:0:48, WAVES:0:52, TILES:0:310, SFX"
+    },
+    {
+     "name": "play",
+     "ok": true,
+     "detail": "31 expects, 1341 frames on TIC-80 1.4.0 ()"
+    },
+    {
+     "name": "play.visual",
+     "ok": true,
+     "detail": "7 captures at 240x136, blank: none"
+    },
+    {
+     "name": "survive",
+     "ok": true,
+     "detail": "10 expects, 3472 frames on TIC-80 1.4.0 ()"
+    },
+    {
+     "name": "survive.visual",
+     "ok": true,
+     "detail": "3 captures at 240x136, blank: none"
+    },
+    {
+     "name": "determinism",
+     "ok": true,
+     "detail": "play replay run twice: digest eabebf633bb18361 vs eabebf633bb18361 over 1341 frames (picture + audio + debug block per frame)"
+    },
+    {
+     "name": "audio",
+     "ok": true,
+     "detail": "output per run (peak 0..32767 / samples at full scale): play 12700/0, survive 15001/0; sound effects asserted by id in the replays (last_sfx)"
+    }
+   ]
+  }
+ },
+ "seconds": 17.2,
+ "ok": true,
+ "timestamp": "2026-12-18T03:39:27+00:00"
+}

@@ -1,0 +1,72 @@
+{
+	"_note": "Enemy kinds. behaviour is one of chaser, charger, shooter, splitter, weaver, boss; the keys each needs are listed in scripts/game_data.gd. score is before the multiplier.",
+	"mite": {
+		"behaviour": "chaser",
+		"name": "Spore mite",
+		"hp": 1,
+		"radius": 9,
+		"speed": 2.1,
+		"score": 10
+	},
+	"wisp": {
+		"behaviour": "weaver",
+		"name": "Pollen wisp",
+		"hp": 1,
+		"radius": 8,
+		"speed": 2.8,
+		"score": 15,
+		"weave_deg": 55,
+		"weave_frames": 70
+	},
+	"beetle": {
+		"behaviour": "charger",
+		"name": "Ram beetle",
+		"hp": 5,
+		"radius": 14,
+		"speed": 0.9,
+		"score": 40,
+		"charge_speed": 8.5,
+		"windup_frames": 26,
+		"charge_frames": 32,
+		"charge_range": 260,
+		"recover_frames": 40
+	},
+	"spitter": {
+		"behaviour": "shooter",
+		"name": "Spitter bulb",
+		"hp": 4,
+		"radius": 12,
+		"speed": 1.1,
+		"score": 30,
+		"keep_distance": 230,
+		"fire_every": 60,
+		"shot_speed": 3.4,
+		"shot_radius": 6
+	},
+	"puff": {
+		"behaviour": "splitter",
+		"name": "Puffball",
+		"hp": 7,
+		"radius": 17,
+		"speed": 1.0,
+		"score": 35,
+		"split_into": "mite",
+		"split_count": 3
+	},
+	"bloom": {
+		"behaviour": "boss",
+		"name": "Mother Bloom",
+		"hp": 450,
+		"radius": 46,
+		"speed": 0.45,
+		"score": 2000,
+		"volley_every": 56,
+		"volley_count": 14,
+		"shot_speed": 2.8,
+		"shot_radius": 7,
+		"summon": "mite",
+		"summon_every": 220,
+		"summon_count": 4,
+		"enrage_pct": 50
+	}
+}

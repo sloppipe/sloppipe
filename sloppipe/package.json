@@ -1,0 +1,67 @@
+{
+	"name": "sloppipe",
+	"packageManager": "bun@1.4.5",
+	"engines": {
+		"node": ">=26.0.0",
+		"bun": ">=1.4.3"
+	},
+	"private": true,
+	"type": "module",
+	"imports": {
+		"#/*": "./src/*"
+	},
+	"scripts": {
+		"dev": "vite dev --host 127.0.0.1 --port 3000",
+		"generate-routes": "tsr generate",
+		"build": "vite build",
+		"start": "node scripts/start.mjs",
+		"db:generate": "drizzle-kit generate",
+		"db:migrate": "drizzle-kit migrate",
+		"lint": "biome check .",
+		"typecheck": "tsc --noEmit",
+		"test": "vitest run",
+		"test:db": "bun scripts/test-db.ts",
+		"screenshots": "node scripts/screenshots.mjs"
+	},
+	"dependencies": {
+		"@better-auth/core": "1.7.30",
+		"@formless63/file-delivery": "0.1.0",
+		"@formless63/json-redact": "0.1.0",
+		"@formless63/viewer-core": "0.1.0",
+		"@formless63/viewer-markdown": "0.2.0",
+		"@formless63/viewer-media": "0.2.0",
+		"@formless63/viewer-model": "0.1.0",
+		"@formless63/viewer-pdf": "0.1.0",
+		"@t3-oss/env-core": "0.13.11",
+		"@tailwindcss/vite": "4.3.5",
+		"@tanstack/react-router": "1.171.0",
+		"@tanstack/react-start": "1.170.1",
+		"better-auth": "1.7.30",
+		"clsx": "2.1.1",
+		"diff": "9.0.0",
+		"drizzle-orm": "0.45.4",
+		"file-type": "22.4.0",
+		"nitro": "3.0.260610-beta",
+		"pg": "8.23.1",
+		"react": "19.3.1",
+		"react-dom": "19.3.1",
+		"sonner": "2.0.8",
+		"tailwind-merge": "3.7.3",
+		"tailwindcss": "4.3.5",
+		"zod": "4.6.7"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.10",
+		"@tanstack/router-cli": "1.168.2",
+		"@types/node": "26.6.11",
+		"@types/pg": "8.23.1",
+		"@types/react": "19.3.3",
+		"@types/react-dom": "19.3.0",
+		"@vitejs/plugin-react": "6.3.1",
+		"dotenv": "18.0.10",
+		"drizzle-kit": "0.31.11",
+		"typescript": "6.0.3",
+		"vite": "8.4.1",
+		"vitest": "5.1.2"
+	}
+}

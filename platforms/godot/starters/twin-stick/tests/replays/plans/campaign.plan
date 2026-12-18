@@ -1,0 +1,41 @@
+# Winning run from seed 1: the whole campaign with a pad (left stick moves, right stick aims and
+# fires, grafts picked with 1/2/3), Mother Bloom reached on wave 10 and beaten, the results.
+# `kit record` turns this into ../campaign.replay (fixed input timeline + the same checks).
+20 capture title
+30 expect phase == title
++0 expect next_seed == 1
+40 tap Enter
+sync phase == playing within 30
++0 expect mode == campaign
++0 expect seed == 1
++0 expect wave == 1
+auto for 150 within 200
++0 capture wave1
+auto pick within 3000
++0 expect state == pick
++0 expect wave == 1
++6 capture pick
+auto wave 2 within 600
++0 expect picks == 1
+auto wave 6 within 9000
++0 expect picks == 5
+auto for 420 within 500
++0 capture wave6
+auto boss within 9000
++0 expect wave == 10
++0 expect picks == 9
+auto for 300 within 400
++0 capture boss
+auto win within 12000
++0 expect won == true
++0 expect boss_down == true
++0 expect wave == 10
++0 expect new_best == true
++0 expect best_mult >= 4
++0 expect kills >= 200
++10 capture results
++40 tap Down
++4 tap Enter
+sync phase == title within 30
++0 expect next_seed == 2
+20 end

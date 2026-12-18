@@ -1,0 +1,125 @@
+{
+  "contract": 1,
+  "kit": "genesis",
+  "target": "md",
+  "recipe": "blank",
+  "game": ".cache/scratch/genesis-selftest/with space/gt-selftest",
+  "paths": "relative to the repo root (absolute when outside it)",
+  "source": {
+    "rev": "961049e7e9c5d7bd0fc5a2720edce8a34a7b2c74",
+    "dirty": false
+  },
+  "tools": {
+    "sgdk-image": "registry.gitlab.com/doragasu/docker-sgdk@sha256:327ab838fbdf6bc741c6a7a11ee3c937cf1aaf1dc07a475995e89b741b6a830d",
+    "genesis-plus-gx": "51348f65738b0c75f4b8b4488fbc67645e3769af",
+    "picodrive": "dbdec263599e9aed2a845899ee7e2c32ee74ef0c"
+  },
+  "commands": [
+    [
+      "platforms/genesis/kit",
+      "new",
+      ".cache/scratch/genesis-selftest/with space/gt-selftest",
+      "--slug",
+      "gt-selftest",
+      "--target",
+      "md",
+      "--recipe",
+      "blank"
+    ],
+    [
+      "platforms/genesis/kit",
+      "test",
+      ".cache/scratch/genesis-selftest/with space/gt-selftest",
+      "--target",
+      "md",
+      "--out",
+      ".cache/scratch/genesis-selftest/run"
+    ]
+  ],
+  "artifact": {
+    "path": ".cache/scratch/genesis-selftest/with space/gt-selftest/out/rom.bin",
+    "sha256": "29b4acf447930eedce10f82be0279ba6f419a7319bcf44926c92aabcc2e1a972",
+    "bytes": 131072
+  },
+  "launch": "Open .cache/scratch/genesis-selftest/with space/gt-selftest/out/rom.bin in a Genesis emulator (Genesis Plus GX, BlastEm); see .cache/scratch/genesis-selftest/with space/gt-selftest/PLAY-ME.md",
+  "scenarios": [
+    {
+      "name": "harness-selftest/gpgx",
+      "ok": true,
+      "detail": "hello ROM smoke replay, pad mapping and debug block"
+    },
+    {
+      "name": "harness-selftest/picodrive",
+      "ok": true,
+      "detail": "hello ROM smoke replay, pad mapping and debug block"
+    },
+    {
+      "name": "new (path with a space)",
+      "ok": true,
+      "detail": "game.json written"
+    },
+    {
+      "name": "new refuses overwrite",
+      "ok": true,
+      "detail": "exit 2 (want 2)"
+    },
+    {
+      "name": "build + check_rom",
+      "ok": true,
+      "detail": "out/rom.bin 29b4acf447930eed"
+    },
+    {
+      "name": "clean rebuild identical",
+      "ok": true,
+      "detail": "sha256 match"
+    },
+    {
+      "name": "test (gate --both, smoke replay)",
+      "ok": true,
+      "detail": "4/4 scenarios"
+    },
+    {
+      "name": "captures not blank",
+      "ok": true,
+      "detail": "4/4 frames have content"
+    },
+    {
+      "name": "audio not silent",
+      "ok": true,
+      "detail": "2/2 runs have non-silent seconds"
+    },
+    {
+      "name": "failing expect -> harness nonzero",
+      "ok": true,
+      "detail": "exit 2"
+    },
+    {
+      "name": "failing replay -> kit test exits 1",
+      "ok": true,
+      "detail": "exit 1"
+    }
+  ],
+  "scope": "Fresh game from template/ (recipe blank) in scratch, built in the pinned SGDK image, clean rebuild compared byte-for-byte, gate on Genesis Plus GX + PicoDrive with the smoke replay (title, input lock, presses, return), negative replay and gate checks. Not tested: real hardware, other emulators, genre recipes (the kit has only the blank template).",
+  "captures": [
+    ".cache/scratch/genesis-selftest/run/gate/gpgx/smoke/play.png",
+    ".cache/scratch/genesis-selftest/run/gate/gpgx/smoke/title.png",
+    ".cache/scratch/genesis-selftest/run/gate/picodrive/smoke/play.png",
+    ".cache/scratch/genesis-selftest/run/gate/picodrive/smoke/title.png"
+  ],
+  "audio": {
+    "checked": true,
+    "detail": "gpgx/smoke: 3 s, 0 silent, rms 2692.5, peak 11597; picodrive/smoke: 3 s, 0 silent, rms 2412.3, peak 9903"
+  },
+  "blockers": [],
+  "timestamp": "2026-12-18T03:09:44-05:00",
+  "targets": {
+    "md": {
+      "ok": true,
+      "scenarios": "11/11",
+      "cores": [
+        "gpgx",
+        "picodrive"
+      ]
+    }
+  }
+}

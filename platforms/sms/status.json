@@ -1,0 +1,540 @@
+{
+ "contract": 1,
+ "kit": "sms",
+ "target": "sms",
+ "recipe": "action-puzzle",
+ "game": ".cache/scratch/sms-selftest/my games/lamplot",
+ "paths": "relative to the repo root (scratch lives in the ignored .cache/)",
+ "source": {
+  "rev": "da86b6a78e48",
+  "dirty": false
+ },
+ "tools": {
+  "gbdk-2020": "4.6.0",
+  "gpgx-libretro": "51348f65738b",
+  "gearsystem-libretro": "7babc530c30b",
+  "pillow": "13.0.0",
+  "numpy": "2.5.5"
+ },
+ "commands": [
+  [
+   "platforms/sms/kit",
+   "selftest"
+  ]
+ ],
+ "artifact": {
+  "path": ".cache/scratch/sms-selftest/my games/lamplot/build/out/lamplot.sms",
+  "sha256": "a2cba5bd54dc9a8165b8a6f22ad0b9e0ec5d5cdfc8688b48ebd583e0c6098932",
+  "bytes": 32768,
+  "region": "SMS export",
+  "checksum": "0xDFA4",
+  "size_code": "0xC"
+ },
+ "launch": "Open the .sms or .gg in any Master System / Game Gear emulator (Genesis Plus GX, Gearsystem, Emulicious); D-pad move and push, button 1 start/retry, button 2 restart the level.",
+ "scenarios": [
+  {
+   "name": "doctor",
+   "ok": true,
+   "detail": "exit 0, missing []"
+  },
+  {
+   "name": "setup-idempotent",
+   "ok": true,
+   "detail": "second setup: exit 0, 4/4 components reused (GBDK-2020, venv, Genesis Plus GX, Gearsystem), no downloads, no core rebuilds"
+  },
+  {
+   "name": "refuse-bad-slug",
+   "ok": true,
+   "detail": "exit 2 (want 2)"
+  },
+  {
+   "name": "refuse-dotdot",
+   "ok": true,
+   "detail": "exit 2 (want 2)"
+  },
+  {
+   "name": "refuse-unknown-target",
+   "ok": true,
+   "detail": "new --target nes: exit 2 (want 2)"
+  },
+  {
+   "name": "new",
+   "ok": true,
+   "detail": "exit 0, game.json ok, path has a space: True"
+  },
+  {
+   "name": "refuse-overwrite",
+   "ok": true,
+   "detail": "exit 2 (want 2)"
+  },
+  {
+   "name": "refuse-bad-metadata",
+   "ok": true,
+   "detail": "build with kit=gameboy in game.json: exit 2 (want 2)"
+  },
+  {
+   "name": "missing-dependency",
+   "ok": true,
+   "detail": "build exit 4, doctor exit 4 with an empty tool cache (want 4)"
+  },
+  {
+   "name": "build-sms",
+   "ok": true,
+   "detail": "exit 0, .cache/scratch/sms-selftest/my games/lamplot/build/out/lamplot.sms 32768 bytes sha256 a2cba5bd54dc9a8165b8a6f22ad0b9e0ec5d5cdfc8688b48ebd583e0c6098932; TMR SEGA header: region SMS export, size code 0xC, checksum 0xDFA4"
+  },
+  {
+   "name": "build-gg",
+   "ok": true,
+   "detail": "exit 0, .cache/scratch/sms-selftest/my games/lamplot/build/out/lamplot.gg 32768 bytes sha256 0d8a87c5e151688e5638ab124e3a097453e1e8194238111a1379531444478a94; TMR SEGA header: region GG export, size code 0xC, checksum 0x50E6"
+  },
+  {
+   "name": "test-sms",
+   "ok": true,
+   "detail": "16/16 scenarios: header, budget, 3 replays x 2 cores, visual and audio gates"
+  },
+  {
+   "name": "test-gg",
+   "ok": true,
+   "detail": "16/16 scenarios: header, budget, 3 replays x 2 cores, visual and audio gates"
+  },
+  {
+   "name": "test-exit",
+   "ok": true,
+   "detail": "`kit test --target all` exit 0"
+  },
+  {
+   "name": "failing-replay-exits-nonzero",
+   "ok": true,
+   "detail": "exit 1 (want 1), failing scenarios ['sms:zz_fail.gpgx', 'sms:zz_fail.gearsystem', 'gg:zz_fail.gpgx', 'gg:zz_fail.gearsystem']"
+  },
+  {
+   "name": "budget-violation-refused",
+   "ok": true,
+   "detail": "two background colours made identical on the Master System: build exit 1 (want 1), names the colliding entries"
+  },
+  {
+   "name": "unsolvable-level-refused",
+   "ok": true,
+   "detail": "level 1 with the lantern walled off: build exit 1 (want 1), solver says no solution"
+  },
+  {
+   "name": "clean-rebuild-identical",
+   "ok": true,
+   "detail": "rebuilt from scratch in a different path: sms identical sha256 a2cba5bd54dc9a8165b8a6f22ad0b9e0ec5d5cdfc8688b48ebd583e0c6098932, gg identical sha256 0d8a87c5e151688e5638ab124e3a097453e1e8194238111a1379531444478a94"
+  },
+  {
+   "name": "level-edit-rebuild-replay",
+   "ok": true,
+   "detail": "level 1 hash 0x6AAF -> 0x72F5; `kit test --target all` exit 0; on both targets and both cores the ROM reported the edited hash and the push up that bumped the wall now moved the orb; captures ['.cache/scratch/sms-selftest/level-edit/lamplot/build/test/sms/edit_check.gpgx/edited_level1@3x.png', '.cache/scratch/sms-selftest/level-edit/lamplot/build/test/sms/edit_check.gearsystem/edited_level1@3x.png']"
+  }
+ ],
+ "scope": "Fresh project from the starter, built with GBDK-2020 into a 32 KiB SMS ROM and a 32 KiB GG ROM, header- and budget-checked, replayed headless on Genesis Plus GX and Gearsystem with read-only debug-block observation, sprites per scanline from shadow OAM, screenshots checked for each target's screen size and colour space, PSG peaks and clipping. Not covered: real hardware, PAL, the SMS BIOS boot path, Game Gear LCD ghosting, VDP access timing on real silicon.",
+ "captures": [
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/full.gpgx/level2_one@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/full.gpgx/level3_two@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/full.gpgx/end@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/full.gearsystem/level2_one@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/full.gearsystem/level3_two@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/full.gearsystem/end@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gpgx/title@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gpgx/level1_start@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gpgx/bump@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gpgx/caught@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gpgx/retry@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gpgx/pushed@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gpgx/level1_clear@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gpgx/level1.gif",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gpgx/level1_bonus@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gpgx/level2_start@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gpgx/restarted@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gpgx/audio.wav",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gearsystem/title@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gearsystem/level1_start@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gearsystem/bump@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gearsystem/caught@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gearsystem/retry@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gearsystem/pushed@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gearsystem/level1_clear@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gearsystem/level1.gif",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gearsystem/level1_bonus@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gearsystem/level2_start@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gearsystem/restarted@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gearsystem/audio.wav",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/timeout.gpgx/hurry@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/timeout.gpgx/timeout@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/timeout.gearsystem/hurry@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/timeout.gearsystem/timeout@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/full.gpgx/level2_one@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/full.gpgx/level3_two@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/full.gpgx/end@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/full.gearsystem/level2_one@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/full.gearsystem/level3_two@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/full.gearsystem/end@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gpgx/title@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gpgx/level1_start@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gpgx/bump@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gpgx/caught@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gpgx/retry@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gpgx/pushed@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gpgx/level1_clear@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gpgx/level1.gif",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gpgx/level1_bonus@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gpgx/level2_start@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gpgx/restarted@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gpgx/audio.wav",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gearsystem/title@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gearsystem/level1_start@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gearsystem/bump@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gearsystem/caught@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gearsystem/retry@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gearsystem/pushed@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gearsystem/level1_clear@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gearsystem/level1.gif",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gearsystem/level1_bonus@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gearsystem/level2_start@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gearsystem/restarted@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gearsystem/audio.wav",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/timeout.gpgx/hurry@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/timeout.gpgx/timeout@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/timeout.gearsystem/hurry@3x.png",
+  ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/timeout.gearsystem/timeout@3x.png"
+ ],
+ "audio": {
+  "checked": true,
+  "detail": "PSG peaks and clipping checked per replay run on both cores and targets"
+ },
+ "blockers": [],
+ "targets": {
+  "sms": {
+   "ok": true,
+   "scenarios": "16/16",
+   "artifact": {
+    "path": ".cache/scratch/sms-selftest/my games/lamplot/build/out/lamplot.sms",
+    "sha256": "a2cba5bd54dc9a8165b8a6f22ad0b9e0ec5d5cdfc8688b48ebd583e0c6098932",
+    "bytes": 32768,
+    "region": "SMS export",
+    "checksum": "0xDFA4",
+    "size_code": "0xC"
+   },
+   "result": ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/result.json",
+   "captures": [
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/full.gpgx/level2_one@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/full.gpgx/level3_two@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/full.gpgx/end@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/full.gearsystem/level2_one@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/full.gearsystem/level3_two@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/full.gearsystem/end@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gpgx/title@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gpgx/level1_start@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gpgx/bump@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gpgx/caught@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gpgx/retry@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gpgx/pushed@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gpgx/level1_clear@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gpgx/level1.gif",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gpgx/level1_bonus@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gpgx/level2_start@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gpgx/restarted@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gpgx/audio.wav",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gearsystem/title@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gearsystem/level1_start@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gearsystem/bump@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gearsystem/caught@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gearsystem/retry@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gearsystem/pushed@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gearsystem/level1_clear@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gearsystem/level1.gif",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gearsystem/level1_bonus@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gearsystem/level2_start@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gearsystem/restarted@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/play.gearsystem/audio.wav",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/timeout.gpgx/hurry@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/timeout.gpgx/timeout@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/timeout.gearsystem/hurry@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/sms/timeout.gearsystem/timeout@3x.png"
+   ],
+   "budget": {
+    "rom": {
+     "used": 15619,
+     "size": 32752,
+     "pct": 47.7
+    },
+    "ram": {
+     "used": 500,
+     "size": 7936
+    },
+    "tiles": {
+     "used": 201,
+     "size": 448,
+     "bg": 153,
+     "spr": 48
+    },
+    "palette": {
+     "bg": 16,
+     "spr": 16,
+     "ramps": {
+      "glass": {
+       "steps": 14,
+       "distinct": 3
+      },
+      "flame": {
+       "steps": 14,
+       "distinct": 3
+      }
+     },
+     "gg_only_colours": 0
+    },
+    "sprites_per_line_worst": 8
+   },
+   "scenario_results": [
+    {
+     "name": "rom-header",
+     "ok": true,
+     "detail": "size 32768 bytes; signature 0x7FF0: b'TMR SEGA'; region 0x7FFF high nibble 4 = SMS export (want 4 for sms); size_code 0x7FFF low nibble 0xC = 32768 bytes, file 32768; checksum stored 0xDFA4, computed 0xDFA4; reset_vector 0x0000: f3 ed 56 c3"
+    },
+    {
+     "name": "budget",
+     "ok": true,
+     "detail": "ROM 15619/32752 bytes, RAM 500/7936, tiles 201/448, palette {'bg': 16, 'spr': 16, 'ramps': {'glass': {'steps': 14, 'distinct': 3}, 'flame': {'steps': 14, 'distinct': 3}}, 'gg_only_colours': 0}"
+    },
+    {
+     "name": "full.gpgx",
+     "ok": true,
+     "detail": "16 expects, 1772 frames on Genesis Plus GX v1.7.4"
+    },
+    {
+     "name": "full.gpgx.visual",
+     "ok": true,
+     "detail": "3 captures at 256x192 (wrong size: none), blank: none; most colours off the SMS 6-bit grid in one capture: 0 (want 0); at most 6 sprites on one scanline (limit 8)"
+    },
+    {
+     "name": "full.gearsystem",
+     "ok": true,
+     "detail": "16 expects, 1771 frames on Gearsystem 3.9.27"
+    },
+    {
+     "name": "full.gearsystem.visual",
+     "ok": true,
+     "detail": "3 captures at 256x192 (wrong size: none), blank: none; most colours off the SMS 6-bit grid in one capture: 0 (want 0); at most 6 sprites on one scanline (limit 8)"
+    },
+    {
+     "name": "play.gpgx",
+     "ok": true,
+     "detail": "52 expects, 603 frames on Genesis Plus GX v1.7.4"
+    },
+    {
+     "name": "play.gpgx.visual",
+     "ok": true,
+     "detail": "10 captures at 256x192 (wrong size: none), blank: none; most colours off the SMS 6-bit grid in one capture: 0 (want 0); at most 4 sprites on one scanline (limit 8)"
+    },
+    {
+     "name": "play.gearsystem",
+     "ok": true,
+     "detail": "52 expects, 602 frames on Gearsystem 3.9.27"
+    },
+    {
+     "name": "play.gearsystem.visual",
+     "ok": true,
+     "detail": "10 captures at 256x192 (wrong size: none), blank: none; most colours off the SMS 6-bit grid in one capture: 0 (want 0); at most 4 sprites on one scanline (limit 8)"
+    },
+    {
+     "name": "timeout.gpgx",
+     "ok": true,
+     "detail": "10 expects, 2810 frames on Genesis Plus GX v1.7.4"
+    },
+    {
+     "name": "timeout.gpgx.visual",
+     "ok": true,
+     "detail": "2 captures at 256x192 (wrong size: none), blank: none; most colours off the SMS 6-bit grid in one capture: 0 (want 0); at most 4 sprites on one scanline (limit 8)"
+    },
+    {
+     "name": "timeout.gearsystem",
+     "ok": true,
+     "detail": "10 expects, 2810 frames on Gearsystem 3.9.27"
+    },
+    {
+     "name": "timeout.gearsystem.visual",
+     "ok": true,
+     "detail": "2 captures at 256x192 (wrong size: none), blank: none; most colours off the SMS 6-bit grid in one capture: 0 (want 0); at most 4 sprites on one scanline (limit 8)"
+    },
+    {
+     "name": "captures",
+     "ok": true,
+     "detail": "30 screenshots across the replays (a replay without shots is checked for sprites per scanline only; at least one replay must take screenshots)"
+    },
+    {
+     "name": "audio",
+     "ok": true,
+     "detail": "PSG output per run (peak 0..32767 / samples at full scale): full.gpgx 2239/0, full.gearsystem 6878/0, play.gpgx 2094/0, play.gearsystem 5957/0, timeout.gpgx 2147/0, timeout.gearsystem 8035/0; loudest per core {'gpgx': 2239, 'gearsystem': 80"
+    }
+   ]
+  },
+  "gg": {
+   "ok": true,
+   "scenarios": "16/16",
+   "artifact": {
+    "path": ".cache/scratch/sms-selftest/my games/lamplot/build/out/lamplot.gg",
+    "sha256": "0d8a87c5e151688e5638ab124e3a097453e1e8194238111a1379531444478a94",
+    "bytes": 32768,
+    "region": "GG export",
+    "checksum": "0x50E6",
+    "size_code": "0xC"
+   },
+   "result": ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/result.json",
+   "captures": [
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/full.gpgx/level2_one@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/full.gpgx/level3_two@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/full.gpgx/end@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/full.gearsystem/level2_one@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/full.gearsystem/level3_two@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/full.gearsystem/end@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gpgx/title@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gpgx/level1_start@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gpgx/bump@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gpgx/caught@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gpgx/retry@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gpgx/pushed@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gpgx/level1_clear@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gpgx/level1.gif",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gpgx/level1_bonus@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gpgx/level2_start@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gpgx/restarted@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gpgx/audio.wav",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gearsystem/title@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gearsystem/level1_start@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gearsystem/bump@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gearsystem/caught@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gearsystem/retry@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gearsystem/pushed@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gearsystem/level1_clear@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gearsystem/level1.gif",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gearsystem/level1_bonus@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gearsystem/level2_start@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gearsystem/restarted@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/play.gearsystem/audio.wav",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/timeout.gpgx/hurry@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/timeout.gpgx/timeout@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/timeout.gearsystem/hurry@3x.png",
+    ".cache/scratch/sms-selftest/my games/lamplot/build/test/gg/timeout.gearsystem/timeout@3x.png"
+   ],
+   "budget": {
+    "rom": {
+     "used": 15082,
+     "size": 32752,
+     "pct": 46.0
+    },
+    "ram": {
+     "used": 504,
+     "size": 7936
+    },
+    "tiles": {
+     "used": 201,
+     "size": 448,
+     "bg": 153,
+     "spr": 48
+    },
+    "palette": {
+     "bg": 16,
+     "spr": 16,
+     "ramps": {
+      "glass": {
+       "steps": 14,
+       "distinct": 8
+      },
+      "flame": {
+       "steps": 14,
+       "distinct": 8
+      }
+     },
+     "gg_only_colours": 31
+    },
+    "sprites_per_line_worst": 8
+   },
+   "scenario_results": [
+    {
+     "name": "rom-header",
+     "ok": true,
+     "detail": "size 32768 bytes; signature 0x7FF0: b'TMR SEGA'; region 0x7FFF high nibble 6 = GG export (want 5/6/7 for gg); size_code 0x7FFF low nibble 0xC = 32768 bytes, file 32768; checksum stored 0x50E6, computed 0x50E6; reset_vector 0x0000: f3 ed 56 "
+    },
+    {
+     "name": "budget",
+     "ok": true,
+     "detail": "ROM 15082/32752 bytes, RAM 504/7936, tiles 201/448, palette {'bg': 16, 'spr': 16, 'ramps': {'glass': {'steps': 14, 'distinct': 8}, 'flame': {'steps': 14, 'distinct': 8}}, 'gg_only_colours': 31}"
+    },
+    {
+     "name": "full.gpgx",
+     "ok": true,
+     "detail": "16 expects, 1756 frames on Genesis Plus GX v1.7.4"
+    },
+    {
+     "name": "full.gpgx.visual",
+     "ok": true,
+     "detail": "3 captures at 160x144 (wrong size: none), blank: none; most colours off the SMS 6-bit grid in one capture: 24 (want >= 4: 12-bit GG colour in use); at most 6 sprites on one scanline (limit 8)"
+    },
+    {
+     "name": "full.gearsystem",
+     "ok": true,
+     "detail": "16 expects, 1756 frames on Gearsystem 3.9.27"
+    },
+    {
+     "name": "full.gearsystem.visual",
+     "ok": true,
+     "detail": "3 captures at 160x144 (wrong size: none), blank: none; most colours off the SMS 6-bit grid in one capture: 24 (want >= 4: 12-bit GG colour in use); at most 6 sprites on one scanline (limit 8)"
+    },
+    {
+     "name": "play.gpgx",
+     "ok": true,
+     "detail": "52 expects, 589 frames on Genesis Plus GX v1.7.4"
+    },
+    {
+     "name": "play.gpgx.visual",
+     "ok": true,
+     "detail": "10 captures at 160x144 (wrong size: none), blank: none; most colours off the SMS 6-bit grid in one capture: 23 (want >= 4: 12-bit GG colour in use); at most 4 sprites on one scanline (limit 8)"
+    },
+    {
+     "name": "play.gearsystem",
+     "ok": true,
+     "detail": "52 expects, 589 frames on Gearsystem 3.9.27"
+    },
+    {
+     "name": "play.gearsystem.visual",
+     "ok": true,
+     "detail": "10 captures at 160x144 (wrong size: none), blank: none; most colours off the SMS 6-bit grid in one capture: 23 (want >= 4: 12-bit GG colour in use); at most 4 sprites on one scanline (limit 8)"
+    },
+    {
+     "name": "timeout.gpgx",
+     "ok": true,
+     "detail": "10 expects, 2803 frames on Genesis Plus GX v1.7.4"
+    },
+    {
+     "name": "timeout.gpgx.visual",
+     "ok": true,
+     "detail": "2 captures at 160x144 (wrong size: none), blank: none; most colours off the SMS 6-bit grid in one capture: 23 (want >= 4: 12-bit GG colour in use); at most 4 sprites on one scanline (limit 8)"
+    },
+    {
+     "name": "timeout.gearsystem",
+     "ok": true,
+     "detail": "10 expects, 2803 frames on Gearsystem 3.9.27"
+    },
+    {
+     "name": "timeout.gearsystem.visual",
+     "ok": true,
+     "detail": "2 captures at 160x144 (wrong size: none), blank: none; most colours off the SMS 6-bit grid in one capture: 23 (want >= 4: 12-bit GG colour in use); at most 4 sprites on one scanline (limit 8)"
+    },
+    {
+     "name": "captures",
+     "ok": true,
+     "detail": "30 screenshots across the replays (a replay without shots is checked for sprites per scanline only; at least one replay must take screenshots)"
+    },
+    {
+     "name": "audio",
+     "ok": true,
+     "detail": "PSG output per run (peak 0..32767 / samples at full scale): full.gpgx 2243/0, full.gearsystem 6880/0, play.gpgx 2083/0, play.gearsystem 6106/0, timeout.gpgx 2320/0, timeout.gearsystem 7750/0; loudest per core {'gpgx': 2320, 'gearsystem': 77"
+    }
+   ]
+  }
+ },
+ "seconds": 210.9,
+ "ok": true,
+ "timestamp": "2026-12-18T10:25:42+00:00"
+}
