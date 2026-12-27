@@ -7,7 +7,7 @@ argument-hint: "<platform>"
 
 1. Read `docs/BACKLOG.md` (earlier findings and blockers for this platform), `docs/KIT-CONTRACT.md`
    and two existing kits close to the target.
-2. Ask the owner once, up front (the `kit-core:kickoff` skill when installed): targets, the first
+2. Ask the owner once, up front: targets, the first
    recipe, the headless runtime, disk budget, and any licence, BIOS, account or hardware need. Those
    are never accepted, bought or downloaded on the owner's behalf: a kit that needs one is blocked,
    and the blocker goes into BACKLOG with the exact impediment.
@@ -19,8 +19,8 @@ argument-hint: "<platform>"
    - test = boot the real artifact, drive it with scripted input, assert through read-only state,
      capture frames, write `result.json`; plus a negative test that must fail;
    - a release gate, and a selftest that writes `status.json` with real counts.
-4. Gate: the selftest green twice in a row, the CLI tests, and the protected check of any kit you
-   touched that backs a protected game.
+4. Gate: the selftest green twice in a row, the CLI tests, and the protected check (`AGENTS.md`,
+   "Checkouts") of any kit you touched that backs a protected game.
 5. Docs: platforms table in `AGENTS.md`, `docs/CHOOSING.md`, `docs/CAPABILITIES.md`,
    `docs/BACKLOG.md`, `recipes/README.md`, `examples/README.md`.
 

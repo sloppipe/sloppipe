@@ -51,14 +51,38 @@ hook blocks the agent, its message names the command to use instead.
 | Write `settings.json` or `baseline.json` | Owner-only: suggest a change with `./gametime note`. |
 | Run `./gametime owner ...` | That is your tooling; agents never run it. |
 | `git stash`, `git reset --hard`, `git checkout <branch>`, `git add -A` or `git commit -a` in the main checkout | The main checkout is live (the app serves it): stage explicit paths, and do code work in a worktree. |
+| `git rebase`, `git pull --rebase` or `git commit --amend` in the main checkout | History there only moves forward: merge a work branch with `./gametime land <branch>`, or make a new commit. |
+| Force-push, or delete or move `main` | Never; make a new commit instead. |
+
+The guard reads through `bash -c "..."`, `eval`, `xargs` and here-documents, so wrapping a command
+does not hide it.
 
 The hooks are a guard rail for agents that forget the rules, not a security boundary. They allow the
-action when the guard itself cannot run.
+action when the guard itself cannot run, and say so: Claude Code shows "its guard did NOT run" with
+the reason, and every such case is appended to `.cache/hooks.log` in the checkout. If you see that
+message, `./gametime brief` usually shows the error.
+
+### Which checkout is live
+
+The guard's git rules apply to the checkout the app serves. That is declared, not guessed:
+
+```sh
+git config gametime.live true     # the served checkout (install-committer.sh sets this)
+git config gametime.live false    # an ordinary clone that nothing serves, e.g. a cloud session
+```
+
+Unset counts as live. In a clone declared not live the agent works on its branch directly, with no
+worktree, and its plan changes reach you when that branch is merged to `main`.
 
 ## Rules agents follow
 
-- Code is written in a worktree on a `work/<topic>` branch and merged back; plans are written in the
-  main checkout, because that is what the app shows.
+- Code is written in a worktree on a `work/<topic>` branch and comes back with
+  `./gametime land <branch>`: it refuses a branch that changes `content/`, runs the tests of the
+  games the branch touches with the branch merged, and undoes the merge if one fails. With
+  `--record <milestone> --done` the passing result becomes that milestone's evidence. Plans are
+  written in the main checkout, because that is what the app shows.
+- After a break, `./gametime next <slug>` tells the agent (and you) what the next step is, which
+  skill takes it, and what is waiting on you.
 - No claim that a check passed unless it ran in that session.
 - Original art, music, text and characters only; references on the mood board are never copied.
 

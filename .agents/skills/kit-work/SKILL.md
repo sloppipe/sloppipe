@@ -17,7 +17,8 @@ and `recipes/README.md`. Work in a worktree on `work/kit-<kit>-<topic>`.
   page rather than memory, then `./gametime setup --kit K` twice (the second run must reuse).
 - Gate: `./gametime selftest --kit K` (this kit only; check free memory first; long ones in the
   background) and `python3 -m unittest discover -s tests/cli` when the CLI or a `kit.json` changed.
-  A kit that backs a protected game also needs its protected check to pass unchanged.
+  A kit that backs a protected game also needs the protected check (`AGENTS.md`, "Checkouts").
+  The branch comes back with `./gametime --main land work/kit-<kit>-<topic>`.
 - Docs: the kit README, `docs/CAPABILITIES.md` row, `docs/CHOOSING.md` tables, the platforms table
   in `AGENTS.md`, `recipes/README.md`, `examples/README.md`.
 

@@ -52,6 +52,9 @@ The owner edits it in the web app (`sloppipe/README.md`); a new concept needs th
 ./gametime changes crab-fix                           # who changed the plan: owner, agent, outside
 ./gametime brief                                      # checkout kind, plans, modes, waiting proposals
 ./gametime --main context crab-fix                    # from a worktree: run in the main checkout
+./gametime next crab-fix                              # the next step for this game, the skill that takes it, what waits on the owner
+./gametime --main land work/crab-fix-m1 --record m1 --done   # merge a work branch: tested with the branch merged, undone on failure, result recorded
+./gametime test crab-fix --record m1                  # test and attach the passing result to a milestone in one step
 ```
 
 ## Prove a kit

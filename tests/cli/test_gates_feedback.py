@@ -504,5 +504,123 @@ class FeedbackTest(GatesTestCase):
         self.assertIn("not listed in its feedback entry", out)
 
 
+class LandAndNextTest(GatesTestCase):
+    """`test --record`, `land` and `next`: the merge step and the resume point of the pipeline."""
+
+    def commit(self, subject, *paths):
+        self.git("add", "--", *(paths or ("games", "content", "platforms")))
+        self.git("commit", "-q", "-m", subject)
+
+    def branch(self, name, files, base="main"):
+        self.git("checkout", "-q", "-b", name, base)
+        for rel, text in files.items():
+            self.write(rel, text)
+        self.commit("feat: %s" % name)
+        self.git("checkout", "-q", "main")
+
+    def nxt(self, slug="crab"):
+        d = self.js("next", slug)
+        return d["next"]["skill"], d
+
+    def test_record_runs_the_test_and_attaches_its_result(self):
+        self.kit_game()
+        out = self.ok("test", "crab", "--record", "m1", "--done", "--author", "agent:builder")
+        m = self.milestone("m1")
+        self.assertEqual((m["status"], m["evidence"][0]["ok"], m["evidence"][0]["by"]), ("done", True, "agent:builder"))
+        self.assertTrue(m["evidence"][0]["path"].startswith(".cache/scratch/results/crab-"))
+        self.assertEqual(self.js("gates", "crab")["milestones"][0]["evidence"]["state"], "passing")
+        self.ok("milestone", "crab", "m2", "--title", "Second")
+        self.refused("test", "crab", "--record", "m2", env={"FAKE_FAIL": "1"})
+        self.assertNotIn("evidence", self.milestone("m2"))
+        self.assertIn("no milestone", self.refused("test", "crab", "--record", "nope", rc=2))
+        self.assertIn("--record", self.refused("test", "crab", "--done", rc=2))
+        # refused before the kit runs: only the two real runs reached it
+        self.assertEqual(sum(1 for line in self.read("calls.log").splitlines() if json.loads(line)[0] == "test"), 2)
+
+    def test_land_merges_a_tested_branch_and_records_it(self):
+        self.kit_game()
+        self.commit("feat(crab): start")
+        self.branch("work/crab-m1", {"games/crab/src/main.txt": "level 1\nlevel 2\n"})
+        self.ok("land", "work/crab-m1", "--record", "m1", "--done")
+        self.assertIn("level 2", self.read("games", "crab", "src", "main.txt"))
+        self.assertIn("Merge branch 'work/crab-m1'", self.git("log", "-1", "--format=%s"))
+        m = self.milestone("m1")
+        self.assertEqual((m["status"], m["evidence"][0]["ok"]), ("done", True))
+        self.assertEqual(self.js("gates", "crab")["milestones"][0]["evidence"]["state"], "passing")
+        self.assertIn("nothing that is not already here", self.ok("land", "work/crab-m1"))
+
+    def test_land_refuses_and_leaves_the_tree_as_it_was(self):
+        self.kit_game()
+        self.commit("feat(crab): start")
+        self.branch("work/plan", {"content/games/crab/pages/pitch.md": "---\ntitle: \"Pitch\"\ntemplate: \"pitch\"\norder: 10\n---\nx\n"})
+        self.assertIn("changes plan files", self.refused("land", "work/plan"))
+        self.branch("work/broken", {"games/crab/src/main.txt": "level 9\n"})
+        self.assertIn("the merge was undone", self.refused("land", "work/broken", env={"FAKE_FAIL": "1"}))
+        self.write("games/crab/src/main.txt", "level 1\nmain moved\n")
+        self.commit("feat(crab): main moved", "games/crab/src/main.txt")
+        head = self.git("rev-parse", "HEAD")
+        self.assertIn("does not merge cleanly", self.refused("land", "work/broken"))
+        self.assertIn("no local branch", self.refused("land", "work/none", rc=2))
+        self.assertEqual(self.git("rev-parse", "HEAD"), head)
+        self.assertEqual(self.git("status", "--porcelain", "--untracked-files=no").strip(), "")
+        self.assertFalse(os.path.exists(self.path(".git", "MERGE_HEAD")))
+        # an unsaved owner edit under content/ survives a landing
+        self.git("checkout", "-q", "-b", "work/ok", "main")
+        self.write("games/crab/docs/notes.md", "notes\n")
+        self.commit("docs(crab): notes")
+        self.git("checkout", "-q", "main")
+        self.write("content/games/crab/pages/pitch.md", self.read("content", "games", "crab", "pages", "pitch.md") + "\nunsaved\n")
+        self.ok("land", "work/ok")
+        self.assertIn("unsaved", self.read("content", "games", "crab", "pages", "pitch.md"))
+        self.assertTrue(os.path.isfile(self.path("games", "crab", "docs", "notes.md")))
+
+    def test_land_runs_in_the_main_checkout_only(self):
+        self.kit_game()
+        self.commit("feat(crab): start")
+        wt = os.path.join(self.tmp, "wt")
+        self.git("worktree", "add", "-q", "-b", "work/wt", wt)
+        p = subprocess.run([sys.executable, os.path.join(wt, "gametime"), "land", "work/wt"], capture_output=True, text=True,
+                           cwd=wt, env=self.env)
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("--main land", p.stderr)
+        p = subprocess.run([sys.executable, os.path.join(wt, "gametime"), "test", "crab", "--record", "m1"],
+                           capture_output=True, text=True, cwd=wt, env=self.env)
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("main checkout", p.stderr)
+
+    def test_next_names_the_step_and_the_skill(self):
+        self.ok("concept", "crab", "--author", "owner")
+        skill, d = self.nxt()
+        self.assertEqual((skill, d["stage"]), ("game-plan", "concept"))
+        self.assertIn("pillars", d["next"]["what"])
+        for page in ("pillars", "mechanics"):
+            self.ok("page", "crab", page)
+        self.assertIn("milestones", self.nxt()[1]["next"]["what"])
+        self.ok("milestone", "crab", "m1", "--title", "Playable loop", "--gate", "prototype")
+        self.assertEqual(self.nxt()[0], "game-start")
+        self.ok("new", "crab", "--kit", "fake")
+        skill, d = self.nxt()
+        self.assertEqual(skill, "game-build")
+        self.assertIn("m1", d["next"]["what"])
+        self.ok("test", "crab", "--record", "m1", "--done")
+        skill, d = self.nxt()
+        self.assertEqual(skill, "game-release")
+        self.assertEqual(len(d["waiting_on_owner"]), 1)
+        self.assertIn("m1", d["waiting_on_owner"][0])
+        self.write("games/crab/src/main.txt", "level 1\nchanged\n")
+        skill, d = self.nxt()
+        self.assertEqual(skill, "game-build")
+        self.assertIn("stale", d["next"]["what"])
+        self.assertIn("--record m1", d["next"]["command"])
+        self.ok("test", "crab", "--record", "m1")
+        self.assertEqual(len(self.milestone("m1")["evidence"]), 1)  # the fresh result replaced the stale one
+        self.ok("feedback", "crab", "add", "the jump is floaty")
+        self.assertIn("feedback", self.nxt()[1]["next"]["what"])
+        self.ok("milestone", "crab", "m2", "--title", "More levels")
+        self.assertIn("m2", self.nxt()[1]["next"]["what"])
+        self.assertIn("next: game-build", self.ok("next", "crab"))
+        self.assertEqual(self.cli("next", "nope")[0], 2)
+
+
 if __name__ == "__main__":
     unittest.main()

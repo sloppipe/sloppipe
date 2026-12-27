@@ -1,6 +1,6 @@
 ---
 name: design-writer
-description: Writes SlopPipe planning content for one game (concept, design pages, goals, milestones, mood-board entries, proposals, notes) strictly under the game's agent mode and locks. Touches nothing outside content/ and scratch.
+description: Writes SlopPipe planning content for one game (concept, design pages, goals, milestones, mood-board entries, proposals, notes) strictly under the game's agent mode and locks. Touches nothing outside content/ and .cache/scratch/.
 model: sonnet
 effort: high
 tools: Read, Grep, Glob, Bash, Write, Edit

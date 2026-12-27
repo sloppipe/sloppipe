@@ -8,13 +8,16 @@ argument-hint: "<slug> [milestone id | feedback]"
 1. Read `./gametime --main context <slug>`: the pages are the spec, and it lists milestones and open
    playtest feedback. Then `platforms/<kit>/README.md` and `recipes/<recipe>.md` (tuning points).
    Phaser games: read `platforms/phaser/skills/phaser4-core/SKILL.md` before engine code.
+   Picking the work up again (a new session, after a compaction): `./gametime --main next <slug>`
+   names the step that is next.
 2. Target: the milestone named, else the first active or planned one, else the open feedback.
    No milestone fits: add or propose one (`game-plan`) and build that.
 3. Modes govern the plan, not the code. In strict mode build exactly what the pages say and put any
    deviation or question in a note; in open mode you may also update the plan to match what you
    learned (through `game-plan`).
 4. Work in a worktree on `work/<slug>-<topic>`. Several independent parts: orchestrate with
-   `game-builder` agents, one worktree each (the `kit-core:orchestrate` skill when installed).
+   `game-builder` agents, one worktree each. (In a clone that `./gametime brief` calls not live,
+   work on the session's branch and skip the worktree and step 8's landing.)
 5. Feedback: restate it as a claim you can check ("the jump apex takes 40 frames"), find the tuning
    point, change it, prove it with a replay or state assertion, and resolve the feedback entry
    (`./gametime --main feedback <slug> resolve <id> --note "<what changed>"`).
@@ -24,12 +27,15 @@ argument-hint: "<slug> [milestone id | feedback]"
 7. Look: `./gametime preview <slug>` and open the captures you will cite. A build that passes tests
    but looks broken or is dull for the first minute is not done; iterate.
 8. Before merging, read the context from main again; if the pages that define this work changed,
-   stop and report the difference. The orchestrator merges; then on main run
-   `./gametime plancheck <slug>` and `./gametime test <slug>`.
-9. Record: `./gametime --main milestone <slug> <id> --status done --evidence <result.json path>`
-   (it refuses without passing evidence; guided mode makes it a proposal; evidence goes stale when
-   the game's source changes after it, so record it last) and a note of what
-   changed and why. Check the result against the milestone and the pitch, not against your task list.
+   stop and report the difference. The orchestrator (never a delegated agent) lands the branch:
+   `./gametime --main land work/<slug>-<topic> --record <id> --done`. It refuses a branch that
+   changes `content/`, tests the game with the branch merged, undoes the merge when the test fails,
+   and otherwise commits the merge and records the result as the milestone's evidence (guided mode
+   makes that a proposal). Work that does not finish a milestone: leave out `--record`.
+9. Evidence goes stale when the game's source changes after it. To record again without a merge:
+   `./gametime --main test <slug> --record <id> [--done]`. Then `./gametime --main plancheck <slug>`
+   and a note of what changed and why. Check the result against the milestone and the pitch, not
+   against your task list.
 
 Report: commits, scenarios passed of total, the result path, two to four capture paths, the
 milestone status, questions parked for the owner (numbered, A/B/C, with a recommendation).

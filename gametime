@@ -596,6 +596,14 @@ def cmd_game(args):
         argv += ["--target", target]
     elif args.target:
         argv += ["--target", target]
+    record = getattr(args, "record", None) if args.cmd == "test" else None
+    if args.cmd == "test" and getattr(args, "done", False) and not record:
+        raise Fail(USAGE, "--done goes with --record <milestone id>")
+    if record:
+        record_precheck(game, record)
+        if not args.out:
+            args.out = os.path.join(ROOT, ".cache", "scratch", "results",
+                                    "%s-%s" % (game["slug"], now_utc().strftime("%Y%m%d-%H%M%S-%f")))
     if args.cmd == "test" and args.out:
         argv += ["--out", os.path.abspath(args.out)]
     if args.cmd == "release" and SLUG_RE.match(game["slug"]) and os.path.isdir(entry_dir(game["slug"])):
@@ -612,7 +620,39 @@ def cmd_game(args):
             raise Fail(FAILED, "release refused: %s has a milestone gated release and an earlier gate is not passed; "
                                "the owner turned on \"release needs gates\" for it in SlopPipe (game Settings)"
                        % game["slug"])
-    return run_kit(kit, argv)
+    rc = run_kit(kit, argv)
+    if record:
+        if rc != OK:
+            print("gametime: the test did not pass, so nothing was recorded for milestone %s" % record, file=sys.stderr)
+            return rc
+        return record_evidence(game["slug"], record, rel(os.path.join(os.path.abspath(args.out), "result.json")),
+                               args.done, getattr(args, "author", None))
+    return rc
+
+
+def record_precheck(game, mid):
+    """`test --record` writes the plan, so refuse before the (slow) test what would be refused after it."""
+    slug = game["slug"]
+    if os.path.realpath(game["abspath"]) != os.path.realpath(os.path.join(GAMES, slug)):
+        raise Fail(USAGE, "--record is for a game under games/, not %s" % rel(game["abspath"]))
+    info = agent_lib().root_info(sys.modules[__name__])
+    if info["git"] and not info["main_checkout"]:
+        raise Fail(USAGE, "--record writes the plan, which lives in the main checkout: land the branch first "
+                          "(./gametime --main land <branch> --record %s), or run ./gametime --main test %s --record %s "
+                          "after it is merged" % (mid, slug, mid))
+    e = need_entry(slug)
+    if not DOC_RE.match(mid) or not any(isinstance(m, dict) and m.get("id") == mid
+                                         for m in (e["goals"] or {}).get("milestones") or []):
+        raise Fail(USAGE, "no milestone %r in %s's goals (./gametime milestone %s %s --title ...)" % (mid, slug, slug, mid))
+    guard_goals(e)
+
+
+def record_evidence(slug, mid, path, done, author=None, json_=False):
+    """Attach a kit result to a milestone (and mark it done): `milestone --evidence` in one step,
+    except that the new result replaces the milestone's earlier results for the same target."""
+    return cmd_milestone(argparse.Namespace(game=slug, id=mid, title=None, detail=None, status="done" if done else None,
+                                            goal=None, item=None, evidence=[path], gate=None, due=None, author=author,
+                                            json=json_, supersede=True))
 
 
 # ---------------------------------------------------------------- SlopPipe content (docs/sloppipe/CONTENT.md)
@@ -2848,6 +2888,11 @@ def cmd_milestone(args):
             entry = path
         ev = m.setdefault("evidence", [])
         ev[:] = [x for x in ev if (x if isinstance(x, str) else x.get("path") if isinstance(x, dict) else None) != path]
+        if getattr(args, "supersede", False) and isinstance(entry, dict):
+            # a fresh run on the current source replaces the earlier results for that target: one that
+            # stayed would be stale and keep the milestone stale
+            ev[:] = [x for x in ev if not (isinstance(x, dict) and x.get("kind") == "result" and
+                                           x.get("target") == entry.get("target"))]
         ev.append(entry)
     state = evidence_state(slug, m, game, fps)
     if args.status is not None:
@@ -3032,6 +3077,8 @@ examples:
   ./gametime new try-it --kit genesis --dest .cache/scratch/try-it
   ./gametime build pocket-garden
   ./gametime test pocket-garden --out .cache/scratch/runs/pocket-garden
+  ./gametime land work/pocket-garden-m2 --record m2 --done   # merge a work branch, tested first
+  ./gametime next pocket-garden            # what to do next, and with which skill
   ./gametime selftest --kit genesis
   ./gametime context crab-fix              # SlopPipe context pack: read before working on a game
   ./gametime plancheck                     # locks and agent modes against the owner baseline
@@ -3084,6 +3131,10 @@ def parser(owner=False):
         sp.add_argument("--target")
         if name == "test":
             sp.add_argument("--out", help="run output dir (result.json, captures)")
+            sp.add_argument("--record", metavar="MILESTONE",
+                            help="when the test passes, attach its result.json to this milestone as evidence")
+            sp.add_argument("--done", action="store_true", help="with --record: also mark the milestone done")
+            sp.add_argument("--author")
 
     # agent sessions (lib/gametime_agent.py): the rules the hooks in .agents/hooks/ enforce
     sp = add("brief", "what a session should know first: checkout kind, plans, modes, proposals, inbox", agent_cmd("cmd_brief"), True)
@@ -3101,6 +3152,17 @@ def parser(owner=False):
     sp.add_argument("--author")
     sp = add("agent-hook", "end-of-turn check: fails when this tree broke a plan rule", agent_cmd("cmd_agent_hook"), True)
     sp.add_argument("phase", choices=("stop",))
+    sp.add_argument("--all", action="store_true", help="check every plan entry, not only the ones this tree changed")
+    sp = add("land", "merge a work branch into this checkout: refuses plan changes, tests the games it touches "
+             "before the merge is committed", agent_cmd("cmd_land"), True)
+    sp.add_argument("branch", help="the branch to merge, e.g. work/my-game-m2")
+    sp.add_argument("--no-test", action="store_true", help="merge without running the touched games' tests")
+    sp.add_argument("--record", metavar="MILESTONE", help="attach the test result to this milestone (one game only)")
+    sp.add_argument("--done", action="store_true", help="with --record: also mark the milestone done")
+    sp.add_argument("--author")
+    sp = add("next", "the next step for a game and the skill that does it; what waits on the owner",
+             agent_cmd("cmd_next"), True)
+    sp.add_argument("game")
     sp = add("changes", "who changed the plans: recent content commits (owner, agent, outside) and what waits",
              agent_cmd("cmd_changes"), True)
     sp.add_argument("game", nargs="?", help="one slug (default: all content)")

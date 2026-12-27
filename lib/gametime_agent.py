@@ -12,6 +12,7 @@ import os
 import re
 import shlex
 import subprocess
+import sys
 
 OWNER_FILES = {
     "settings.json": "settings (mode, locks, title) are the owner's: they are changed in SlopPipe",
@@ -28,6 +29,14 @@ OWNER_TRAILER = "SlopPipe-Saved: owner"
 OWNER_TRAILER_SINCE = datetime.datetime(2026, 12, 19, tzinfo=datetime.timezone.utc)
 OUTSIDE_MARKER = "Changed in the checkout, not saved from SlopPipe."
 AGENT_RE = re.compile(r"\bagent:([A-Za-z0-9_.-]+)")
+# The live marker: `git config gametime.live true` in the checkout SlopPipe serves (the committer's
+# install script sets it), `false` in an ordinary clone. Unset counts as live, as before the marker.
+LIVE_KEY = "gametime.live"
+HEREDOC_RE = re.compile(r"(?<!<)<<(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
+SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
+XARGS_VALUE_FLAGS = {"-I", "-n", "-P", "-L", "-d", "-E", "-s", "-a"}
+SCRIPT_WRITE_RE = re.compile(r"""["']\s*[wax]\+?[bt]?["']|write_text|write_bytes|writeFile|\.write\(|json\.dump\(|unlink|os\.remove|rmtree""")
+OWNER_FILE_ANY_RE = re.compile(r"content/games/[^/\s\"']+/(settings\.json|baseline\.json|proposals/decisions\.jsonl)")
 
 
 # ---- git facts
@@ -46,8 +55,10 @@ def _real(p):
 
 
 def tree_info(cwd):
-    """What kind of checkout `cwd` is in: {git, top, common, main_checkout, branch, main_root}."""
-    info = {"git": False, "top": None, "common": None, "main_checkout": False, "branch": None, "main_root": None}
+    """What kind of checkout `cwd` is in: {git, top, common, main_checkout, branch, main_root, live,
+    live_declared}. live: this is the tree SlopPipe serves (the main checkout, unless gametime.live is false)."""
+    info = {"git": False, "top": None, "common": None, "main_checkout": False, "branch": None, "main_root": None,
+            "live": False, "live_declared": None}
     if not cwd or not os.path.isdir(cwd):
         return info
     top = _git(cwd, "rev-parse", "--show-toplevel")
@@ -59,6 +70,9 @@ def tree_info(cwd):
                  "branch": _git(cwd, "symbolic-ref", "--short", "-q", "HEAD")})
     if cd and os.path.basename(cd) == ".git":
         info["main_root"] = os.path.dirname(cd)
+    declared = _git(cwd, "config", "--get", "--type=bool", LIVE_KEY)
+    info["live_declared"] = {"true": True, "false": False}.get(declared)
+    info["live"] = info["main_checkout"] and info["live_declared"] is not False
     return info
 
 
@@ -66,7 +80,7 @@ def root_info(gt):
     """tree_info for the repo this CLI belongs to; git is False when ROOT is not itself a checkout root."""
     info = tree_info(gt.ROOT)
     if info["git"] and info["top"] != _real(gt.ROOT):
-        info = dict(info, git=False, main_checkout=False, branch=None)
+        info = dict(info, git=False, main_checkout=False, branch=None, live=False)
     return info
 
 
@@ -103,11 +117,12 @@ def classify_write(gt, path, cwd, protected=None):
     protected = protected_games(gt) if protected is None else protected
     if parts[0] == "games" and len(parts) >= 2 and parts[1] in protected:
         return ("deny", "protected", "games/%s is a protected game: no edits" % parts[1],
-                "leave it unchanged; to verify it, run the kit's protected check (see AGENTS.md)")
+                "leave it unchanged; to verify it, run ./gametime test %s" % parts[1])
     if parts[0] == "platforms" and len(parts) >= 3 and parts[1] in set(protected.values()):
         slug = sorted(s for s, k in protected.items() if k == parts[1])[0]
         return ("warn", "protected-kit", "platforms/%s backs the protected game %s" % (parts[1], slug),
-                "after changing this kit, run its protected check and expect byte-identical results")
+                "run the protected check (AGENTS.md, Checkouts): ./gametime test %s passes the same scenarios before "
+                "and after the change, and games/%s stays unchanged" % (slug, slug))
     if parts[0] != "content" or len(parts) < 4 or parts[1] != "games":
         return ("allow", None, None, None)
     slug, sub = parts[2], "/".join(parts[3:])
@@ -155,9 +170,27 @@ def guard_write(gt, paths, cwd):
 
 # ---- guard --bash
 
+def _strip_heredocs(cmd):
+    """`cmd` without the bodies of its here-documents: the commands before, on and after them stay.
+    A `<<WORD` whose terminator line never comes is left as it is (it is not a here-document)."""
+    lines, out, i = cmd.split("\n"), [], 0
+    while i < len(lines):
+        line = lines[i]
+        i += 1
+        for m in list(HEREDOC_RE.finditer(line)):
+            end = next((j for j in range(i, len(lines))
+                        if (lines[j].lstrip("\t") if m.group(1) else lines[j]) == m.group(3)), None)
+            if end is None:
+                break
+            line = line.replace(m.group(0), " ", 1)
+            i = end + 1
+        out.append(line)
+    return "\n".join(out)
+
+
 def _tokens(cmd):
-    """Shell words of the part of `cmd` before any here-document, or None when it does not parse."""
-    head = cmd.split("<<", 1)[0]
+    """Shell words of `cmd` without here-document bodies, or None when it does not parse."""
+    head = _strip_heredocs(cmd)
     head = head.replace("\\\n", " ").replace("\n", " ; ")
     lex = shlex.shlex(head, posix=True, punctuation_chars=True)
     lex.whitespace_split = True
@@ -229,7 +262,26 @@ def _hit(rule, detail, fix):
     return {"rule": rule, "detail": detail, "fix": fix}
 
 
-def guard_bash(gt, cmd, cwd):
+def _inner_command(argv, exe):
+    """The shell text or argv a wrapper runs: (`sh -c TEXT`, `eval TEXT`) -> text, (`xargs CMD...`) -> argv."""
+    if exe in SHELLS:
+        for i, a in enumerate(argv[1:], 1):
+            if a.startswith("-") and not a.startswith("--") and "c" in a[1:]:
+                return (argv[i + 1] if i + 1 < len(argv) else None), None
+            if not a.startswith("-"):
+                break
+        return None, None
+    if exe == "eval":
+        return " ".join(argv[1:]) or None, None
+    if exe == "xargs":
+        i = 1
+        while i < len(argv) and argv[i].startswith("-"):
+            i += 2 if argv[i] in XARGS_VALUE_FLAGS else 1
+        return None, argv[i:] or None
+    return None, None
+
+
+def guard_bash(gt, cmd, cwd, _depth=0):
     """Deny only clear cases; anything that does not parse or is ambiguous passes."""
     out = {"ok": True, "denied": []}
     tokens = _tokens(cmd or "")
@@ -247,8 +299,8 @@ def guard_bash(gt, cmd, cwd):
         t = tree(c) if c else None
         return bool(t and t["git"] and home["git"] and t["common"] == home["common"])
 
-    def live(c):  # c is inside the main checkout, the tree SlopPipe serves
-        return ours(c) and tree(c)["main_checkout"]
+    def live(c):  # c is inside the live checkout, the tree SlopPipe serves
+        return ours(c) and tree(c)["live"]
 
     denied = out["denied"]
     cwd = os.path.normpath(cwd) if cwd else None
@@ -257,6 +309,14 @@ def guard_bash(gt, cmd, cwd):
         if not argv:
             continue
         exe = os.path.basename(argv[0])
+        text, inner = _inner_command(argv, exe)
+        if inner:
+            argv, exe = inner, os.path.basename(inner[0])
+        elif text and _depth < 3:
+            for d in guard_bash(gt, text, cwd, _depth + 1)["denied"]:
+                if d not in denied:
+                    denied.append(d)
+            continue
         # redirections into an owner file
         written = []  # literal paths this command would write, for the same rules as an Edit or Write
         for i, t in enumerate(argv[:-1]):
@@ -271,6 +331,14 @@ def guard_bash(gt, cmd, cwd):
             rest = [a for a in argv[1:] if not a.startswith("-")]
             if rest and os.path.basename(rest[0]) == "gametime":
                 argv, exe = argv[argv.index(rest[0]):], "gametime"
+        if exe in ("python", "python3", "node", "ruby", "perl") or re.match(r"^python3\.\d+$", exe):
+            # an inline script that names an owner file and writes: the one clear case of a scripted write
+            for i, a in enumerate(argv[1:-1], 1):
+                code = argv[i + 1]
+                if a in ("-c", "-e") and OWNER_FILE_ANY_RE.search(code) and SCRIPT_WRITE_RE.search(code):
+                    denied.append(_hit("owner-only", "an inline %s script would change %s"
+                                       % (exe, OWNER_FILE_ANY_RE.search(code).group(0)),
+                                       "owner files change only in SlopPipe"))
         if exe == "gametime":
             args = [a for a in argv[1:] if a != "--main"]
             if args and args[0] == "owner":
@@ -312,13 +380,27 @@ def guard_bash(gt, cmd, cwd):
         if not sub or not c:
             continue
         opts = [a for a in args if a.startswith("-")]
-        if sub == "push" and ours(c) and any(a in ("-f", "--force") or a.startswith("--force-with-lease") or
-                                             a.startswith("--force-if-includes") for a in opts):
+        words = [a for a in args if not a.startswith("-")]
+        if sub == "push" and ours(c) and (any(a in ("-f", "--force") or a.startswith("--force-with-lease") or
+                                              a.startswith("--force-if-includes") for a in opts) or
+                                          any(w.startswith("+") for w in words)):
             denied.append(_hit("force-push", "git push with force", "never force-push; make a new commit instead"))
+        if ours(c) and ((sub == "branch" and "main" in words and
+                         any(o in ("-D", "-M", "-f", "--force") for o in opts)) or
+                        (sub == "update-ref" and "refs/heads/main" in words) or
+                        sub in ("filter-branch", "filter-repo")):
+            denied.append(_hit("history-rewrite", "git %s would rewrite or drop main" % sub,
+                               "main only moves forward: make a new commit, or merge with ./gametime land <branch>"))
         if not live(c):
             continue
         fix_wt = "the main checkout is live (SlopPipe serves it): do code work in a worktree on work/<topic>"
-        if sub == "switch" and "--help" not in opts:
+        if sub == "rebase" and not any(o in ("--abort", "--continue", "--skip", "--quit") for o in opts):
+            denied.append(_hit("live-checkout", "git rebase in the main checkout rewrites commits the owner's saves sit on",
+                               "merge instead: ./gametime land <branch>"))
+        elif sub == "pull" and any(o == "-r" or o.startswith("--rebase") for o in opts) and "--no-rebase" not in opts:
+            denied.append(_hit("live-checkout", "git pull --rebase in the main checkout",
+                               "git pull --no-rebase (a merge), or ./gametime land <branch> for a work branch"))
+        elif sub == "switch" and "--help" not in opts:
             denied.append(_hit("live-checkout", "git switch in the main checkout", fix_wt))
         elif sub == "checkout":
             if "--" in args:
@@ -328,8 +410,10 @@ def guard_bash(gt, cmd, cwd):
                                        " ".join(paths), "restore one named file you changed yourself"))
             elif any(o in ("-b", "-B", "--orphan", "--detach") for o in opts):
                 denied.append(_hit("live-checkout", "git checkout to another branch in the main checkout", fix_wt))
+            elif any(o == "--force" or re.match(r"^-[A-Za-z]*f", o) for o in opts):
+                denied.append(_hit("live-checkout", "git checkout --force would discard the owner's unsaved work",
+                                   "restore one named file you changed yourself"))
             else:
-                words = [a for a in args if not a.startswith("-")]
                 if words == ["."]:
                     denied.append(_hit("live-checkout", "git checkout . would discard the owner's unsaved work",
                                        "restore one named file you changed yourself"))
@@ -347,12 +431,16 @@ def guard_bash(gt, cmd, cwd):
         elif sub == "restore" and any(a in (".", ":/", "content", "content/") for a in args):
             denied.append(_hit("live-checkout", "git restore of the whole tree would discard the owner's unsaved work",
                                "restore one named file you changed yourself"))
-        elif sub == "add" and (any(o in ("-A", "--all") for o in opts) or "." in args):
+        elif sub == "add" and (any(o in ("-A", "--all", "-u", "--update") for o in opts) or
+                               any(a in (".", ":/", "content", "content/") for a in args)):
             denied.append(_hit("live-checkout", "git add of everything in the main checkout",
                                "stage explicit paths: content/ changes belong to the SlopPipe commit service"))
         elif sub == "commit" and any(o == "--all" or re.match(r"^-[A-Za-z]*a", o) for o in opts):
             denied.append(_hit("live-checkout", "git commit -a in the main checkout",
                                "stage explicit paths, then commit"))
+        elif sub == "commit" and "--amend" in opts:
+            denied.append(_hit("live-checkout", "git commit --amend in the main checkout can rewrite a pushed save",
+                               "make a new commit instead"))
     out["ok"] = not denied
     return out
 
@@ -402,15 +490,24 @@ def brief(gt):
     data = {"tree": {"git": info["git"], "main_checkout": info["main_checkout"], "branch": info["branch"]},
             "games": entries, "inbox_new": inbox_new(gt), "games_without_plan": games_without_plan(gt)}
     lines = []
+    data["tree"].update(live=info["live"], live_declared=info["live_declared"])
     if not info["git"]:
         lines.append("gametime: this copy is not a git checkout.")
-    elif info["main_checkout"]:
+    elif info["live"]:
         b = info["branch"] or "detached HEAD"
         lines.append("gametime main checkout on %s. It is LIVE: SlopPipe serves this tree and a commit service "
                      "commits content/ here. Never switch branches, stash, reset or clean here; code work goes in a "
-                     "worktree on work/<topic>." % b)
+                     "worktree on work/<topic> and comes back with ./gametime land <branch>." % b)
+        if info["live_declared"] is None:
+            lines.append("(Live is assumed, not declared. If this is an ordinary clone that nothing serves, such as "
+                         "a cloud session, say so once: git config %s false)" % LIVE_KEY)
         if b != "main":
             lines.append("WARNING: the main checkout is not on main, so owner saves are not being committed.")
+    elif info["main_checkout"]:
+        lines.append("gametime clone on %s (%s is false): nothing serves this tree, so work on this branch directly; "
+                     "no worktree is needed and --main is a no-op. Plan changes under content/ reach the owner only "
+                     "when this branch is merged to main: commit them by explicit paths."
+                     % (info["branch"] or "detached HEAD", LIVE_KEY))
     else:
         behind = _git(gt.ROOT, "rev-list", "--count", "HEAD..main", "--", "content")
         data["tree"]["content_commits_behind_main"] = int(behind) if behind and behind.isdigit() else None
@@ -457,7 +554,8 @@ def brief(gt):
     if data["inbox_new"]:
         lines.append("Inbox: %d new idea%s." % (data["inbox_new"], "" if data["inbox_new"] == 1 else "s"))
     lines.append("Modes: open = edit plans; guided = ./gametime propose; strict or locked = read, notes only. "
-                 "Which procedure fits a request: AGENTS.md, section \"Requests\".")
+                 "Which procedure fits a request: AGENTS.md, section \"Requests\". Where a game stands and what to "
+                 "do next: ./gametime next <slug>.")
     data["text"] = "\n".join(lines)
     return data
 
@@ -502,13 +600,19 @@ def _stop_fix(v, slug):
     return "fix the format: ./gametime validate names the problem"
 
 
-def stop_check(gt):
+def stop_check(gt, everything=False):
+    """Plan violations of the entries this tree changed (every entry with `everything`): `blocking`
+    for the documents it changed itself, `info` for the rest. The hook runs it after every turn, so
+    entries this tree did not touch are not scanned."""
     info = root_info(gt)
-    out = {"ok": True, "blocking": [], "info": []}
+    out = {"ok": True, "blocking": [], "info": [], "checked": []}
     if not info["git"]:
         return out
     changed = _changed_content(gt, info)
-    for r in gt.run_plan_check(gt.entry_slugs()):
+    touched = {c.split("/")[2] for c in changed if c.startswith("content/games/") and c.count("/") >= 3}
+    slugs = [s for s in gt.entry_slugs() if everything or s in touched]
+    out["checked"] = slugs
+    for r in gt.run_plan_check(slugs):
         for v in r["violations"]:
             path = v.get("path") or ""
             path = (gt.rel(path) if os.path.isabs(path) else path).replace(os.sep, "/")
@@ -590,7 +694,6 @@ def cmd_guard(gt, args):
     if args.bash is not None:
         cmd = args.bash
         if cmd == "-":
-            import sys
             cmd = sys.stdin.read()
         res = guard_bash(gt, cmd, cwd)
     elif args.write:
@@ -615,7 +718,7 @@ def cmd_brief(gt, args):
 
 
 def cmd_agent_hook(gt, args):
-    res = stop_check(gt)
+    res = stop_check(gt, everything=getattr(args, "all", False))
 
     def human():
         for b in res["blocking"]:
@@ -668,4 +771,207 @@ def cmd_changes(gt, args):
         raise gt.Fail(gt.USAGE, "--since wants a git revision")
     data = changes(gt, args.game, args.since, max(1, min(args.limit, 500)))
     gt.emit(args, data, lambda: print_changes(data))
+    return gt.OK
+
+
+# ---- land (merge a work branch, tested before the merge is committed)
+
+BRANCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,120}$")
+
+
+def _run_git(gt, *args):
+    """(exit code, combined output) of a git command in ROOT that may change the tree."""
+    try:
+        p = subprocess.run(["git", "-C", gt.ROOT] + list(args), capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 1, str(e)
+    return p.returncode, (p.stdout + p.stderr).strip()
+
+
+def cmd_land(gt, args):
+    info = root_info(gt)
+    if not info["git"]:
+        raise gt.Fail(gt.USAGE, "land needs a git checkout")
+    if not info["main_checkout"]:
+        raise gt.Fail(gt.USAGE, "land runs in the main checkout: ./gametime --main land %s" % args.branch)
+    if info["live"] and info["branch"] != "main":
+        raise gt.Fail(gt.FAILED, "the live checkout is on %s, not main: nothing is landed here until it is back on main"
+                      % (info["branch"] or "a detached HEAD"))
+    if args.done and not args.record:
+        raise gt.Fail(gt.USAGE, "--done goes with --record <milestone id>")
+    branch = args.branch
+    if not BRANCH_RE.match(branch) or _git(gt.ROOT, "rev-parse", "--verify", "--quiet", "refs/heads/%s" % branch) is None:
+        raise gt.Fail(gt.USAGE, "no local branch %r" % branch)
+    gd = info["common"]
+    if any(os.path.exists(os.path.join(gd, n)) for n in ("MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD")):
+        raise gt.Fail(gt.FAILED, "a merge, rebase or cherry-pick is in progress in this checkout: finish it first")
+    base = _git(gt.ROOT, "merge-base", "HEAD", branch)
+    if not base:
+        raise gt.Fail(gt.FAILED, "%s shares no history with this checkout" % branch)
+    names = [n for n in (_git(gt.ROOT, "diff", "--name-only", base, branch) or "").split("\n") if n]
+    res = {"branch": branch, "into": info["branch"], "merged": False, "files": len(names), "games": [],
+           "tests": [], "plan_check": [], "recorded": None}
+    if not names:
+        gt.emit(args, res, lambda: print("%s has nothing that is not already here" % branch))
+        return gt.OK
+    plans = [n for n in names if n.startswith("content/")]
+    if plans:
+        raise gt.Fail(gt.FAILED, "%s changes plan files (%s%s). Plans are written in the main checkout, where the owner "
+                      "sees them (./gametime --main write | propose | note): take them off the branch "
+                      "(git restore --source=%s -- content && git commit), then land it"
+                      % (branch, ", ".join(plans[:3]), " and %d more" % (len(plans) - 3) if len(plans) > 3 else "", base[:10]))
+    protected = protected_games(gt)
+    hit = sorted({n.split("/")[1] for n in names if n.startswith("games/") and n.count("/") >= 2} & set(protected))
+    if hit:
+        raise gt.Fail(gt.FAILED, "%s changes the protected game %s: it is not landed" % (branch, ", ".join(hit)))
+    if _run_git(gt, "diff", "--cached", "--quiet")[0] != 0:
+        raise gt.Fail(gt.FAILED, "this checkout has staged changes: commit them (by explicit paths) or unstage them, "
+                                 "then land the branch")
+    rc, out = _run_git(gt, "merge", "--no-ff", "--no-commit", branch)
+    if rc != 0:
+        _run_git(gt, "merge", "--abort")
+        raise gt.Fail(gt.FAILED, "%s does not merge cleanly here (a conflict, or a local file in the way), so nothing was "
+                      "changed. Merge this checkout's branch into %s in its worktree, fix it there, and land it again.\n%s" % (branch, branch, out[-600:]))
+
+    def abort(why):
+        _run_git(gt, "merge", "--abort")
+        raise gt.Fail(gt.FAILED, "%s; the merge was undone and nothing was changed" % why)
+
+    slugs = sorted({n.split("/")[1] for n in names if n.startswith("games/") and n.count("/") >= 2})
+    slugs = [s for s in slugs if os.path.isfile(os.path.join(gt.GAMES, s, "game.json"))]
+    res["games"] = slugs
+    if args.record and len(slugs) != 1:
+        abort("--record needs a branch that changes exactly one game (this one changes %s)" % (", ".join(slugs) or "none"))
+    result_path = None
+    try:
+        if args.record:
+            gt.record_precheck(dict(gt.resolve_game(slugs[0]), slug=slugs[0]), args.record)
+        for s in ([] if args.no_test else slugs):
+            game = gt.resolve_game(s)
+            kit = gt.get_kit(game["kit"], "test")
+            outdir = os.path.join(gt.ROOT, ".cache", "scratch", "results", "%s-%s" % (s, gt.now_utc().strftime("%Y%m%d-%H%M%S-%f")))
+            rc = gt.run_kit(kit, ["test", game["abspath"], "--target", game["target"], "--out", outdir])
+            result_path = gt.rel(os.path.join(outdir, "result.json"))
+            res["tests"].append({"game": s, "ok": rc == gt.OK, "result": result_path})
+            if rc == gt.MISSING:
+                abort("the %s kit's tools are not installed (./gametime setup --kit %s), so %s was not tested"
+                      % (game["kit"], game["kit"], s))
+            if rc != gt.OK:
+                abort("./gametime test %s fails with %s merged (result: %s)" % (s, branch, result_path))
+    except gt.Fail as e:
+        if os.path.exists(os.path.join(gd, "MERGE_HEAD")):
+            abort(str(e))
+        raise
+    rc, out = _run_git(gt, "commit", "--no-edit", "-q")
+    if rc != 0:
+        abort("the merge commit failed (%s)" % out[-300:])
+    res["merged"] = True
+    res["commit"] = (_git(gt.ROOT, "rev-parse", "HEAD") or "")[:10]
+    entries = [s for s in slugs if os.path.isdir(gt.entry_dir(s))]
+    res["plan_check"] = [{"slug": r["slug"], "ok": r["ok"]} for r in gt.run_plan_check(entries)]
+    tested = "not tested (--no-test)" if args.no_test else (
+        ", ".join("%s passed" % t["game"] for t in res["tests"]) or "no kit game touched")
+    print("landed %s into %s as %s: %d file%s; %s" % (branch, info["branch"] or "HEAD", res["commit"], len(names),
+                                                      "" if len(names) == 1 else "s", tested),
+          file=sys.stderr if getattr(args, "json", False) else None)
+    bad = [r["slug"] for r in res["plan_check"] if not r["ok"]]
+    if bad:
+        print("gametime: plan check fails for %s (./gametime plancheck)" % ", ".join(bad), file=sys.stderr)
+    if args.record:
+        if args.no_test or not result_path:
+            raise gt.Fail(gt.USAGE, "merged, but nothing was recorded: --record needs the test (drop --no-test)")
+        res["recorded"] = {"milestone": args.record, "result": result_path, "done": bool(args.done)}
+        rc = gt.record_evidence(slugs[0], args.record, result_path, args.done, getattr(args, "author", None))
+        if rc != gt.OK:
+            return rc
+    if getattr(args, "json", False):
+        print(json.dumps(res, indent=2))
+    return gt.OK
+
+
+# ---- next (where a game stands, and which skill takes the next step)
+
+CORE_PAGES = ("pitch", "pillars", "mechanics")
+
+
+def next_step(gt, slug):
+    """{slug, stage, mode, next: {skill, what, command}, waiting_on_owner: [...]}. `skill` is None when
+    only the owner can take the next step."""
+    pack = gt.context_pack(slug)
+    mode, stage = pack.get("mode"), pack["stage"]
+    out = {"slug": slug, "stage": stage, "mode": mode, "next": None, "waiting_on_owner": []}
+    wait = out["waiting_on_owner"]
+
+    def step(skill, what, command=None):
+        out["next"] = {"skill": skill, "what": what, "command": command}
+        return out
+
+    if pack["entry"] is None:
+        return step("game-plan", "the kit game has no plan entry yet: create the concept and write its pitch",
+                    "./gametime --main concept %s" % slug)
+    if pack["proposals"]:
+        n = len(pack["proposals"])
+        wait.append("%d proposal%s to accept or reject (SlopPipe, Proposals)" % (n, "" if n == 1 else "s"))
+    ms = [m for m in pack["milestones"] if m["status"] != "dropped"]
+    for m in ms:
+        if m["status"] == "done" and m["evidence"]["state"] == "passing" and m["gate"] and not m["accepted"]:
+            wait.append("milestone %s to accept (SlopPipe, Goals; gate %s)" % (m["id"], m["gate"]))
+    violations = pack["plan_check"]["violations"]
+    if any(v["rule"] == "baseline" for v in violations):
+        wait.append("a first reviewed save (SlopPipe, game Settings): until then the plan check fails")
+        return step(None, "a %s game without an owner baseline: only the owner can clear this" % mode)
+    if violations:
+        return step("game-plan", "the plan check fails (%s): put your own change back and send it as a proposal or a note; "
+                    "leave other people's changes and tell the owner" % ", ".join(sorted({v["doc"] or v["rule"] for v in violations})),
+                    "./gametime --main plancheck %s" % slug)
+    if stage == "concept":
+        if pack.get("start"):
+            return step("game-start", "the owner asked to start building (%s)" % gt.start_label(pack["start"]),
+                        "./gametime new %s" % slug)
+        have = {p["template"] for p in pack["pages"]} | {p["id"] for p in pack["pages"]}
+        missing = [p for p in CORE_PAGES if p not in have]
+        if missing or not ms:
+            what = ("write the %s page%s" % (", ".join(missing), "" if len(missing) == 1 else "s") if missing
+                    else "add three to six milestones that each end in something playable")
+            if mode == "strict":
+                wait.append("the plan itself (strict mode: the owner writes the pages and milestones)")
+                return step(None, "strict mode and the plan is not complete (%s): wait for the owner; notes are allowed" % what)
+            return step("game-plan", what + (" (guided: as proposals)" if mode == "guided" else ""),
+                        "./gametime --main context %s" % slug)
+        return step("game-start", "the plan is ready: choose the kit, target and recipe and create the project",
+                    "./gametime kits")
+    for m in ms:
+        if m["status"] == "done" and m["evidence"]["state"] != "passing":
+            return step("game-build", "milestone %s is done but its evidence is %s (%s): test again and record it"
+                        % (m["id"], m["evidence"]["state"], m["evidence"]["detail"]),
+                        "./gametime --main test %s --record %s" % (slug, m["id"]))
+    todo = [m for m in ms if m["status"] == "active"] or [m for m in ms if m["status"] == "planned"]
+    if todo:
+        m = todo[0]
+        return step("game-build", "build milestone %s: %s" % (m["id"], m["title"]), "./gametime --main context %s" % slug)
+    if pack["feedback"]["open"]:
+        n = pack["feedback"]["open"]
+        return step("game-build", "%d open playtest feedback entr%s: fix what blocks the pitch and resolve them"
+                    % (n, "y" if n == 1 else "ies"), "./gametime --main feedback %s list" % slug)
+    if not ms:
+        return step("game-plan", "the game has no milestones: add the next ones", "./gametime --main context %s" % slug)
+    if pack["gates"]["release_blocked"]:
+        return step(None, "every milestone is done, and the release waits on gates the owner has to accept (%s)"
+                    % ", ".join(pack["gates"]["not_passed"]))
+    return step("game-release", "every milestone is done: release it, or plan the next milestones (game-plan)",
+                "./gametime release %s" % slug)
+
+
+def cmd_next(gt, args):
+    data = next_step(gt, args.game)
+
+    def human():
+        n = data["next"]
+        print("%s (%s, mode %s)" % (data["slug"], data["stage"], data["mode"] or "none"))
+        print("next: %s%s" % ("%s: " % n["skill"] if n["skill"] else "WAITING ON THE OWNER: ", n["what"]))
+        if n["command"]:
+            print("  %s" % n["command"])
+        for w in data["waiting_on_owner"]:
+            print("waiting on the owner: %s" % w)
+    gt.emit(args, data, human)
     return gt.OK

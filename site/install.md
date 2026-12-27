@@ -111,6 +111,9 @@ systemctl --user enable --now sloppipe-committer.path sloppipe-committer.timer
 loginctl enable-linger "$USER"
 ```
 
+The install script also marks `<repo-dir>` as the live checkout (`git config gametime.live true`), which is
+what tells coding agents not to switch branches, stash or rebase there.
+
 No private repository? Add `--no-push` to the `ExecStart=` line of
 `<stack-dir>/systemd/sloppipe-committer.service` and back up `<repo-dir>` yourself.
 

@@ -242,6 +242,60 @@ class GuardBashTest(AgentTestCase):
                     "cp content/games/open-game/settings.json /tmp/x", "./gametime note open-game 'the owner should look'"):
             self.assertEqual(self.denied(cmd), [], cmd)
 
+    def test_wrappers_and_here_documents_do_not_hide_a_command(self):
+        for cmd in ("cat <<EOF > notes.txt\nhi\nEOF\ngit reset --hard", "cat <<-'END' | tee x\n\tbody\n\tEND\ngit stash",
+                    "bash -c 'git reset --hard'", "bash -lc \"cd . && git stash\"", "sh -c 'sh -c \"git clean -fd\"'",
+                    "eval 'git stash'", "ls | xargs -n 1 git clean -fd", "python3 -c 'print(1 << 3)'; git stash"):
+            self.assertEqual(self.denied(cmd), ["live-checkout"], cmd)
+        for cmd in ("cat <<EOF\ngit stash\nEOF\ngit status", "bash -c 'git status'", "echo x | xargs -I{} echo {}",
+                    "bash script.sh", "cat <<<'git stash'"):
+            self.assertEqual(self.denied(cmd), [], cmd)
+
+    def test_history_of_the_live_checkout_only_moves_forward(self):
+        for cmd in ("git rebase origin/main", "git rebase -i HEAD~3", "git pull --rebase", "git pull -r origin main",
+                    "git checkout -f", "git checkout --force main", "git add -u", "git add --update", "git add content",
+                    "git add :/", "git commit --amend -m x", "git commit --amend --no-edit"):
+            self.assertEqual(self.denied(cmd), ["live-checkout"], cmd)
+        for cmd in ("git rebase --abort", "git rebase --continue", "git pull --no-rebase upstream main", "git pull",
+                    "git add -- content/inbox/a.md", "git commit -m 'amend the notes'"):
+            self.assertEqual(self.denied(cmd), [], cmd)
+        wt = self.worktree()
+        for cmd in ("git push origin +HEAD:main", "git push origin +work/topic"):
+            self.assertEqual(self.denied(cmd), ["force-push"], cmd)
+            self.assertEqual(self.denied(cmd, cwd=wt), ["force-push"], cmd)
+        for cmd in ("git branch -D main", "git branch -f main HEAD~1", "git update-ref refs/heads/main HEAD~1",
+                    "git filter-branch --tree-filter true"):
+            self.assertEqual(self.denied(cmd, cwd=wt), ["history-rewrite"], cmd)
+        for cmd in ("git rebase main", "git commit --amend -m x", "git branch -D work/old", "git add -u"):
+            self.assertEqual(self.denied(cmd, cwd=wt), [], cmd)
+
+    def test_inline_scripts_that_write_an_owner_file(self):
+        self.make_game("open-game", "open")
+        f = "content/games/open-game/settings.json"
+        for cmd in ("python3 -c 'open(\"%s\", \"w\").write(\"{}\")'" % f,
+                    "python3 -c 'import json; json.dump({}, open(\"%s\", \"w\"))'" % f,
+                    "node -e 'require(\"fs\").writeFileSync(\"%s\", \"{}\")'" % f):
+            self.assertEqual(self.denied(cmd), ["owner-only"], cmd)
+        self.assertEqual(self.denied("python3 -c 'import json; print(json.load(open(\"%s\")))'" % f), [])
+
+    def test_a_declared_clone_is_not_live(self):
+        self.git("config", "gametime.live", "false")
+        for cmd in ("git checkout -b work/x", "git stash", "git add -A", "git reset --hard", "git rebase main"):
+            self.assertEqual(self.denied(cmd), [], cmd)
+        self.assertEqual(self.denied("git push --force"), ["force-push"])
+        self.assertEqual(self.denied("echo x > content/games/a/settings.json"), ["owner-only"])
+        text = json.loads(self.ok("brief", "--json"))
+        self.assertEqual((text["tree"]["live"], text["tree"]["live_declared"]), (False, False))
+        self.assertIn("clone", text["text"])
+        self.assertNotIn("LIVE", text["text"])
+        self.git("config", "gametime.live", "true")
+        self.assertEqual(self.denied("git stash"), ["live-checkout"])
+        data = json.loads(self.ok("brief", "--json"))
+        self.assertEqual((data["tree"]["live"], data["tree"]["live_declared"]), (True, True))
+        self.assertNotIn("assumed", data["text"])
+        self.git("config", "--unset", "gametime.live")
+        self.assertIn("assumed", json.loads(self.ok("brief", "--json"))["text"])
+
 
 class SessionCommandsTest(AgentTestCase):
     def test_brief_names_checkout_kind_modes_and_proposals(self):
@@ -302,6 +356,9 @@ class SessionCommandsTest(AgentTestCase):
                         "Changed in the checkout, not saved from SlopPipe.")
         rc, out, err = self.cli("agent-hook", "stop", "--json")
         data = json.loads(out)
+        self.assertEqual((rc, data["blocking"], data["info"], data["checked"]), (0, [], [], []))  # untouched: not scanned
+        rc, out, err = self.cli("agent-hook", "stop", "--all", "--json")
+        data = json.loads(out)
         self.assertEqual((rc, data["blocking"], len(data["info"])), (0, [], 1))
         # a worktree branch that carries the same kind of change is blocked for its own commits
         wt = self.worktree()
@@ -313,6 +370,35 @@ class SessionCommandsTest(AgentTestCase):
         self.assertEqual(rc, 1)
         self.assertEqual([b["doc"] for b in data["blocking"]], ["mechanics"])
         self.assertEqual([b["doc"] for b in data["info"]], ["pitch"])
+        self.assertEqual(data["checked"], ["guided-game"])
+
+    def test_a_guard_that_cannot_run_says_so(self):
+        self.make_game("guided-game", "guided")
+        page = os.path.join(self.root, "content", "games", "guided-game", "pages", "pitch.md")
+        payload = {"cwd": self.root, "tool_input": {"file_path": page}}
+        self.assertEqual(self.hook("guard", payload)["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.write("lib/gametime_agent.py", "raise RuntimeError('broken')\n")
+        out = self.hook("guard", payload)
+        self.assertNotIn("hookSpecificOutput", out)  # still fails open
+        self.assertIn("did NOT run", out["systemMessage"])
+        self.assertIn("guard", self.read(".cache/hooks.log"))
+        self.assertIn("did NOT run", self.hook("bash", {"cwd": self.root, "tool_input": {"command": "git stash"}})["systemMessage"])
+        self.assertIn("did NOT run", self.hook("stop", {"cwd": self.root})["systemMessage"])
+        self.assertEqual(self.hook("guard", payload, provider="codex"), {})  # logged only
+        self.assertEqual(len(self.read(".cache/hooks.log").splitlines()), 4)
+
+    def test_a_guard_warning_reaches_the_agent(self):
+        self.make_game("shop-game", "strict", protected=True)
+        self.write("games/shop-game/game.json", json.dumps({"contract": 1, "slug": "shop-game", "kit": "fake",
+                                                            "target": "t1", "recipe": "puzzle"}) + "\n")
+        self.write("platforms/fake/kit.json", json.dumps({
+            "contract": 1, "kit": "fake", "title": "Fake", "targets": [{"id": "t1", "title": "T1", "artifact": "rom"}],
+            "recipes": ["puzzle"], "default_target": "t1", "default_recipe": "puzzle", "capabilities": ["new"]}) + "\n")
+        out = self.hook("guard", {"cwd": self.root, "tool_input": {"file_path": os.path.join(self.root, "platforms", "fake", "kit")}})
+        h = out["hookSpecificOutput"]
+        self.assertNotIn("permissionDecision", h)
+        self.assertIn("protected check", h["additionalContext"])
+        self.assertIn("shop-game", out["systemMessage"])
 
     def test_changes_tells_owner_agent_and_outside_commits_apart(self):
         self.make_game("open-game", "open")

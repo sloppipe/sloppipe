@@ -31,6 +31,34 @@ Kits: `./gametime doctor` tells you when a kit's pinned tools changed; run
 
 Newest first. Each entry says what changed, who is affected and what to do.
 
+### 2026-12-24: mark the served checkout live; new `land`, `next` and `test --record`
+
+Affects you if coding agents work in your checkout.
+
+- **Mark the checkout the app serves.** The agent guards used to treat every main checkout as live.
+  That is now declared with a git setting. Reinstalling the commit service sets it
+  (`sloppipe/deploy/install-committer.sh <stack-dir> <repo-dir>`), or set it yourself:
+
+  ```sh
+  git -C <repo-dir> config gametime.live true
+  ```
+
+  Nothing breaks if you do not: unset still counts as live, and `./gametime brief` says "assumed".
+  In a clone that nothing serves (a laptop copy, a cloud session) set it to `false`, and agents
+  there work on their branch without a worktree.
+- **Merging agent work.** `./gametime land <branch>` replaces a hand-made `git merge` of a
+  `work/...` branch: it refuses plan changes on the branch and tests the games it touches before
+  the merge is committed. `./gametime test <slug> --record <milestone> [--done]` tests and records
+  the evidence in one step, and `./gametime next <slug>` says what the next step for a game is.
+- **Stricter guard.** In the live checkout agents are now also stopped from `git rebase`,
+  `git pull --rebase`, `git commit --amend`, `git checkout -f`, `git add -u` and `git add content`,
+  and everywhere from pushing a `+refspec` or deleting `main`. If a script of yours drives an agent
+  with one of these, change it to a merge or a new commit.
+- **Hook failures are visible.** A hook that cannot run its check still lets the step through, but
+  now reports it and logs to `.cache/hooks.log` (ignored by git).
+- **CI.** Pull requests run the CLI tests and the content checks, and a release is published only
+  from a commit that passes them. If your fork publishes its own image, a red CI run now blocks it.
+
 ### 2026-12-18: ready-made app image, no more building
 
 Affects you if you run the planning app. Every update is now also a release with a ready image for

@@ -6,8 +6,9 @@ platform toolchains and test tools are shared kits that every game on that platf
 ## Start here
 - `./gametime` is the front door: `list`, `doctor`, `setup --kit K`, `new <slug> --kit K`, `build`,
   `test`, `preview`, `release`, `play`, `selftest --kit K`; for planning `context <slug>`, `write`,
-  `goal`, `milestone`, `gates`, `feedback`, `changes`; for a session `brief`. Fastest commands:
-  `QUICKSTART.md`.
+  `goal`, `milestone`, `gates`, `feedback`, `changes`; for a session `brief`, `next <slug>` (the
+  next step for a game and the skill that takes it) and `land <branch>` (merge a work branch,
+  tested first). Fastest commands: `QUICKSTART.md`.
 - Which kit/target/recipe fits a request: `docs/CHOOSING.md`. What is proven: `docs/CAPABILITIES.md`.
   How a kit plugs in: `docs/KIT-CONTRACT.md`. Recipes: `recipes/`. Playable examples: `examples/README.md`.
 - People who run their own copy start from the root `README.md`. When a change needs them to act
@@ -38,15 +39,32 @@ Agent types for delegated work are in `.claude/agents/`: `game-builder`, `playte
 ## Checkouts
 - The main checkout is live: SlopPipe serves its `content/` and a commit service commits it. Never
   switch branches there, and never `stash`, `reset --hard`, `clean`, `add -A` or `commit -a` there.
+- Which checkout is live is declared: `git config gametime.live true` in the checkout SlopPipe
+  serves (the commit service's install script sets it), `false` in an ordinary clone that nothing
+  serves, such as a cloud session. Unset counts as live. In a clone declared not live, work on the
+  session's branch directly: no worktree is needed, `--main` is a no-op, and plan changes reach the
+  owner when that branch is merged to `main`. `./gametime brief` says which kind this checkout is.
 - Code (`games/`, `platforms/`, `recipes/`, `sloppipe/`, `lib/`, the CLI) is written in a worktree
-  on `work/<topic>` and merged by the orchestrator.
+  on `work/<topic>` and merged by the orchestrator: the session the owner talks to, never a
+  delegated agent. It merges with `./gametime --main land <branch>`, which refuses a branch that
+  changes `content/`, runs the tests of the games the branch touches before the merge is committed
+  and undoes the merge when one fails; `--record <milestone> [--done]` attaches that result as the
+  milestone's evidence. Never rebase or amend in the live checkout.
+- Pushing: plain `git push`, never forced. A delegated agent never pushes.
+- Protected check: a kit that backs a protected game (`"protected": true` in its settings) is
+  changed only when `./gametime test <that game>` passes the same scenarios before and after the
+  change and `git status -- games/<that game>` stays clean.
 - Plans (`content/`) are read and written in the main checkout, because the owner only sees main:
   from a worktree put `--main` first (`./gametime --main context <slug>`). Commit plan changes by
   explicit paths when your session works in the main checkout; otherwise the commit service
   records them within minutes.
 - Project hooks (`.claude/settings.json`, `.codex/hooks.json`, both calling `.agents/hooks/run.sh`)
   enforce these rules and the agent modes through `./gametime guard`. When one blocks you, its
-  message names the command to use instead. They fail open and hold no rules of their own.
+  message names the command to use instead. They fail open and hold no rules of their own. A hook
+  that could not run its check says so ("its guard did NOT run") and logs to `.cache/hooks.log`:
+  treat that step as unguarded, fix the cause (`./gametime brief` shows the error) and tell the owner.
+- `tests/cli/test_skills.py` checks that every `./gametime` command, repo path, skill and agent type
+  named in this file, the skills and the agent types exists. Run the CLI tests after editing them.
 
 ## Layout
 | Path | What |

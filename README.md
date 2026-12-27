@@ -182,6 +182,9 @@ systemctl --user enable --now sloppipe-committer.path sloppipe-committer.timer
 loginctl enable-linger "$USER"          # so it runs while you are logged out (may ask for a password)
 ```
 
+The install script also marks `<repo-dir>` as the live checkout (`git config gametime.live true`), which is
+what tells coding agents not to switch branches, stash or rebase there.
+
 It runs on every save (the `.path` unit) and every 10 minutes (the timer). Check it:
 
 ```sh

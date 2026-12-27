@@ -39,4 +39,7 @@ for unit in sloppipe-committer.service sloppipe-committer.path sloppipe-committe
 	sed -e "s#@STACK@#$stack#g" -e "s#@REPO@#$repo#g" -e "s#@REMOTE@#$remote#g" "$here/systemd/$unit" > "$stack/systemd/$unit"
 	chmod 644 "$stack/systemd/$unit"
 done
-echo "installed into $stack (units not enabled)"
+# Declare this checkout live, so ./gametime and the agent hooks know it is the tree SlopPipe serves
+# (an ordinary clone sets gametime.live false, or leaves it unset).
+git -C "$repo" config gametime.live true || echo "warning: could not set gametime.live in $repo; run: git -C $repo config gametime.live true" >&2
+echo "installed into $stack (units not enabled); $repo is marked live (git config gametime.live)"

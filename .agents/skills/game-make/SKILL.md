@@ -8,7 +8,10 @@ argument-hint: "<what the game is> [platform]"
 This is the whole pipeline. Each stage has its own skill; follow them in order and keep going
 between stages without asking, unless a stop condition below applies.
 
-1. Questions first, at most two rounds, then no more (the `kit-core:kickoff` skill when installed):
+Resuming (a new session, or after a compaction): `./gametime --main next <slug>` prints the step
+that is next, the skill that takes it and what waits on the owner. Start there, not at stage 1.
+
+1. Questions first, at most two rounds, then no more:
    platform or "you pick", the one thing it must nail, how much of the plan the owner wants to
    steer (this sets the agent mode: open = you write the plan and build; guided = you propose, they
    accept; strict = they write the plan, you build to it), art and audio taste, how big (one
@@ -22,14 +25,14 @@ between stages without asking, unless a stop condition below applies.
    Open mode: write them. Guided: propose them and wait for the owner. Strict: stop here until the
    owner has written the pages.
 4. `game-start`: kit, target, recipe; project created in a worktree; starter proven.
-5. `game-build` for each milestone in order: build, test, look at captures, merge, mark done with
-   evidence. After each milestone run `game-playtest` and fix what blocks the pitch before moving on.
+5. `game-build` for each milestone in order: build, test, look at captures, land the branch
+   (`./gametime --main land <branch> --record <id> --done`: merged, tested and recorded in one step). After each milestone run `game-playtest` and fix what blocks the pitch before moving on.
    Milestones on a gate wait for the owner's acceptance in SlopPipe; keep building, and list what is
    waiting for acceptance in each update.
 6. `game-release` when the last planned milestone is done, or earlier when the owner asks.
 7. Tell the owner after each milestone in two or three lines (what is playable now, how to play
-   it, what is next) with one capture, and send one push notification at the end if the host has
-   a notify command.
+   it, what is next) with one capture, and send one notification at the end when the session has
+   a tool for it.
 
 Stop conditions: a guided or strict game waiting on the owner (say exactly what waits and where in
 SlopPipe); a platform with no kit (offer `kit-new`); a blocker only the owner can clear (a licence,

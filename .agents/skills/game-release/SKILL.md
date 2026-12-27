@@ -7,14 +7,14 @@ argument-hint: "<slug> [milestone id]"
 
 1. On main, with `games/<slug>` clean and merged. `./gametime plancheck <slug>` must pass; if it
    fails see "Plan check failures". `./gametime --main gates <slug>`: tell the owner which gates are
-   open and why (stale evidence: rerun `./gametime test <slug>` and record it again; not accepted:
+   open and why (stale evidence: `./gametime --main test <slug> --record <id>` records a fresh run; not accepted:
    only the owner accepts, in SlopPipe's Goals screen). `release` prints the open gates and refuses
    on them only when the game's "Release gates" setting is on.
 2. `./gametime release <slug>`: it runs the plan check, then the kit's full gate, and only then
    writes the artifact. On failure report the failing scenario and stop; never overwrite or
    hand-copy an artifact, never skip the gate.
 3. Commit the tracked release outputs by explicit paths: `release(<slug>): <milestone or version>`;
-   push as the repo's AGENTS.md says.
+   push with a plain `git push` (`AGENTS.md`, "Checkouts": never forced).
 4. `./gametime --main milestone <slug> <id> --status done --evidence <release result path>`
    (guided mode: it becomes a proposal the owner accepts).
 5. Plan pages: tick what is true on the game's `release` page checklist and add a `devlog` entry

@@ -25,7 +25,8 @@ argument-hint: "<slug or request> [platform]"
 5. Prove the starter: `./gametime build <slug>` and `./gametime test <slug>`; open two captures.
 6. Record milestone m1 ("starter reshaped to the pitch") with `./gametime --main milestone <slug> m1 ...`
    (guided mode turns it into a proposal; strict mode: write a note instead).
-7. Commit on the branch: `feat(<slug>): start from the <kit> <recipe> starter`. The orchestrator merges.
+7. Commit on the branch: `feat(<slug>): start from the <kit> <recipe> starter`. The orchestrator
+   lands it: `./gametime --main land work/<slug>`.
 
 Report: kit, target and recipe with one line of why each; the test result path; captures; the m1 text.
 Porting: a second platform is a second game folder (or a second target where the kit has one);

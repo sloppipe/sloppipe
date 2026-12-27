@@ -9,9 +9,10 @@ list with examples is [`QUICKSTART.md`](https://github.com/sloppipe/sloppipe/blo
 |---|---|
 | Look around | `list`, `kits`, `recipes`, `status`, `doctor` |
 | Kits | `setup --kit K`, `selftest --kit K` |
-| A game | `new`, `build`, `test`, `play`, `preview`, `release` |
+| A game | `new`, `build`, `test` (`--record <milestone> [--done]` attaches a passing result as evidence), `play`, `preview`, `release` |
 | Plans | `idea`, `concept`, `page`, `write`, `propose`, `note`, `goal`, `milestone`, `gates`, `feedback` |
 | Checks | `validate` (content format), `plancheck` (modes and locks), `context <slug>` (what an agent is told), `changes`, `brief` |
+| Agent sessions | `next <slug>` (the next step and its skill; what waits on you), `land <branch>` (merge a work branch: no plan changes, tested before the merge is committed), `guard` (what the hooks ask) |
 
 In a git worktree, put `--main` first to run a plan command in the main checkout:
 `./gametime --main context pebble-hop`.
