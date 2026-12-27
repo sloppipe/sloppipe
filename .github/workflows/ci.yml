@@ -1,0 +1,36 @@
+# Checks of the ./gametime CLI and the committed planning content: the stdlib unit tests in
+# tests/cli and `./gametime validate` + `plancheck`. Runs on every pull request, and the Release
+# workflow calls it so that nothing is published from a commit that fails here.
+name: CI
+
+on:
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  cli:
+    name: CLI tests and content checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Stdlib only: the runner's own python3, nothing to install. The Docker test stays off
+      # (GAMETIME_SLOW); the Release workflow's smoke test covers the image.
+      - name: CLI unit tests
+        run: |
+          python3 --version
+          python3 -m unittest discover -s tests/cli
+
+      - name: Content validates
+        run: ./gametime validate
+
+      - name: Plan check
+        run: ./gametime plancheck

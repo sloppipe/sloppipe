@@ -1,6 +1,7 @@
 # Every snapshot pushed to main becomes a release: a date version, the SlopPipe image for
 # linux/amd64 and linux/arm64 on GHCR (<version> and latest), tag v<version> and a GitHub Release.
 # Pushes to ci/** build and smoke-test the image the same way but publish nothing.
+# The CI workflow (CLI tests, content checks) runs alongside the build; publishing needs both.
 name: Release
 
 on:
@@ -19,6 +20,12 @@ env:
   IMAGE: ghcr.io/sloppipe/sloppipe
 
 jobs:
+  test:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
   build:
     name: Build and smoke-test
     runs-on: ubuntu-latest
@@ -61,9 +68,9 @@ jobs:
 
   publish:
     name: Publish image
-    needs: build
-    # Only main of this repository publishes, and only a commit without a release yet. Forks and
-    # ci/** branches stop after the smoke test.
+    needs: [build, test]
+    # Only main of this repository publishes, and only a commit without a release yet that passed
+    # the CI checks. Forks and ci/** branches stop after the checks and the smoke test.
     if: >-
       github.repository == 'sloppipe/sloppipe' && github.ref == 'refs/heads/main'
       && needs.build.outputs.released == 'false'
